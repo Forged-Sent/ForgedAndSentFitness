@@ -8,6 +8,7 @@ import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../core/event_id.dart';
 import '../../../core/local_date.dart';
+import '../application/open_workout_reminder_keeper.dart';
 import '../application/rest_alert_keeper.dart';
 import '../data/seed_alternates.dart' show swapAlternates;
 import '../data/workout_alternates.dart';
@@ -624,7 +625,8 @@ class WorkoutWrites {
   final Map<String, List<String>> _storedOrders = <String, List<String>>{};
 
   /// He asks for [order] in [sessionId].
-  void askOrder(String sessionId, List<String> order) {
+  void askOrder(String sessionId, List<String> order, List<String> previous) {
+    _storedOrders.putIfAbsent(sessionId, () => previous);
     _ordersAsked[sessionId] = ordersAsked(sessionId) + 1;
     orders.value = <String, List<String>>{...orders.value, sessionId: order};
   }
@@ -1135,6 +1137,42 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     sessionId: sessionId ?? state.value?.session?.id,
   );
 
+  /// Captures the workout and app-scoped services before a queued write.
+  void Function({Future<void>? restPermission}) _afterActivity(
+    String? sessionId,
+  ) {
+    final id = sessionId ?? state.value?.session?.id;
+    final store = ref.read(localStoreProvider);
+    final clock = ref.read(clockProvider);
+    final reminders = ref.read(openWorkoutReminderKeeperProvider);
+    return ({Future<void>? restPermission}) {
+      if (id == null) return;
+      unawaited(
+        reminders.activity(
+          store,
+          id,
+          clock.now(),
+          restPermission: restPermission,
+        ),
+      );
+    };
+  }
+
+  Future<bool> _writeActivity(
+    Future<bool> Function() write, {
+    required String change,
+    String? sessionId,
+  }) {
+    final committed = _afterActivity(sessionId);
+    return _write(
+      () async {
+        if (await write()) committed();
+      },
+      change: change,
+      sessionId: sessionId,
+    );
+  }
+
   /// Waits until every change made so far is in the store, also one made
   /// on an earlier opening of this page. Called when the app is paused, so
   /// nothing typed is still on its way when the phone stops the app.
@@ -1181,7 +1219,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// in. Without it, the one this view model holds.
   Future<bool> setReps(String setId, int? reps, {String? sessionId}) {
     final workouts = _workouts;
-    return _write(
+    return _writeActivity(
       () => workouts.setReps(setId, reps),
       change: SetChange.reps(setId),
       sessionId: sessionId,
@@ -1190,7 +1228,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
 
   Future<bool> setWeight(String setId, double? weightLb, {String? sessionId}) {
     final workouts = _workouts;
-    return _write(
+    return _writeActivity(
       () => workouts.setWeight(setId, weightLb),
       change: SetChange.weight(setId),
       sessionId: sessionId,
@@ -1203,7 +1241,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     String? sessionId,
   }) {
     final workouts = _workouts;
-    return _write(
+    return _writeActivity(
       () => workouts.setTicked(setId, ticked: ticked),
       change: SetChange.tick(setId),
       sessionId: sessionId,
@@ -1216,12 +1254,17 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   ///
   /// It takes its turn behind every change already made, like a change to
   /// a set.
-  Future<bool> addSet(SessionExercise exercise, {bool warmUp = false}) {
+  Future<bool> addSet(
+    SessionExercise exercise, {
+    bool warmUp = false,
+    String? sessionId,
+  }) {
     final workouts = _workouts;
     final setId = ref.read(eventIdProvider)();
-    return _write(
+    return _writeActivity(
       () => workouts.addSet(exercise.id, setId: setId, warmUp: warmUp),
       change: rowsChange(exercise.id),
+      sessionId: sessionId,
     );
   }
 
@@ -1233,23 +1276,33 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// finds the row is not empty, and nothing is removed. What the store
   /// cannot know is a change to the row that failed to be stored: the queue
   /// knows that, and the store is then not asked.
-  Future<SetRemoval> removeSet(SessionExercise exercise, String setId) async {
+  Future<SetRemoval> removeSet(
+    SessionExercise exercise,
+    String setId, {
+    String? sessionId,
+  }) async {
     final workouts = _workouts;
     final writes = _writes;
-    final sessionId = state.value?.session?.id;
+    final id = sessionId ?? state.value?.session?.id;
+    final committed = _afterActivity(id);
     writes.removing.value = <String>{...writes.removing.value, setId};
     var removed = false;
-    final reached = await _write(() async {
-      // What he typed in the row a moment before the tap has its answer now.
-      // Where it did not save, the store holds an empty row and would remove
-      // it, and with it the place for what he typed.
-      final failed = writes.failed(sessionId);
-      if (failed.contains(SetChange.reps(setId)) ||
-          failed.contains(SetChange.weight(setId))) {
-        return;
-      }
-      removed = await workouts.removeSet(setId);
-    }, change: removalChange(setId));
+    final reached = await _write(
+      () async {
+        // What he typed in the row a moment before the tap has its answer now.
+        // Where it did not save, the store holds an empty row and would remove
+        // it, and with it the place for what he typed.
+        final failed = writes.failed(id);
+        if (failed.contains(SetChange.reps(setId)) ||
+            failed.contains(SetChange.weight(setId))) {
+          return;
+        }
+        removed = await workouts.removeSet(setId);
+        if (removed) committed();
+      },
+      change: removalChange(setId),
+      sessionId: id,
+    );
     if (removed) {
       writes.forget(SetChange.of(setId));
     } else {
@@ -1339,6 +1392,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       state: state,
     );
     final mine = pick(SwapState.onItsWay);
+    final committed = _afterActivity(sessionId);
     writes._pick(exercise.id, mine);
     var swapped = false;
     await _write(() async {
@@ -1361,6 +1415,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         lift,
         newId: newId,
       );
+      if (swapped) committed();
     });
     // A pick made after this one speaks for itself.
     if (identical(writes.picks.value[exercise.id], mine)) {
@@ -1390,16 +1445,22 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     ).indexWhere((block) => block.any((e) => e.id == id));
     if (from < 0) return Future<bool>.value(false);
     final order = orderWithBlockMoved(session, from, to);
-    if (listEquals(order, _idsOf(session))) return Future<bool>.value(true);
+    final previous = _idsOf(session);
+    if (listEquals(order, previous)) return Future<bool>.value(true);
     final workouts = _workouts;
     final writes = _writes;
     final sessionId = session.id;
-    writes.askOrder(sessionId, order);
+    final committed = _afterActivity(sessionId);
+    writes.askOrder(sessionId, order, previous);
     return _write(
       () async {
+        // This write runs after the previous move has settled. Use the
+        // committed order, since an earlier optimistic move may have failed.
+        final changed = !listEquals(writes._storedOrders[sessionId], order);
         if (!await workouts.reorderExercises(sessionId, order)) {
           throw StateError('The store took no new order.');
         }
+        if (changed) committed();
       },
       change: orderChange,
       sessionId: sessionId,
@@ -1426,7 +1487,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
 
   /// Starts the rest timer, or carries on a paused one. A timer that ran
   /// out starts again from its full length.
-  Future<bool> startRest(SessionExercise exercise) {
+  Future<bool> startRest(SessionExercise exercise, {String? sessionId}) {
     final now = ref.read(clockProvider).now().toUtc();
     final current = _restOf(exercise);
     final rest = current.at(now);
@@ -1441,11 +1502,12 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       // The one moment he may be asked to allow the alert, and then only
       // if he was never asked before: see [RestAlertKeeper].
       started: true,
+      sessionId: sessionId,
     );
   }
 
   /// Stops a running rest timer where it stands.
-  Future<bool> pauseRest(SessionExercise exercise) {
+  Future<bool> pauseRest(SessionExercise exercise, {String? sessionId}) {
     final now = ref.read(clockProvider).now().toUtc();
     final current = _restOf(exercise);
     final rest = current.at(now);
@@ -1453,12 +1515,17 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     return _setRest(
       exercise,
       _Rest(base: current.base, pausedSeconds: rest.left),
+      sessionId: sessionId,
     );
   }
 
   /// Puts the rest timer back to its full length, not running.
-  Future<bool> resetRest(SessionExercise exercise) =>
-      _setRest(exercise, _Rest(base: _restOf(exercise).base));
+  Future<bool> resetRest(SessionExercise exercise, {String? sessionId}) =>
+      _setRest(
+        exercise,
+        _Rest(base: _restOf(exercise).base),
+        sessionId: sessionId,
+      );
 
   /// Makes the rest [seconds] longer, or shorter when negative, within
   /// 15 seconds to 10 minutes. A running timer moves by as much as its
@@ -1469,11 +1536,17 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// running timer. The prototype's `timerAdj` moves a running timer by
   /// the 15 seconds anyway, so a tap on "+15" at ten minutes makes this
   /// rest longer than ten minutes; that is not carried over.
-  Future<bool> adjustRest(SessionExercise exercise, int seconds) {
+  Future<bool> adjustRest(
+    SessionExercise exercise,
+    int seconds, {
+    String? sessionId,
+  }) {
     final current = _restOf(exercise);
     final base = (current.base + seconds).clamp(minRestSeconds, maxRestSeconds);
     final now = ref.read(clockProvider).now().toUtc();
-    if (!current.at(now).running) return _setRest(exercise, _Rest(base: base));
+    if (!current.at(now).running) {
+      return _setRest(exercise, _Rest(base: base), sessionId: sessionId);
+    }
     return _setRest(
       exercise,
       _Rest(
@@ -1482,6 +1555,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
           Duration(seconds: base - current.base),
         ),
       ),
+      sessionId: sessionId,
     );
   }
 
@@ -1492,24 +1566,31 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     SessionExercise exercise,
     _Rest rest, {
     bool started = false,
+    String? sessionId,
   }) {
     final timer = _rest.putIfAbsent(
       exercise.id,
-      () => _TimerWrites(state.value?.session?.id),
+      () => _TimerWrites(sessionId ?? state.value?.session?.id),
     );
     timer.current = rest;
     final workouts = _workouts;
     // Taken now: by the time the write has had its turn he may have left
     // the page. See [_write].
     final alerts = _alerts;
-    return _write(
-      () => workouts.setRest(
+    final committed = _afterActivity(sessionId ?? timer.sessionId);
+    var changed = false;
+    return _write(() async {
+      changed = await workouts.setRest(
         exercise.id,
         baseSeconds: rest.base,
         endsAtUtc: rest.endsAtUtc,
         pausedSeconds: rest.pausedSeconds,
-      ),
-    ).then((bool saved) {
+      );
+      if (changed) {
+        final permission = alerts.sync(mayAsk: started);
+        committed(restPermission: started ? permission : null);
+      }
+    }, sessionId: sessionId).then((bool saved) {
       // What could not be stored is not what the timer is: go back to
       // what the store holds.
       if (saved) {
@@ -1520,7 +1601,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       // From what the store holds now, whether or not this change reached
       // it. Not waited for: the phone's prompt can stay open for as long
       // as he likes, and the timer is stored either way.
-      unawaited(alerts.sync(mayAsk: started && saved));
+      if (!changed) unawaited(alerts.sync());
       return saved;
     });
   }
@@ -1560,6 +1641,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     final store = ref.read(localStoreProvider);
     final workouts = store.workouts;
     final alerts = _alerts;
+    final reminders = ref.read(openWorkoutReminderKeeperProvider);
     final shown = state.value?.session;
     // The workout that was checked before the finish, by its id.
     final id = sessionId ?? shown?.id;
@@ -1587,6 +1669,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
           now,
           restDay: plan != null && !plan.fourthDay,
         );
+        unawaited(reminders.cancel(store, id));
       },
       change: finishChange,
       sessionId: id,

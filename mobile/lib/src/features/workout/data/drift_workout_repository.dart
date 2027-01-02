@@ -521,25 +521,31 @@ class DriftWorkoutRepository implements WorkoutRepository {
       'JOIN workout_sessions s ON s.id = e.session_id '
       'WHERE s.finished_at_utc_ms IS NULL)';
 
-  Future<void> _updateSet(String column, String setId, Variable<Object> value) {
-    return _db.customUpdate(
-      'UPDATE workout_sets SET $column = ? WHERE id = ? AND $_inOpenSession',
-      variables: <Variable<Object>>[value, Variable<String>(setId)],
+  Future<bool> _updateSet(
+    String column,
+    String setId,
+    Variable<Object> value,
+  ) async {
+    final count = await _db.customUpdate(
+      'UPDATE workout_sets SET $column = ? WHERE id = ? '
+      'AND $column IS NOT ? AND $_inOpenSession',
+      variables: <Variable<Object>>[value, Variable<String>(setId), value],
       updates: {_db.workoutSets},
       updateKind: UpdateKind.update,
     );
+    return count != 0;
   }
 
   @override
-  Future<void> setReps(String setId, int? reps) =>
+  Future<bool> setReps(String setId, int? reps) =>
       _updateSet('reps', setId, Variable<int>(reps));
 
   @override
-  Future<void> setWeight(String setId, double? weightLb) =>
+  Future<bool> setWeight(String setId, double? weightLb) =>
       _updateSet('weight_lb', setId, Variable<double>(weightLb));
 
   @override
-  Future<void> setTicked(String setId, {required bool ticked}) =>
+  Future<bool> setTicked(String setId, {required bool ticked}) =>
       _updateSet('ticked', setId, Variable<bool>(ticked));
 
   /// The exercise with this id if its session is still in progress, or
@@ -731,26 +737,48 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<void> setRest(
+  Future<bool> setRest(
     String exerciseId, {
     required int baseSeconds,
     DateTime? endsAtUtc,
     int? pausedSeconds,
-  }) {
-    return _db.customUpdate(
+  }) async {
+    final base = Variable<int>(baseSeconds);
+    final ends = Variable<int>(endsAtUtc?.toUtc().millisecondsSinceEpoch);
+    final paused = Variable<int>(pausedSeconds);
+    final count = await _db.customUpdate(
       'UPDATE workout_exercises SET rest_base_seconds = ?, '
       'rest_ends_at_utc_ms = ?, rest_paused_seconds = ? '
       'WHERE id = ? AND session_id IN (SELECT id FROM workout_sessions '
-      'WHERE finished_at_utc_ms IS NULL)',
+      'WHERE finished_at_utc_ms IS NULL) '
+      'AND (rest_base_seconds IS NOT ? OR rest_ends_at_utc_ms IS NOT ? '
+      'OR rest_paused_seconds IS NOT ?)',
       variables: <Variable<Object>>[
-        Variable<int>(baseSeconds),
-        Variable<int>(endsAtUtc?.toUtc().millisecondsSinceEpoch),
-        Variable<int>(pausedSeconds),
+        base,
+        ends,
+        paused,
         Variable<String>(exerciseId),
+        base,
+        ends,
+        paused,
       ],
       updates: {_db.workoutExercises},
       updateKind: UpdateKind.update,
     );
+    return count != 0;
+  }
+
+  @override
+  Future<Set<String>> openSessionIds(String ownerId) async {
+    final sessions = _db.workoutSessions;
+    final query = _db.selectOnly(sessions)
+      ..addColumns(<Expression<Object>>[sessions.id])
+      ..where(
+        sessions.ownerId.equals(ownerId) & sessions.finishedAtUtcMs.isNull(),
+      );
+    return <String>{
+      for (final row in await query.get()) row.read(sessions.id)!,
+    };
   }
 
   @override

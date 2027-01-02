@@ -35,14 +35,14 @@ class _SlowWorkouts extends MemoryWorkoutRepository {
   final List<Object?> written = <Object?>[];
 
   @override
-  Future<void> setReps(String setId, int? reps) async {
+  Future<bool> setReps(String setId, int? reps) async {
     await gate?.future;
     written.add(reps);
     return super.setReps(setId, reps);
   }
 
   @override
-  Future<void> setWeight(String setId, double? weightLb) async {
+  Future<bool> setWeight(String setId, double? weightLb) async {
     await gate?.future;
     written.add(weightLb);
     return super.setWeight(setId, weightLb);
@@ -118,7 +118,7 @@ class _SecondRestFails extends MemoryWorkoutRepository {
   int attempts = 0;
 
   @override
-  Future<void> setRest(
+  Future<bool> setRest(
     String exerciseId, {
     required int baseSeconds,
     DateTime? endsAtUtc,

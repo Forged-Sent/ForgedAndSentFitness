@@ -32,6 +32,12 @@ abstract interface class SettingsRepository {
   /// Remembers that he has been asked. It is never set back.
   Future<void> markRestAlertAsked();
 
+  /// The first rest alert permission request returned an affirmative answer.
+  /// A generic permission grant or legacy value does not establish this.
+  Future<bool> restAlertAllowedAfterStart();
+
+  Future<void> markRestAlertAllowedAfterStart();
+
   /// The morning devotional's reminder (record
   /// `2026-12-06-settings-reminders`, choice B). Off until he turns it on.
   Stream<DevotionalReminder> watchDevotionalReminder();
@@ -60,6 +66,9 @@ class DriftSettingsRepository implements SettingsRepository {
 
   static const String _showPreviewPoints = 'show_preview_points';
   static const String _restAlertAsked = 'rest_alert_asked';
+  // The earlier pre-release flag could have been inferred from a timer.
+  static const String _restAlertAllowed =
+      'rest_alert_permission_observed_at_start';
   static const String _devotionalReminder = 'devotional_reminder';
   static const String _remindersGiven = 'devotional_reminders_given';
   static const String _observedReminder = 'devotional_reminder_observed';
@@ -113,6 +122,23 @@ class DriftSettingsRepository implements SettingsRepository {
       .into(_db.appSettings)
       .insertOnConflictUpdate(
         AppSettingsCompanion.insert(key: _restAlertAsked, value: 'true'),
+      );
+
+  @override
+  Future<bool> restAlertAllowedAfterStart() async {
+    final query = _db.select(_db.appSettings)
+      ..where((t) => t.key.equals(_restAlertAllowed));
+    return (await query.getSingleOrNull())?.value == 'rest_prompt_yes';
+  }
+
+  @override
+  Future<void> markRestAlertAllowedAfterStart() => _db
+      .into(_db.appSettings)
+      .insertOnConflictUpdate(
+        AppSettingsCompanion.insert(
+          key: _restAlertAllowed,
+          value: 'rest_prompt_yes',
+        ),
       );
 
   @override
@@ -219,6 +245,7 @@ class MemorySettingsRepository implements SettingsRepository {
   final StreamController<void> _changes = StreamController<void>.broadcast();
   bool _show;
   bool _asked;
+  bool _restAlertAllowed = false;
   DevotionalReminder _reminder = const DevotionalReminder();
   Appearance _appearance;
 
@@ -262,6 +289,14 @@ class MemorySettingsRepository implements SettingsRepository {
 
   @override
   Future<void> markRestAlertAsked() async => _asked = true;
+
+  @override
+  Future<bool> restAlertAllowedAfterStart() async => _restAlertAllowed;
+
+  @override
+  Future<void> markRestAlertAllowedAfterStart() async {
+    _restAlertAllowed = true;
+  }
 
   @override
   Stream<DevotionalReminder> watchDevotionalReminder() {

@@ -1,10 +1,12 @@
 import 'devotional_reminders.dart';
 import 'local_notification_devotional_reminders.dart';
+import 'local_notification_open_workout_reminders.dart';
 import 'local_notification_rest_alerts.dart';
+import 'open_workout_reminders.dart';
 import 'phone_notifications.dart';
 import 'rest_alerts.dart';
 
-/// The one set-up of the notification package both adapters work through.
+/// The one set-up of the notification package all adapters work through.
 final PhoneNotifications _phone = PhoneNotifications();
 
 /// Local notifications on Android and iOS. Desktop is not a target of
@@ -21,4 +23,11 @@ DevotionalReminders openDevotionalReminders() {
   return reminders.supported
       ? reminders
       : const UnsupportedDevotionalReminders();
+}
+
+OpenWorkoutReminders openWorkoutReminders() {
+  final reminders = LocalNotificationOpenWorkoutReminders(phone: _phone);
+  return reminders.supported
+      ? reminders
+      : const UnsupportedOpenWorkoutReminders();
 }

@@ -36,6 +36,7 @@ GoRouter buildFsRouter({
   required String mode,
   required String? startupError,
   required bool storageFailed,
+  required ScrollController trainScroll,
 }) {
   final destinations = <FsShellDestination>[
     for (final destination in ShellDestinations.all)
@@ -140,6 +141,7 @@ GoRouter buildFsRouter({
                     path: ShellDestinations.trainPath,
                     builder: (BuildContext context, GoRouterState state) {
                       return TrainPage(
+                        scrollController: trainScroll,
                         onOpenWorkout: (LocalDate day) =>
                             context.go(ShellDestinations.workoutPath(day.iso)),
                         onOpenSession: (LocalDate day, String sessionId) =>
@@ -270,13 +272,17 @@ GoRouter buildFsRouter({
 /// does. If it did not, a save that then failed would find no page to keep his
 /// words or to tell him.
 bool _topPageHoldsHim(GlobalKey<NavigatorState> tab) {
+  return _topRoute(tab)?.popDisposition == RoutePopDisposition.doNotPop;
+}
+
+Route<dynamic>? _topRoute(GlobalKey<NavigatorState> navigator) {
   Route<dynamic>? top;
   // Reads the top page and removes nothing: the test is true at once.
-  tab.currentState?.popUntil((Route<dynamic> route) {
+  navigator.currentState?.popUntil((Route<dynamic> route) {
     top = route;
     return true;
   });
-  return top?.popDisposition == RoutePopDisposition.doNotPop;
+  return top;
 }
 
 /// Opens today's reading: he tapped the morning devotional's reminder.
@@ -288,11 +294,7 @@ bool _topPageHoldsHim(GlobalKey<NavigatorState> tab) {
 void openTodaysReading(GoRouter router) {
   final shell = router.configuration.routes.first as StatefulShellRoute;
   final today = shell.branches.first.navigatorKey;
-  Route<dynamic>? top;
-  today.currentState?.popUntil((Route<dynamic> route) {
-    top = route;
-    return true;
-  });
+  final top = _topRoute(today);
   final here = today.currentContext;
   final entryOpen = _entryPaths.contains(top?.settings.name);
   if (here != null && (entryOpen || _topPageHoldsHim(today))) {
@@ -300,6 +302,49 @@ void openTodaysReading(GoRouter router) {
   } else {
     router.go(ShellDestinations.devotionalPath);
   }
+}
+
+/// Returns true when Train's first page was opened. A deferred reminder can
+/// be tried again after the editor or dialog has closed.
+bool openTrainFromReminder(GoRouter router) {
+  final delegate = router.routerDelegate;
+  if (_topRoute(delegate.navigatorKey) is PopupRoute<dynamic>) return false;
+
+  final shell = router.configuration.routes.first as StatefulShellRoute;
+  final path = delegate.currentConfiguration.uri.path;
+  final current = ShellDestinations.all.indexWhere(
+    (destination) =>
+        path == destination.path || path.startsWith('${destination.path}/'),
+  );
+  if (current != -1 &&
+      _holdsReminderNavigation(
+        _topRoute(shell.branches[current].navigatorKey),
+      )) {
+    return false;
+  }
+
+  final train = ShellDestinations.all.indexOf(ShellDestinations.train);
+  final branch = shell.branches[train].navigatorKey;
+  final here = branch.currentContext;
+  if (here != null && _holdsReminderNavigation(_topRoute(branch))) {
+    // Resume a workout or draft left on Train. Resetting this branch would
+    // dispose the page and could lose what he had entered there.
+    StatefulNavigationShell.of(here).goBranch(train);
+    return false;
+  }
+
+  router.go(ShellDestinations.trainPath);
+  return true;
+}
+
+bool _holdsReminderNavigation(Route<dynamic>? top) {
+  if (top == null) return false;
+  final name = top.settings.name;
+  return top is PopupRoute<dynamic> ||
+      top.popDisposition == RoutePopDisposition.doNotPop ||
+      _entryPaths.contains(name) ||
+      name == _writePath ||
+      WorkoutPage.hasWorkToKeep(top);
 }
 
 /// The two pages of a journal entry, under the Journal page.
@@ -320,11 +365,7 @@ const String _writePath = 'write';
 void _openTrain(BuildContext context) {
   final shell = StatefulNavigationShell.of(context);
   final train = ShellDestinations.all.indexOf(ShellDestinations.train);
-  Route<dynamic>? top;
-  shell.route.branches[train].navigatorKey.currentState?.popUntil((route) {
-    top = route;
-    return true;
-  });
+  final top = _topRoute(shell.route.branches[train].navigatorKey);
   if (top?.settings.name == _writePath) {
     shell.goBranch(train);
   } else {

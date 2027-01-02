@@ -49,7 +49,11 @@ class TrainPage extends ConsumerWidget {
     required this.onOpenWorkout,
     required this.onOpenSession,
     required this.onFinishWorkout,
+    this.scrollController,
   });
+
+  /// Lets the workout reminder bring the card near the top back into view.
+  final ScrollController? scrollController;
 
   /// Opens the workout page of one day.
   final ValueChanged<LocalDate> onOpenWorkout;
@@ -115,6 +119,7 @@ class TrainPage extends ConsumerWidget {
                 !named.finished));
 
     return ListView(
+      controller: scrollController,
       padding: EdgeInsets.zero,
       children: <Widget>[
         FsHeroHeader(

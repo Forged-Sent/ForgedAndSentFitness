@@ -4,14 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../alerts/devotional_reminders.dart';
+import '../alerts/open_workout_reminders.dart';
 import '../core/clock.dart';
 import '../design/fs_theme.dart';
-import '../alerts/devotional_reminders.dart';
 import '../features/settings/application/devotional_reminder_keeper.dart';
 import '../features/settings/domain/appearance.dart';
 import '../features/settings/presentation/appearance_card.dart';
+import '../features/workout/application/open_workout_reminder_keeper.dart';
 import '../features/workout/application/rest_alert_keeper.dart';
+import '../features/workout/domain/workout_session.dart';
 import 'fs_router.dart';
+import 'local_store.dart';
 
 /// The app. It must sit under a `ProviderScope` that supplies
 /// `localStoreProvider`; `main` and the tests each do that.
@@ -40,10 +44,14 @@ class ForgedSentApp extends ConsumerStatefulWidget {
 }
 
 class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  final _trainScroll = ScrollController();
+
   late final GoRouter _router = buildFsRouter(
     mode: widget.mode,
     startupError: widget.startupError,
     storageFailed: widget.storageFailed,
+    trainScroll: _trainScroll,
   );
 
   /// Coming back to the app after midnight: Today must not still show
@@ -56,6 +64,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
       ref.read(todayDateProvider.notifier).refresh();
       _syncRestAlerts();
       _syncReminders();
+      _reconcileWorkoutReminders();
     },
   );
 
@@ -76,6 +85,14 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     // The row is made full again also when the app stays open for days.
     ref.listenManual(todayDateProvider, (_, _) => _syncReminders());
     unawaited(_followReminders());
+    _reconcileWorkoutReminders();
+    ref.listenManual(localStoreProvider, (_, _) {
+      _workoutCheck = Object();
+      _workoutBannerToken = null;
+      _dismissTrainReminder();
+      _reconcileWorkoutReminders();
+    });
+    unawaited(_followWorkoutReminders());
   }
 
   void _syncRestAlerts() => ref.read(restAlertKeeperProvider).sync();
@@ -84,6 +101,165 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
   void _syncReminders() => ref.read(devotionalReminderKeeperProvider).sync();
 
   StreamSubscription<void>? _reminderTaps;
+  StreamSubscription<String>? _workoutReminderTaps;
+  StreamSubscription<WorkoutSession?>? _deferredWorkout;
+  Object? _workoutCheck;
+  Object? _workoutBannerToken;
+
+  void _reconcileWorkoutReminders() {
+    final store = ref.read(localStoreProvider);
+    unawaited(ref.read(openWorkoutReminderKeeperProvider).reconcile(store));
+  }
+
+  Future<void> _followWorkoutReminders() async {
+    final reminders = ref.read(openWorkoutRemindersProvider);
+    if (!reminders.supported || widget.startupError != null) return;
+    _workoutReminderTaps = reminders.taps.listen((key) {
+      if (!mounted) return;
+      unawaited(_openTrain(ref.read(localStoreProvider), key));
+    });
+    final store = ref.read(localStoreProvider);
+    final launchCheck = _workoutCheck = Object();
+    try {
+      final key = await reminders.startedTheApp();
+      if (key != null &&
+          mounted &&
+          identical(launchCheck, _workoutCheck) &&
+          identical(store, ref.read(localStoreProvider))) {
+        unawaited(_openTrain(store, key));
+      }
+    } on Object {
+      // Train is still available from the tab bar.
+    }
+  }
+
+  Future<void> _openTrain(
+    LocalStore store,
+    String key, {
+    Object? bannerToken,
+  }) async {
+    if (!mounted ||
+        !identical(store, ref.read(localStoreProvider)) ||
+        (bannerToken != null && !identical(bannerToken, _workoutBannerToken)))
+      return;
+    final check = _workoutCheck = Object();
+    final String sessionId;
+    try {
+      final ids = await store.workouts.openSessionIds(store.ownerId);
+      if (!mounted ||
+          !identical(check, _workoutCheck) ||
+          !identical(store, ref.read(localStoreProvider)) ||
+          (bannerToken != null &&
+              !identical(bannerToken, _workoutBannerToken))) {
+        return;
+      }
+      final match = ids
+          .where((id) => openWorkoutAlarmKey(store.ownerId, id) == key)
+          .firstOrNull;
+      if (match == null) {
+        if (bannerToken != null) unawaited(_dismissTrainReminder());
+        return;
+      }
+      sessionId = match;
+    } on Object {
+      return;
+    }
+    ref.read(todayDateProvider.notifier).refresh();
+    final messenger = _messengerKey.currentState;
+    if (openTrainFromReminder(_router)) {
+      if (_trainScroll.hasClients) _trainScroll.jumpTo(0);
+      _dismissTrainReminder();
+    } else if (messenger != null) {
+      if (_deferredTrainReminder != null || _trainReminderExit != null) {
+        // A controller can only close the first banner. Wait for the old
+        // one to leave before showing another, then recheck the latest tap.
+        await _dismissTrainReminder();
+        if (!mounted ||
+            !identical(check, _workoutCheck) ||
+            !identical(store, ref.read(localStoreProvider)))
+          return;
+        await _openTrain(store, key);
+        return;
+      }
+      final token = _workoutBannerToken = Object();
+      final banner = messenger.showMaterialBanner(
+        MaterialBanner(
+          content: const Text(
+            'Finish or close what you’re working on, then open Train.',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () {
+                if (identical(token, _workoutBannerToken))
+                  _dismissTrainReminder();
+              },
+              child: const Text('Dismiss'),
+            ),
+            TextButton(
+              onPressed: () =>
+                  unawaited(_openTrain(store, key, bannerToken: token)),
+              child: const Text('Open Train'),
+            ),
+          ],
+        ),
+      );
+      _deferredTrainReminder = banner;
+      _deferredWorkout = store.workouts.watchSessionById(sessionId).listen(
+        (session) {
+          if (!mounted ||
+              !identical(token, _workoutBannerToken) ||
+              !identical(store, ref.read(localStoreProvider))) {
+            return;
+          }
+          if (session == null ||
+              session.finished ||
+              session.ownerId != store.ownerId) {
+            unawaited(_dismissTrainReminder());
+          }
+        },
+        // A failed read does not establish that the workout closed.
+        onError: (Object _) {},
+      );
+      unawaited(
+        banner.closed.then<void>((_) {
+          if (identical(_deferredTrainReminder, banner)) {
+            _deferredTrainReminder = null;
+            if (identical(_workoutBannerToken, token)) {
+              _workoutBannerToken = null;
+              _stopWatchingDeferredWorkout();
+            }
+          }
+        }),
+      );
+    }
+  }
+
+  ScaffoldFeatureController<MaterialBanner, MaterialBannerClosedReason>?
+  _deferredTrainReminder;
+
+  Future<void>? _trainReminderExit;
+
+  void _stopWatchingDeferredWorkout() {
+    unawaited(_deferredWorkout?.cancel());
+    _deferredWorkout = null;
+  }
+
+  Future<void> _dismissTrainReminder() {
+    _workoutBannerToken = null;
+    _stopWatchingDeferredWorkout();
+    final banner = _deferredTrainReminder;
+    _deferredTrainReminder = null;
+    if (banner == null) return _trainReminderExit ?? Future<void>.value();
+    final exit = banner.closed.then<void>((_) {});
+    _trainReminderExit = exit;
+    unawaited(
+      exit.then<void>((_) {
+        if (identical(_trainReminderExit, exit)) _trainReminderExit = null;
+      }),
+    );
+    banner.close();
+    return exit;
+  }
 
   /// A tap on a reminder opens today's reading, also when it is what started
   /// the app.
@@ -111,7 +287,10 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
   void dispose() {
     _lifecycle.dispose();
     unawaited(_reminderTaps?.cancel());
+    unawaited(_workoutReminderTaps?.cancel());
+    _stopWatchingDeferredWorkout();
     _router.dispose();
+    _trainScroll.dispose();
     super.dispose();
   }
 
@@ -130,6 +309,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
         Appearance.phone => widget.themeMode,
       },
       routerConfig: _router,
+      scaffoldMessengerKey: _messengerKey,
     );
   }
 }

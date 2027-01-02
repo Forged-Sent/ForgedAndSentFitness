@@ -144,9 +144,10 @@ abstract interface class WorkoutRepository {
   Future<WorkoutSession> startSession(NewSession session);
 
   /// Sets what was entered for one set. Null clears a value.
-  Future<void> setReps(String setId, int? reps);
-  Future<void> setWeight(String setId, double? weightLb);
-  Future<void> setTicked(String setId, {required bool ticked});
+  /// Each setter returns true only if it changed an open session's set.
+  Future<bool> setReps(String setId, int? reps);
+  Future<bool> setWeight(String setId, double? weightLb);
+  Future<bool> setTicked(String setId, {required bool ticked});
 
   /// Append a warm-up above the working sets or append a working set.
   /// Each kind has its own limit and numbering. Requires a fresh id and
@@ -207,12 +208,16 @@ abstract interface class WorkoutRepository {
   /// Stores an exercise's rest timer: its full length, and either the
   /// instant it reaches zero (running), the seconds left (paused), or
   /// neither (waiting at its full length).
-  Future<void> setRest(
+  /// True if the stored timer changed.
+  Future<bool> setRest(
     String exerciseId, {
     required int baseSeconds,
     DateTime? endsAtUtc,
     int? pausedSeconds,
   });
+
+  /// The ids of this owner's sessions that can still change.
+  Future<Set<String>> openSessionIds(String ownerId);
 
   /// The rest timers of the owner's unfinished sessions that were started
   /// and have neither been paused nor put back: for each, the exercise's id

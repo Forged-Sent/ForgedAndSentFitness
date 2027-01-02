@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+/// Shared by the rest alarm and the rest-permission check for workouts.
+const String androidRestAlertChannel = 'rest_timer';
+
 /// The notification package, set up once for everything in this folder that
 /// uses it.
 ///

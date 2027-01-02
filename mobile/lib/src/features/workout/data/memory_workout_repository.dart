@@ -202,7 +202,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<void> setReps(String setId, int? reps) => _inTurn(
+  Future<bool> setReps(String setId, int? reps) => _inTurn(
     () async => _changeSet(
       setId,
       (set) => SessionSet(
@@ -218,7 +218,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   );
 
   @override
-  Future<void> setWeight(String setId, double? weightLb) => _inTurn(
+  Future<bool> setWeight(String setId, double? weightLb) => _inTurn(
     () async => _changeSet(
       setId,
       (set) => SessionSet(
@@ -234,7 +234,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   );
 
   @override
-  Future<void> setTicked(String setId, {required bool ticked}) => _inTurn(
+  Future<bool> setTicked(String setId, {required bool ticked}) => _inTurn(
     () async => _changeSet(
       setId,
       (set) => SessionSet(
@@ -407,7 +407,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       });
 
   @override
-  Future<void> setRest(
+  Future<bool> setRest(
     String exerciseId, {
     required int baseSeconds,
     DateTime? endsAtUtc,
@@ -417,22 +417,37 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       final session = _sessions[i];
       // A finished session is locked.
       if (session.finished) continue;
-      if (!session.exercises.any((e) => e.id == exerciseId)) continue;
+      final index = session.exercises.indexWhere((e) => e.id == exerciseId);
+      if (index < 0) continue;
+      final current = session.exercises[index];
+      final ends = endsAtUtc?.toUtc();
+      if (current.restBaseSeconds == baseSeconds &&
+          current.restEndsAtUtc == ends &&
+          current.restPausedSeconds == pausedSeconds) {
+        return false;
+      }
       _sessions[i] = _withExercises(session, <SessionExercise>[
         for (final exercise in session.exercises)
           exercise.id == exerciseId
               ? _copyExercise(
                   exercise,
                   restBaseSeconds: baseSeconds,
-                  restEndsAtUtc: endsAtUtc?.toUtc(),
+                  restEndsAtUtc: ends,
                   restPausedSeconds: pausedSeconds,
                 )
               : exercise,
       ]);
       _changes.add(null);
-      return;
+      return true;
     }
+    return false;
   });
+
+  @override
+  Future<Set<String>> openSessionIds(String ownerId) async => <String>{
+    for (final session in _sessions)
+      if (session.ownerId == ownerId && !session.finished) session.id,
+  };
 
   @override
   Future<Map<String, DateTime>> restEnds(String ownerId) async =>
@@ -713,15 +728,21 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     _changes.add(null);
   });
 
-  void _changeSet(String setId, SessionSet Function(SessionSet) change) {
+  bool _changeSet(String setId, SessionSet Function(SessionSet) change) {
     for (var i = 0; i < _sessions.length; i++) {
       final session = _sessions[i];
       // A finished session is locked.
       if (session.finished) continue;
-      final holds = session.exercises.any(
-        (e) => e.sets.any((s) => s.id == setId),
-      );
-      if (!holds) continue;
+      final sets = session.exercises.expand((exercise) => exercise.sets);
+      final matches = sets.where((set) => set.id == setId);
+      if (matches.isEmpty) continue;
+      final before = matches.first;
+      final after = change(before);
+      if (before.reps == after.reps &&
+          before.weightLb == after.weightLb &&
+          before.ticked == after.ticked) {
+        return false;
+      }
       _sessions[i] = _withExercises(session, <SessionExercise>[
         for (final exercise in session.exercises)
           _copyExercise(
@@ -730,14 +751,14 @@ class MemoryWorkoutRepository implements WorkoutRepository {
             restEndsAtUtc: exercise.restEndsAtUtc,
             restPausedSeconds: exercise.restPausedSeconds,
             sets: <SessionSet>[
-              for (final set in exercise.sets)
-                set.id == setId ? change(set) : set,
+              for (final set in exercise.sets) set.id == setId ? after : set,
             ],
           ),
       ]);
       _changes.add(null);
-      return;
+      return true;
     }
+    return false;
   }
 
   static WorkoutSession _withExercises(

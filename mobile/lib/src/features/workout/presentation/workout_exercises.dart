@@ -420,8 +420,10 @@ class _LiveExercise extends StatelessWidget {
                       key: ValueKey<String>('fs-add-set-$index'),
                       label: 'Add set',
                       semanticLabel: 'Add a set to ${exercise.name}',
-                      onPressed: () =>
-                          track(_rowsChange(exercise), model.addSet(exercise)),
+                      onPressed: () => track(
+                        _rowsChange(exercise),
+                        model.addSet(exercise, sessionId: sessionId),
+                      ),
                     ),
                   if (exercise.canAddWarmUpSet)
                     FsButton.mini(
@@ -430,7 +432,11 @@ class _LiveExercise extends StatelessWidget {
                       semanticLabel: 'Add a warm-up set to ${exercise.name}',
                       onPressed: () => track(
                         _rowsChange(exercise),
-                        model.addSet(exercise, warmUp: true),
+                        model.addSet(
+                          exercise,
+                          warmUp: true,
+                          sessionId: sessionId,
+                        ),
                       ),
                     ),
                   if (onSwap != null)
@@ -446,7 +452,13 @@ class _LiveExercise extends StatelessWidget {
           ),
         ],
         if (exercise.hasRestTimer)
-          _RestBar(index: index, exercise: exercise, model: model, track: track)
+          _RestBar(
+            index: index,
+            exercise: exercise,
+            model: model,
+            track: track,
+            sessionId: sessionId,
+          )
         else ...<Widget>[
           const SizedBox(height: 6),
           Text(
@@ -825,11 +837,13 @@ class _RestBar extends StatelessWidget {
     required this.exercise,
     required this.model,
     required this.track,
+    required this.sessionId,
   });
 
   final int index;
   final SessionExercise exercise;
   final WorkoutViewModel model;
+  final String sessionId;
   final void Function(String change, Future<bool> write) track;
 
   @override
@@ -891,7 +905,11 @@ class _RestBar extends StatelessWidget {
                     semanticLabel: 'Subtract 15 seconds',
                     onPressed: () => track(
                       change,
-                      model.adjustRest(exercise, -restStepSeconds),
+                      model.adjustRest(
+                        exercise,
+                        -restStepSeconds,
+                        sessionId: sessionId,
+                      ),
                     ),
                   ),
                   FsButton.mini(
@@ -900,7 +918,11 @@ class _RestBar extends StatelessWidget {
                     semanticLabel: 'Add 15 seconds',
                     onPressed: () => track(
                       change,
-                      model.adjustRest(exercise, restStepSeconds),
+                      model.adjustRest(
+                        exercise,
+                        restStepSeconds,
+                        sessionId: sessionId,
+                      ),
                     ),
                   ),
                   FsButton.mini(
@@ -919,15 +941,18 @@ class _RestBar extends StatelessWidget {
                     onPressed: () => track(
                       change,
                       rest.running
-                          ? model.pauseRest(exercise)
-                          : model.startRest(exercise),
+                          ? model.pauseRest(exercise, sessionId: sessionId)
+                          : model.startRest(exercise, sessionId: sessionId),
                     ),
                   ),
                   FsButton.mini(
                     key: ValueKey<String>('fs-rest-reset-$index'),
                     label: 'Reset',
                     semanticLabel: 'Reset the rest timer',
-                    onPressed: () => track(change, model.resetRest(exercise)),
+                    onPressed: () => track(
+                      change,
+                      model.resetRest(exercise, sessionId: sessionId),
+                    ),
                   ),
                 ],
               );

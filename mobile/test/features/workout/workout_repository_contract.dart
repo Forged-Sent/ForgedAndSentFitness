@@ -370,6 +370,79 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       expect(squat.sets[0].weightLb, isNull);
     });
 
+    test(
+      'reports a change only when a set or timer changed in an open session',
+      () async {
+        const setId = 's1-squat-s0';
+        expect(await workouts.openSessionIds(ownerA), <String>{'s1'});
+        expect(await workouts.openSessionIds(ownerB), isEmpty);
+        expect(await workouts.setReps(setId, null), isFalse);
+        expect(await workouts.setReps(setId, 5), isTrue);
+        expect(await workouts.setReps(setId, 5), isFalse);
+        expect(await workouts.setReps(setId, null), isTrue);
+        expect(await workouts.setWeight(setId, null), isFalse);
+        expect(await workouts.setWeight(setId, 135), isTrue);
+        expect(await workouts.setWeight(setId, 135), isFalse);
+        expect(await workouts.setTicked(setId, ticked: false), isFalse);
+        expect(await workouts.setTicked(setId, ticked: true), isTrue);
+        expect(await workouts.setTicked(setId, ticked: true), isFalse);
+        expect(await workouts.setReps('missing-set', 5), isFalse);
+
+        const exerciseId = 's1-squat';
+        final at = DateTime.utc(2026, 11, 12, 23);
+        expect(await workouts.restEnds(ownerA), isEmpty);
+        expect(await workouts.setRest(exerciseId, baseSeconds: 120), isFalse);
+        expect(
+          await workouts.setRest(exerciseId, baseSeconds: 120, endsAtUtc: at),
+          isTrue,
+        );
+        expect(await workouts.restEnds(ownerA), {exerciseId: at});
+        expect(await workouts.restEnds(ownerB), isEmpty);
+        expect(
+          await workouts.setRest(exerciseId, baseSeconds: 120, endsAtUtc: at),
+          isFalse,
+        );
+        expect(
+          await workouts.setRest(
+            exerciseId,
+            baseSeconds: 120,
+            pausedSeconds: 42,
+          ),
+          isTrue,
+        );
+        expect(await workouts.restEnds(ownerA), isEmpty);
+        expect(
+          (await workouts.readSessionById(
+            's1',
+          ))!.exercises.first.restPausedSeconds,
+          42,
+        );
+        expect(
+          await workouts.setRest(
+            exerciseId,
+            baseSeconds: 120,
+            pausedSeconds: 42,
+          ),
+          isFalse,
+        );
+        expect(await workouts.setRest(exerciseId, baseSeconds: 120), isTrue);
+
+        expect(await workouts.restEnds(ownerA), isEmpty);
+        expect(
+          (await workouts.readSessionById(
+            's1',
+          ))!.exercises.first.restPausedSeconds,
+          isNull,
+        );
+        await workouts.setRest(exerciseId, baseSeconds: 120, endsAtUtc: at);
+        await workouts.finishSession('s1', at);
+        expect(await workouts.openSessionIds(ownerA), isEmpty);
+        expect(await workouts.restEnds(ownerA), isEmpty);
+        expect(await workouts.setReps(setId, 5), isFalse);
+        expect(await workouts.setRest(exerciseId, baseSeconds: 180), isFalse);
+      },
+    );
+
     test('a tick is stored and can be taken back', () async {
       await workouts.setTicked('s1-plank-s0', ticked: true);
       expect((await session(nov12))!.exercises.last.sets[0].ticked, isTrue);

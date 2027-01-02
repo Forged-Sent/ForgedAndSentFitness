@@ -12,6 +12,7 @@ atlas_item: workout-left-open-reminder
 option: B
 proposed_by: sfcsmithc-afk
 answer_number: 259
+updated: FNS-004, docs/architecture/ADR-0011-rest-alert-notifications.md
 ---
 
 ## Question

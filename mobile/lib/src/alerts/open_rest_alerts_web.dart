@@ -1,4 +1,5 @@
 import 'devotional_reminders.dart';
+import 'open_workout_reminders.dart';
 import 'rest_alerts.dart';
 
 /// The web preview has no rest alerts: a browser cannot be asked to show
@@ -11,3 +12,6 @@ RestAlerts openRestAlerts() => const UnsupportedRestAlerts();
 /// Nor any reminder, for the same reason.
 DevotionalReminders openDevotionalReminders() =>
     const UnsupportedDevotionalReminders();
+
+OpenWorkoutReminders openWorkoutReminders() =>
+    const UnsupportedOpenWorkoutReminders();
