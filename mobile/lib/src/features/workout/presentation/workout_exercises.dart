@@ -278,6 +278,7 @@ class _LiveExercise extends ConsumerWidget {
     WidgetRef ref,
     LocalStore renderedStore,
     String initialText,
+    String? expectedChangeId,
   ) async {
     if (!context.mounted ||
         !TickerMode.valuesOf(context).enabled ||
@@ -287,13 +288,20 @@ class _LiveExercise extends ConsumerWidget {
     }
     final store = ref.read(localStoreProvider);
     if (!identical(store, renderedStore)) return;
+    // Made outside the builder, so a rebuilt dialog keeps its change IDs.
+    final onSave = model.liftNoteSaver(
+      store,
+      sessionId,
+      exercise,
+      expectedChangeId: expectedChangeId,
+    );
     await showFsDialog<void>(
       context,
       builder: (_) => _LiftNoteEditor(
         store: store,
         movementName: exercise.name,
         initialText: initialText,
-        onSave: (text) => model.saveLiftNote(store, sessionId, exercise, text),
+        onSave: onSave,
       ),
     );
   }
@@ -306,7 +314,10 @@ class _LiveExercise extends ConsumerWidget {
     final noteStore = ref.watch(localStoreProvider);
     final noteProvider = workoutLiftNoteProvider(exercise.movementId);
     final note = ref.watch(noteProvider);
-    final stored = note.isLoading ? null : note.asData?.value;
+    // A cleared revision has no words to show, but it still decides whether
+    // this workout may write.
+    final revision = note.isLoading ? null : note.asData?.value;
+    final stored = revision == null || revision.cleared ? null : revision;
     final editable = stored?.sessionId == sessionId ? stored : null;
     final previous =
         stored != null &&
@@ -518,9 +529,9 @@ class _LiveExercise extends ConsumerWidget {
           ),
         ] else if (note.hasValue &&
             !note.isLoading &&
-            (stored == null ||
-                editable != null ||
-                stored.sessionStartedAtUtcMs <
+            (revision == null ||
+                revision.sessionId == sessionId ||
+                revision.sessionStartedAtUtcMs <
                     sessionStartedAtUtc.millisecondsSinceEpoch)) ...<Widget>[
           const SizedBox(height: FsSpacing.card),
           Align(
@@ -540,6 +551,7 @@ class _LiveExercise extends ConsumerWidget {
                       ref,
                       noteStore,
                       editable?.body.value ?? '',
+                      revision?.changeId,
                     ),
             ),
           ),

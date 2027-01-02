@@ -14,6 +14,9 @@ class LiftNoteText {
 
 /// One reminder for a member's movement. The source identifies the editor
 /// session and keeps newer reminders out of an earlier open workout.
+///
+/// A cleared reminder keeps its source and change id with an empty body, so
+/// an earlier workout or a replayed write cannot bring the words back.
 class LiftNote {
   const LiftNote({
     required this.ownerId,
@@ -30,6 +33,9 @@ class LiftNote {
   final int sessionStartedAtUtcMs;
   final String changeId;
   final LiftNoteText body;
+
+  /// True when the member removed the words. Only the revision is left.
+  bool get cleared => body.value.isEmpty;
 }
 
 /// Storage errors may contain the text that was being written. Only this

@@ -70,6 +70,13 @@ class MemoryWorkoutRepository implements WorkoutRepository {
 
   @override
   Stream<LiftNote?> watchLiftNote(String ownerId, String movementId) =>
+      _watch(() {
+        final note = _liftNotes[(ownerId, movementId)];
+        return note == null || note.cleared ? null : note;
+      });
+
+  @override
+  Stream<LiftNote?> watchLiftNoteRevision(String ownerId, String movementId) =>
       _watch(() => _liftNotes[(ownerId, movementId)]);
 
   @override
@@ -79,6 +86,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     required String exerciseId,
     required String movementId,
     required String changeId,
+    required String? expectedChangeId,
     required String text,
   }) => _inTurn(() async {
     final body = text.trim();
@@ -98,27 +106,24 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     final key = (ownerId, movementId);
     final current = _liftNotes[key];
     if (current?.changeId == changeId) return true;
+    if (current?.changeId != expectedChangeId) return false;
     if (current != null &&
         current.sessionId != sessionId &&
         current.sessionStartedAtUtcMs >=
             session.startedAtUtc.millisecondsSinceEpoch)
       return false;
-    if (body.isEmpty) {
-      if (current?.sessionId == sessionId) {
-        _liftNotes.remove(key);
-        _changes.add(null);
-      }
-    } else {
-      _liftNotes[key] = LiftNote(
-        ownerId: ownerId,
-        movementId: movementId,
-        sessionId: sessionId,
-        sessionStartedAtUtcMs: session.startedAtUtc.millisecondsSinceEpoch,
-        changeId: changeId,
-        body: LiftNoteText(body),
-      );
-      _changes.add(null);
-    }
+    // Another workout's reminder is not this one's to clear.
+    if (body.isEmpty && current?.sessionId != sessionId) return true;
+    // A clear overwrites the words and keeps the entry as its revision.
+    _liftNotes[key] = LiftNote(
+      ownerId: ownerId,
+      movementId: movementId,
+      sessionId: sessionId,
+      sessionStartedAtUtcMs: session.startedAtUtc.millisecondsSinceEpoch,
+      changeId: changeId,
+      body: LiftNoteText(body),
+    );
+    _changes.add(null);
     return true;
   });
 

@@ -271,18 +271,30 @@ abstract interface class WorkoutRepository {
     required Iterable<String> movementIds,
   });
 
-  /// The owner's one local reminder for this movement, if any.
+  /// The owner's one local reminder for this movement, if any. Null once
+  /// the reminder is cleared.
   Stream<LiftNote?> watchLiftNote(String ownerId, String movementId);
+
+  /// The latest revision of that reminder, including a cleared one, whose
+  /// body is empty. Null only when none was ever saved. An editor needs it
+  /// to know whether it may write, and which revision it is changing.
+  Stream<LiftNote?> watchLiftNoteRevision(String ownerId, String movementId);
 
   /// Saves a private reminder from an open workout, independently of the
   /// workout itself. Refuses a stale lift or another owner's workout.
   /// An empty edit only clears a reminder saved from this same workout.
+  ///
+  /// [expectedChangeId] is the change id of the revision the editor saw,
+  /// cleared or not; null means it saw none. The write is refused if the
+  /// stored revision is another one. Repeating the change that is already
+  /// the stored revision succeeds and changes nothing.
   Future<bool> saveLiftNote(
     String ownerId, {
     required String sessionId,
     required String exerciseId,
     required String movementId,
     required String changeId,
+    required String? expectedChangeId,
     required String text,
   });
 }

@@ -564,7 +564,17 @@ class DriftWorkoutRepository implements WorkoutRepository {
       );
 
   @override
-  Stream<LiftNote?> watchLiftNote(String ownerId, String movementId) async* {
+  Stream<LiftNote?> watchLiftNote(String ownerId, String movementId) =>
+      watchLiftNoteRevision(
+        ownerId,
+        movementId,
+      ).map((note) => note == null || note.cleared ? null : note);
+
+  @override
+  Stream<LiftNote?> watchLiftNoteRevision(
+    String ownerId,
+    String movementId,
+  ) async* {
     try {
       await for (final note in _liftNote(
         ownerId,
@@ -584,6 +594,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
     required String exerciseId,
     required String movementId,
     required String changeId,
+    required String? expectedChangeId,
     required String text,
   }) async {
     final body = text.trim();
@@ -606,20 +617,14 @@ class DriftWorkoutRepository implements WorkoutRepository {
         }
         final current = await _liftNote(ownerId, movementId).getSingleOrNull();
         if (current?.changeId == changeId) return true;
+        if (current?.changeId != expectedChangeId) return false;
         if (current != null &&
             current.sessionId != sessionId &&
             current.sessionStartedAtUtcMs >= session.startedAtUtcMs)
           return false;
-        if (body.isEmpty) {
-          await (_db.delete(_db.liftNotes)..where(
-                (note) =>
-                    note.ownerId.equals(ownerId) &
-                    note.movementId.equals(movementId) &
-                    note.sessionId.equals(sessionId),
-              ))
-              .go();
-          return true;
-        }
+        // Another workout's reminder is not this one's to clear.
+        if (body.isEmpty && current?.sessionId != sessionId) return true;
+        // A clear overwrites the words and keeps the row as its revision.
         await _db
             .into(_db.liftNotes)
             .insertOnConflictUpdate(

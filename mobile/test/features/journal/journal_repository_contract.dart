@@ -34,11 +34,15 @@ JournalChange deleteOf(
   String entryId, {
   DateTime? at,
   String ownerId = owner,
+  int? baseRevision,
+  Set<String>? knownChanges,
 }) => JournalChange.delete(
   id: changeId,
   ownerId: ownerId,
   entryId: entryId,
   at: at ?? DateTime(2026, 11, 12, 9),
+  baseRevision: baseRevision,
+  knownChanges: knownChanges,
 );
 
 /// The rules every journal store follows. Run against the Drift store and
@@ -149,6 +153,62 @@ void journalRepositoryContract(Future<JournalRepository> Function() open) {
     expect(changes.map((c) => c.revision), <int>[1, 2]);
     expect(changes.last.counter, greaterThan(changes.first.counter));
   });
+
+  test(
+    'a pending save and a confirmed delete follow their storage order',
+    () async {
+      await journal.apply(saveOf('seed-first', 'first', 'Old.'));
+      final first = await Future.wait([
+        journal.apply(saveOf('new-first', 'first', 'New.', baseRevision: 1)),
+        journal.apply(deleteOf('stale-delete', 'first', baseRevision: 1)),
+      ]);
+      expect(first, [JournalOutcome.applied, JournalOutcome.changedElsewhere]);
+      expect((await journal.entry(owner, 'first'))!.text, 'New.');
+      expect(await journal.changesFor(owner, 'first'), hasLength(2));
+
+      await journal.apply(saveOf('seed-second', 'second', 'Old.'));
+      final remove = deleteOf('confirmed-delete', 'second', baseRevision: 1);
+      final second = await Future.wait([
+        journal.apply(remove),
+        journal.apply(saveOf('new-second', 'second', 'New.', baseRevision: 1)),
+      ]);
+      expect(second, [JournalOutcome.applied, JournalOutcome.entryGone]);
+      expect(await journal.apply(remove), JournalOutcome.duplicate);
+      expect(await journal.entry(owner, 'second'), isNull);
+      expect(await journal.changesFor(owner, 'second'), hasLength(2));
+    },
+  );
+
+  test(
+    'only the current owner and an editor known to the latest save can confirm',
+    () async {
+      await journal.apply(saveOf('seed', 'j1', 'Old.'));
+      await journal.apply(
+        saveOf('own-save', 'j1', 'My last edit.', baseRevision: 1),
+      );
+      expect(
+        await journal.apply(
+          deleteOf('other-owner', 'j1', ownerId: 'other', baseRevision: 2),
+        ),
+        JournalOutcome.entryGone,
+      );
+      expect(
+        await journal.apply(
+          deleteOf('wrong-save', 'j1', baseRevision: 1, knownChanges: {'seed'}),
+        ),
+        JournalOutcome.changedElsewhere,
+      );
+      final remove = deleteOf(
+        'confirmed',
+        'j1',
+        baseRevision: 1,
+        knownChanges: {'own-save'},
+      );
+      expect(await journal.apply(remove), JournalOutcome.applied);
+      expect(await journal.apply(remove), JournalOutcome.duplicate);
+      expect(await journal.changesFor(owner, 'j1'), hasLength(3));
+    },
+  );
 
   test('a deleted entry cannot be written again or deleted twice', () async {
     await journal.apply(saveOf('c1', 'j1', 'My truck.'));

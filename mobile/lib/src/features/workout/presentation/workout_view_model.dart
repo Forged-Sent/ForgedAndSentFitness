@@ -796,10 +796,12 @@ final workoutViewModelProvider = AsyncNotifierProvider.family
       retry: (retryCount, error) => null,
     );
 
+/// The latest revision of a movement's reminder. A cleared one is included,
+/// with an empty body, so the page can keep an earlier workout from writing.
 final workoutLiftNoteProvider = StreamProvider.autoDispose
     .family<LiftNote?, String>((ref, movementId) {
       final store = ref.watch(localStoreProvider);
-      return store.workouts.watchLiftNote(store.ownerId, movementId);
+      return store.workouts.watchLiftNoteRevision(store.ownerId, movementId);
     }, retry: (retryCount, error) => null);
 
 class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
@@ -1182,25 +1184,41 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// The store, read now. See [_write].
   WorkoutRepository get _workouts => ref.read(localStoreProvider).workouts;
 
-  Future<bool> saveLiftNote(
+  /// The save for one opening of the note editor. Make one per editor.
+  ///
+  /// A save can be stored and still report a failure. Submitting the same
+  /// text again therefore repeats the same change, which the store accepts
+  /// if it is already the stored revision. Other text is another change. The
+  /// IDs are held in memory only, for as long as the returned function is.
+  ///
+  /// [expectedChangeId] is the revision the editor was opened on, or null
+  /// if there was none. Every attempt is bound to it and to [store].
+  Future<bool> Function(String text) liftNoteSaver(
     LocalStore store,
     String sessionId,
-    SessionExercise exercise,
-    String text,
-  ) async {
-    if (!identical(ref.read(localStoreProvider), store)) return false;
-    try {
-      return await store.workouts.saveLiftNote(
-        store.ownerId,
-        sessionId: sessionId,
-        exerciseId: exercise.id,
-        movementId: exercise.movementId,
-        changeId: ref.read(eventIdProvider)(),
-        text: text,
-      );
-    } on LiftNoteStoreFailure {
-      return false;
-    }
+    SessionExercise exercise, {
+    required String? expectedChangeId,
+  }) {
+    final changeIds = <String, String>{};
+    return (text) async {
+      if (!identical(ref.read(localStoreProvider), store)) return false;
+      try {
+        return await store.workouts.saveLiftNote(
+          store.ownerId,
+          sessionId: sessionId,
+          exerciseId: exercise.id,
+          movementId: exercise.movementId,
+          changeId: changeIds.putIfAbsent(
+            text,
+            () => ref.read(eventIdProvider)(),
+          ),
+          expectedChangeId: expectedChangeId,
+          text: text,
+        );
+      } on LiftNoteStoreFailure {
+        return false;
+      }
+    };
   }
 
   /// The three changes to a set name the workout the set is in, by

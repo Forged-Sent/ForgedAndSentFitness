@@ -52,12 +52,14 @@ Future<bool> _save(
   String session = 'first',
   String movement = _movement,
   String change = 'note-one',
+  String? expected,
 }) => workouts.saveLiftNote(
   owner,
   sessionId: session,
   exerciseId: '$session-squat',
   movementId: movement,
   changeId: eid(change),
+  expectedChangeId: expected == null ? null : eid(expected),
   text: text,
 );
 
@@ -94,6 +96,7 @@ class _RefusingNotes extends TestWorkoutRepository {
     required String exerciseId,
     required String movementId,
     required String changeId,
+    required String? expectedChangeId,
     required String text,
   }) async {
     startedSaving = true;
@@ -105,8 +108,46 @@ class _RefusingNotes extends TestWorkoutRepository {
       exerciseId: exerciseId,
       movementId: movementId,
       changeId: changeId,
+      expectedChangeId: expectedChangeId,
       text: text,
     );
+  }
+}
+
+/// Stores the note and then, while [loseReply] is set, reports a failure.
+class _LostReplyNotes extends TestWorkoutRepository {
+  _LostReplyNotes(super.days);
+
+  bool loseReply = true;
+  final changeIds = <String>[];
+  final expectedChangeIds = <String?>[];
+
+  @override
+  Future<bool> saveLiftNote(
+    String ownerId, {
+    required String sessionId,
+    required String exerciseId,
+    required String movementId,
+    required String changeId,
+    required String? expectedChangeId,
+    required String text,
+  }) async {
+    changeIds.add(changeId);
+    expectedChangeIds.add(expectedChangeId);
+    final saved = await super.saveLiftNote(
+      ownerId,
+      sessionId: sessionId,
+      exerciseId: exerciseId,
+      movementId: movementId,
+      changeId: changeId,
+      expectedChangeId: expectedChangeId,
+      text: text,
+    );
+    if (saved && loseReply) {
+      loseReply = false;
+      throw const LiftNoteStoreFailure();
+    }
+    return saved;
   }
 }
 
@@ -416,8 +457,24 @@ void main() {
           _otherSession('later', at.add(const Duration(days: 1)), ownerA),
         );
         expect(await _save(workouts, _reminder, session: 'later'), isTrue);
-        expect(await _save(workouts, 'stale', change: 'older-write'), isFalse);
-        expect(await _save(workouts, ' ', change: 'older-clear'), isFalse);
+        expect(
+          await _save(
+            workouts,
+            'stale',
+            change: 'older-write',
+            expected: 'note-one',
+          ),
+          isFalse,
+        );
+        expect(
+          await _save(
+            workouts,
+            ' ',
+            change: 'older-clear',
+            expected: 'note-one',
+          ),
+          isFalse,
+        );
         expect(
           (await workouts.watchLiftNote(ownerA, _movement).first)?.body.value,
           _reminder,
@@ -436,12 +493,18 @@ void main() {
         await workouts.startSession(newSession('first', at));
         await workouts.storeOtherWorkout(_otherSession('later', at, ownerA));
         expect(await _save(workouts, _reminder, session: 'later'), isTrue);
-        expect(await _save(workouts, 'stale', change: 'stale'), isFalse);
+        expect(
+          await _save(workouts, 'stale', change: 'stale', expected: 'note-one'),
+          isFalse,
+        );
         expect(
           (await workouts.watchLiftNote(ownerA, _movement).first)?.body.value,
           _reminder,
         );
-        expect(await _save(workouts, ' ', change: 'clear'), isFalse);
+        expect(
+          await _save(workouts, ' ', change: 'clear', expected: 'note-one'),
+          isFalse,
+        );
         expect(
           (await workouts.watchLiftNote(ownerA, _movement).first)?.body.value,
           _reminder,
@@ -472,7 +535,10 @@ void main() {
           (await workouts.watchLiftNote(ownerA, _movement).first)?.body.value,
           _reminder,
         );
-        expect(await _save(workouts, 'stale', change: 'stale'), isFalse);
+        expect(
+          await _save(workouts, 'stale', change: 'stale', expected: 'note-one'),
+          isFalse,
+        );
         expect(
           (await workouts.watchLiftNote(ownerA, _movement).first)?.body.value,
           _reminder,
@@ -480,6 +546,371 @@ void main() {
       },
     );
   }
+  for (final useSqlite in [false, true]) {
+    test(
+      'a cleared note keeps its revision and cannot be resurrected (sqlite: $useSqlite)',
+      () async {
+        final db = useSqlite ? AppDatabase(NativeDatabase.memory()) : null;
+        if (db != null) addTearDown(db.close);
+        final WorkoutRepository workouts = db == null
+            ? TestWorkoutRepository(TestDayRepository())
+            : DriftWorkoutRepository(db, DriftDayRepository(db));
+        final at = DateTime(2026, 11, 12, 18);
+        final laterAt = at.add(const Duration(days: 1));
+        await workouts.startSession(newSession('first', at));
+        await workouts.storeOtherWorkout(
+          _otherSession('later', laterAt, ownerA),
+        );
+        Future<void> expectCleared() async {
+          expect(await workouts.watchLiftNote(ownerA, _movement).first, isNull);
+          final revision = (await workouts
+              .watchLiftNoteRevision(ownerA, _movement)
+              .first)!;
+          expect(revision.ownerId, ownerA);
+          expect(revision.movementId, _movement);
+          expect(revision.sessionId, 'later');
+          expect(
+            revision.sessionStartedAtUtcMs,
+            laterAt.millisecondsSinceEpoch,
+          );
+          expect(revision.changeId, eid('clear'));
+          expect(revision.cleared, isTrue);
+          expect(revision.body.value, isEmpty);
+        }
+
+        expect(await _save(workouts, _reminder, session: 'later'), isTrue);
+        expect(
+          await _save(
+            workouts,
+            ' ',
+            session: 'later',
+            change: 'clear',
+            expected: 'note-one',
+          ),
+          isTrue,
+        );
+        await expectCleared();
+        if (db != null) {
+          final rows = await db.select(db.liftNotes).get();
+          expect(rows, hasLength(1));
+          expect(rows.single.body.value, isEmpty);
+        }
+
+        // The first save, replayed after the clear.
+        expect(await _save(workouts, _reminder, session: 'later'), isFalse);
+        // The older workout, whichever revision it says it saw.
+        for (final seen in [null, 'note-one', 'clear']) {
+          for (final text in ['stale', ' ']) {
+            expect(
+              await _save(
+                workouts,
+                text,
+                change: 'older-write',
+                expected: seen,
+              ),
+              isFalse,
+            );
+          }
+        }
+        // The clear itself, replayed while it is the current revision.
+        expect(
+          await _save(
+            workouts,
+            ' ',
+            session: 'later',
+            change: 'clear',
+            expected: 'note-one',
+          ),
+          isTrue,
+        );
+        await expectCleared();
+        expect(
+          await workouts.watchLiftNoteRevision(ownerB, _movement).first,
+          isNull,
+        );
+
+        // The same workout can add a note again, and no earlier write of its
+        // own can then replace or clear it.
+        expect(
+          await _save(
+            workouts,
+            'Added again',
+            session: 'later',
+            change: 're-add',
+            expected: 'clear',
+          ),
+          isTrue,
+        );
+        expect(await _save(workouts, _reminder, session: 'later'), isFalse);
+        expect(
+          await _save(
+            workouts,
+            ' ',
+            session: 'later',
+            change: 'clear',
+            expected: 'note-one',
+          ),
+          isFalse,
+        );
+        final note = await workouts.watchLiftNote(ownerA, _movement).first;
+        expect(note?.body.value, 'Added again');
+        expect(note?.changeId, eid('re-add'));
+      },
+    );
+    test(
+      'a newer workout can write after a clear (sqlite: $useSqlite)',
+      () async {
+        final db = useSqlite ? AppDatabase(NativeDatabase.memory()) : null;
+        if (db != null) addTearDown(db.close);
+        final WorkoutRepository workouts = db == null
+            ? TestWorkoutRepository(TestDayRepository())
+            : DriftWorkoutRepository(db, DriftDayRepository(db));
+        final at = DateTime(2026, 11, 12, 18);
+        await workouts.startSession(newSession('first', at));
+        await workouts.storeOtherWorkout(
+          _otherSession('later', at.add(const Duration(days: 1)), ownerA),
+        );
+        expect(await _save(workouts, _reminder), isTrue);
+        expect(
+          await _save(workouts, ' ', change: 'clear', expected: 'note-one'),
+          isTrue,
+        );
+
+        // An empty edit leaves another workout's revision as it is.
+        expect(
+          await _save(
+            workouts,
+            ' ',
+            session: 'later',
+            change: 'empty-edit',
+            expected: 'clear',
+          ),
+          isTrue,
+        );
+        final revision = await workouts
+            .watchLiftNoteRevision(ownerA, _movement)
+            .first;
+        expect(revision?.sessionId, 'first');
+        expect(revision?.changeId, eid('clear'));
+
+        expect(
+          await _save(
+            workouts,
+            'From the newer workout',
+            session: 'later',
+            change: 'newer-note',
+            expected: 'clear',
+          ),
+          isTrue,
+        );
+        expect(
+          await _save(
+            workouts,
+            'stale',
+            change: 'older-write',
+            expected: 'newer-note',
+          ),
+          isFalse,
+        );
+        final note = await workouts.watchLiftNote(ownerA, _movement).first;
+        expect(note?.sessionId, 'later');
+        expect(note?.body.value, 'From the newer workout');
+      },
+    );
+    test(
+      'only one of two edits of the same revision is kept (sqlite: $useSqlite)',
+      () async {
+        final db = useSqlite ? AppDatabase(NativeDatabase.memory()) : null;
+        if (db != null) addTearDown(db.close);
+        final WorkoutRepository workouts = db == null
+            ? TestWorkoutRepository(TestDayRepository())
+            : DriftWorkoutRepository(db, DriftDayRepository(db));
+        await workouts.startSession(
+          newSession('first', DateTime(2026, 11, 12, 18)),
+        );
+        expect(await _save(workouts, _reminder), isTrue);
+        final results = await Future.wait([
+          _save(workouts, 'Edit A', change: 'edit-a', expected: 'note-one'),
+          _save(workouts, 'Edit B', change: 'edit-b', expected: 'note-one'),
+        ]);
+        expect(results.where((saved) => saved), hasLength(1));
+        expect(
+          (await workouts.watchLiftNote(ownerA, _movement).first)?.body.value,
+          results.first ? 'Edit A' : 'Edit B',
+        );
+      },
+    );
+  }
+
+  testWidgets('an older session stays without its editor after a newer note '
+      'is cleared, and its retained opener cannot write', (tester) async {
+    final store = testStore();
+    await tester.runAsync(
+      () => store.workouts.storeOtherWorkout(
+        _otherSession('first', liftingEvening, store.ownerId),
+      ),
+    );
+    await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+    await openTodaysWorkout(tester);
+    await showOnWorkoutPage(tester, _noteButton(0));
+    expect(_noteButton(0), findsOneWidget);
+    final staleOpen = tester.widget<FsButton>(_noteButton(0)).onPressed!;
+
+    await tester.runAsync(() async {
+      await store.workouts.storeOtherWorkout(
+        _otherSession(
+          'later',
+          liftingEvening.add(const Duration(days: 7)),
+          store.ownerId,
+        ),
+      );
+      expect(
+        await _save(
+          store.workouts,
+          _reminder,
+          owner: store.ownerId,
+          session: 'later',
+        ),
+        isTrue,
+      );
+    });
+    await tester.pumpAndSettle();
+    expect(_noteButton(0), findsNothing);
+
+    await tester.runAsync(() async {
+      expect(
+        await _save(
+          store.workouts,
+          ' ',
+          owner: store.ownerId,
+          session: 'later',
+          change: 'clear',
+          expected: 'note-one',
+        ),
+        isTrue,
+      );
+    });
+    await tester.pumpAndSettle();
+    expect(_noteButton(0), findsNothing);
+    expect(find.text(_reminder), findsNothing);
+
+    staleOpen();
+    await tester.pumpAndSettle();
+    await tester.enterText(_field, 'Stale draft');
+    await tapVisible(tester, find.byKey(_saveKey));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Could not confirm the note. Try again or reopen it to check for changes.',
+      ),
+      findsOneWidget,
+    );
+    expect(tester.widget<TextField>(_field).controller!.text, 'Stale draft');
+    final revision = await tester.runAsync(
+      () =>
+          store.workouts.watchLiftNoteRevision(store.ownerId, _movement).first,
+    );
+    expect(revision?.sessionId, 'later');
+    expect(revision?.changeId, eid('clear'));
+    expect(revision?.cleared, isTrue);
+    await tapVisible(tester, find.text('CANCEL'));
+    await tester.pumpAndSettle();
+    expect(_noteButton(0), findsNothing);
+  });
+
+  testWidgets('the current workout can clear its note and add one again', (
+    tester,
+  ) async {
+    final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+    await openTodaysWorkout(tester);
+    await startWorkout(tester);
+    Finder label(String text) =>
+        find.descendant(of: _noteButton(0), matching: find.text(text));
+
+    await _openEditor(tester, 0);
+    await tester.enterText(_field, _reminder);
+    await tapVisible(tester, find.byKey(_saveKey));
+    await tester.pumpAndSettle();
+    expect(_field, findsNothing);
+    expect(label('EDIT NOTE FOR NEXT TIME'), findsOneWidget);
+
+    await _openEditor(tester, 0);
+    expect(tester.widget<TextField>(_field).controller!.text, _reminder);
+    await tester.enterText(_field, '');
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.byKey(_saveKey));
+    await tester.pumpAndSettle();
+    expect(_field, findsNothing);
+    expect(label('ADD A NOTE FOR NEXT TIME'), findsOneWidget);
+    expect(
+      await tester.runAsync(
+        () => app.store.workouts.watchLiftNote(app.ownerId, _movement).first,
+      ),
+      isNull,
+    );
+
+    await _openEditor(tester, 0);
+    expect(tester.widget<TextField>(_field).controller!.text, isEmpty);
+    await tester.enterText(_field, 'Added again');
+    await tapVisible(tester, find.byKey(_saveKey));
+    await tester.pumpAndSettle();
+    expect(_field, findsNothing);
+    expect(label('EDIT NOTE FOR NEXT TIME'), findsOneWidget);
+    expect(
+      (await tester.runAsync(
+        () => app.store.workouts.watchLiftNote(app.ownerId, _movement).first,
+      ))?.body.value,
+      'Added again',
+    );
+  });
+
+  testWidgets('a newer workout shows no cleared note and can add its own', (
+    tester,
+  ) async {
+    final store = testStore();
+    final firstAt = liftingEvening.subtract(const Duration(days: 7));
+    await tester.runAsync(() async {
+      final workouts = store.workouts;
+      await workouts.storeOtherWorkout(
+        _otherSession('first', firstAt, store.ownerId),
+      );
+      expect(await _save(workouts, _reminder, owner: store.ownerId), isTrue);
+      expect(
+        await _save(
+          workouts,
+          ' ',
+          owner: store.ownerId,
+          change: 'clear',
+          expected: 'note-one',
+        ),
+        isTrue,
+      );
+      await workouts.finishSession(
+        'first',
+        firstAt.add(const Duration(minutes: 20)),
+      );
+      await workouts.storeOtherWorkout(
+        _otherSession('later', liftingEvening, store.ownerId),
+      );
+    });
+    await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+    await openTodaysWorkout(tester);
+    await showOnWorkoutPage(tester, _noteButton(0));
+    expect(find.text('NOTE FOR NEXT TIME'), findsNothing);
+    expect(find.text(_reminder), findsNothing);
+    await _openEditor(tester, 0);
+    expect(tester.widget<TextField>(_field).controller!.text, isEmpty);
+    await tester.enterText(_field, 'From the newer workout');
+    await tapVisible(tester, find.byKey(_saveKey));
+    await tester.pumpAndSettle();
+    expect(_field, findsNothing);
+    final note = await tester.runAsync(
+      () => store.workouts.watchLiftNote(store.ownerId, _movement).first,
+    );
+    expect(note?.sessionId, 'later');
+    expect(note?.body.value, 'From the newer workout');
+  });
+
   testWidgets('an older session hides its editor when a newer note exists', (
     tester,
   ) async {
@@ -534,7 +965,12 @@ void main() {
       await tester.pumpAndSettle();
       await tapVisible(tester, find.byKey(_saveKey));
       await tester.pumpAndSettle();
-      expect(find.text('The note did not save. Try again.'), findsOneWidget);
+      expect(
+        find.text(
+          'Could not confirm the note. Try again or reopen it to check for changes.',
+        ),
+        findsOneWidget,
+      );
       expect(
         (await tester.runAsync(
           () => app.store.workouts.watchLiftNote(app.ownerId, _movement).first,
@@ -605,6 +1041,88 @@ void main() {
       );
       expect(find.text('NOTE FOR NEXT TIME'), findsOneWidget);
       expect(find.text(_reminder), findsOneWidget);
+    },
+  );
+
+  test(
+    'a clear survives closing the store, stale edits and a replay',
+    () async {
+      final folder = await Directory.systemTemp.createTemp('fs-cleared-note-');
+      addTearDown(() => folder.delete(recursive: true));
+      final first = await openLocalStoreIn(folder, background: false);
+      final owner = first.ownerId;
+      final later = liftingEvening.add(const Duration(days: 7));
+      try {
+        await first.workouts.startSession(
+          newSession('first', liftingEvening, owner: owner),
+        );
+        await first.workouts.storeOtherWorkout(
+          _otherSession('later', later, owner),
+        );
+        expect(
+          await _save(
+            first.workouts,
+            _reminder,
+            owner: owner,
+            session: 'later',
+          ),
+          isTrue,
+        );
+        expect(
+          await _save(
+            first.workouts,
+            '',
+            owner: owner,
+            session: 'later',
+            change: 'clear',
+            expected: 'note-one',
+          ),
+          isTrue,
+        );
+      } finally {
+        await first.close();
+      }
+
+      final second = await openLocalStoreIn(folder, background: false);
+      addTearDown(second.close);
+      expect(second.ownerId, owner);
+      final workouts = second.workouts;
+      expect(await workouts.watchLiftNote(owner, _movement).first, isNull);
+      final revision = (await workouts
+          .watchLiftNoteRevision(owner, _movement)
+          .first)!;
+      expect(revision.body.value, isEmpty);
+      expect(revision.changeId, eid('clear'));
+      expect(
+        await _save(
+          workouts,
+          'older draft',
+          owner: owner,
+          change: 'older',
+          expected: 'clear',
+        ),
+        isFalse,
+      );
+      expect(
+        await _save(workouts, _reminder, owner: owner, session: 'later'),
+        isFalse,
+      );
+      expect(await workouts.watchLiftNote(owner, _movement).first, isNull);
+      expect(
+        await _save(
+          workouts,
+          'New reminder',
+          owner: owner,
+          session: 'later',
+          change: 'new',
+          expected: 'clear',
+        ),
+        isTrue,
+      );
+      expect(
+        (await workouts.watchLiftNote(owner, _movement).first)?.body.value,
+        'New reminder',
+      );
     },
   );
 
@@ -727,7 +1245,12 @@ void main() {
     await tester.enterText(_field, '${text}b');
     await tapVisible(tester, find.byKey(_saveKey));
     await tester.pumpAndSettle();
-    expect(find.text('The note did not save. Try again.'), findsOneWidget);
+    expect(
+      find.text(
+        'Could not confirm the note. Try again or reopen it to check for changes.',
+      ),
+      findsOneWidget,
+    );
     expect(field.controller!.text, text);
     expect(
       await tester.runAsync(
@@ -745,6 +1268,98 @@ void main() {
       () => workouts.watchLiftNote(app.ownerId, _movement).first,
     );
     expect(saved?.body.value, text);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('retrying a stored lift note whose reply was lost repeats the '
+      'change and overwrites nothing', (tester) async {
+    final days = TestDayRepository();
+    final workouts = _LostReplyNotes(days);
+    final base = testStore(days: days);
+    final app = await pumpApp(
+      tester,
+      store: LocalStore(
+        ownerId: base.ownerId,
+        days: days,
+        journal: base.journal,
+        settings: base.settings,
+        workouts: workouts,
+        close: base.close,
+      ),
+      clock: TestClock(liftingEvening),
+    );
+    await openTodaysWorkout(tester);
+    await startWorkout(tester);
+    Future<LiftNote?> stored() => tester.runAsync<LiftNote?>(
+      () => workouts.watchLiftNote(app.ownerId, _movement).first,
+    );
+    Future<void> submit(String text) async {
+      await tester.enterText(_field, text);
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.byKey(_saveKey));
+      await tester.pumpAndSettle();
+    }
+
+    final failure = find.text(
+      'Could not confirm the note. Try again or reopen it to check for changes.',
+    );
+
+    await _openEditor(tester, 0);
+    await submit(_reminder);
+    expect(failure, findsOneWidget);
+    expect((await stored())?.body.value, _reminder);
+
+    await tapVisible(tester, find.byKey(_saveKey));
+    await tester.pumpAndSettle();
+    expect(_field, findsNothing);
+    final first = workouts.changeIds.first;
+    expect(workouts.changeIds, <String>[first, first]);
+    expect(workouts.expectedChangeIds, <String?>[null, null]);
+    expect((await stored())?.changeId, first);
+
+    // A new editor: a stored save with a lost reply, then another draft.
+    await _openEditor(tester, 0);
+    workouts.loseReply = true;
+    await submit('Second reminder');
+    expect(failure, findsOneWidget);
+    final second = workouts.changeIds.last;
+    expect(second, isNot(first));
+    await submit('Different draft');
+    expect(failure, findsOneWidget);
+    final different = workouts.changeIds.last;
+    expect(different, isNot(second));
+    expect(different, isNot(first));
+    expect(workouts.expectedChangeIds.sublist(2), <String?>[first, first]);
+    expect((await stored())?.body.value, 'Second reminder');
+    expect((await stored())?.changeId, second);
+
+    // A later change must survive a retry of the earlier draft.
+    final session = (await app.savedSession(
+      tester,
+      LocalDate.of(liftingEvening),
+    ))!;
+    workouts.loseReply = false;
+    final laterSaved = await tester.runAsync(
+      () => workouts.saveLiftNote(
+        app.ownerId,
+        sessionId: session.id,
+        exerciseId: session.exercises
+            .firstWhere((exercise) => exercise.movementId == _movement)
+            .id,
+        movementId: _movement,
+        changeId: eid('later-note'),
+        expectedChangeId: second,
+        text: 'Later reminder',
+      ),
+    );
+    expect(laterSaved, isTrue);
+    await tester.pumpAndSettle();
+    await submit('Second reminder');
+    expect(failure, findsOneWidget);
+    expect(workouts.changeIds.last, second);
+    expect(workouts.expectedChangeIds.last, first);
+    expect((await stored())?.body.value, 'Later reminder');
+    expect((await stored())?.changeId, eid('later-note'));
     expect(tester.takeException(), isNull);
   });
 
@@ -791,7 +1406,12 @@ void main() {
         at.add(const Duration(minutes: 30)),
       );
       expect(
-        await _save(workouts, 'No edit after finish', change: 'too-late'),
+        await _save(
+          workouts,
+          'No edit after finish',
+          change: 'too-late',
+          expected: 'note-one',
+        ),
         isFalse,
       );
       expect(
@@ -831,7 +1451,12 @@ void main() {
       );
       const refused = 'Synthetic private draft';
       await expectLater(
-        _save(workouts, refused, change: 'second-attempt'),
+        _save(
+          workouts,
+          refused,
+          change: 'second-attempt',
+          expected: 'note-one',
+        ),
         throwsA(
           isA<LiftNoteStoreFailure>().having(
             (error) => error.toString(),
@@ -845,12 +1470,23 @@ void main() {
         _reminder,
       );
       await database.customStatement('DROP TRIGGER refuse_lift_note');
-      expect(await _save(workouts, refused, change: 'second-attempt'), isTrue);
+      expect(
+        await _save(
+          workouts,
+          refused,
+          change: 'second-attempt',
+          expected: 'note-one',
+        ),
+        isTrue,
+      );
       expect(
         (await workouts.watchLiftNote(ownerA, _movement).first)?.body.value,
         refused,
       );
-      expect(await _save(workouts, ' ', change: 'clear'), isTrue);
+      expect(
+        await _save(workouts, ' ', change: 'clear', expected: 'second-attempt'),
+        isTrue,
+      );
       expect(await workouts.watchLiftNote(ownerA, _movement).first, isNull);
     },
   );

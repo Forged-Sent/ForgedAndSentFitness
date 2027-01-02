@@ -111,7 +111,7 @@ class _LiftNoteEditorState extends ConsumerState<_LiftNoteEditor> {
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  'The note did not save. Try again.',
+                  'Could not confirm the note. Try again or reopen it to check for changes.',
                   style: FsText.bodySmall.copyWith(color: colors.danger),
                 ),
               ),
