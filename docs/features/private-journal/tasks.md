@@ -51,6 +51,7 @@ Part of [FNS-003](requirements.md). Approved by the maintainer on 2026-11-19; th
 - An entry deleted on the other tab while it is open here with words of his typed over it: the box and his words stay, the page says so, and the next save writes them as a new entry. With nothing of his in the box the page says the entry is gone. Tested on screen; the tests fail without the rule.
 - A tap on the tab he is already on, while a save is on its way, does not close the entry page, on Today and on Walk: when the save then fails his words and the line that says so are still there. Once nothing is on its way the same tap returns the tab to its first page. Tested on screen; the tests fail without the rule.
 - A change that is already stored is admitted only to its own owner and for its own entry.
+- [Journal editor tests](../../../mobile/test/features/journal/journal_page_test.dart) verify read-only retry at 2× on a 320×568 viewport, including the accessible button label, original revision recovery, concurrent edits, tombstones and an old owner’s retry callback. The retry tests and the focused editor and Saved card suite passed on Windows. No device run is recorded for this change.
 - The web preview does not say "Saved" after a save.
 - The check on what the journal may import knows `cloud_functions` as a Firebase package.
 - The Walk tab shows the same entries as the Journal page under Today; an entry can be written, changed and deleted there, and Walk stays the tab he is on.
@@ -72,16 +73,16 @@ The step adds two tables and changes none. Removing the feature's screens leaves
 
 **Rollback restriction:** A single saved v2 entry, even without tags, can make the entire journal stream unreadable to an older app. Never release an older reader over this change. The data remains intact and is readable again with the current app.
 
-## Proposed addition, written after the approval: the rest of the journal
+## Journal additions after the original approval
 
-**Tasks 3, 5 and 7 are implemented under their individual decisions.** The proposed section in [requirements.md](requirements.md) remains separate from the original approval of 2026-11-19.
+**Tasks 2, 2a, 3, 5 and 7 are implemented under their individual decisions.** Search remains proposed. Export and the Sabbath self-check have decided designs and still need implementation. See [requirements.md](requirements.md).
 
 1. Search: the Journal page reading what it holds; widget tests with deleted entries left out; screen reader and text scale 1.3.
-2. "On this day", as record `2026-12-06-journal-on-this-day` says.
-2a. The landing after a save from the pen, as record `2026-12-06-journal-after-a-save` says.
+2. **Implemented.** Check the date and “Read it” on the Journal page under `2026-12-06-journal-on-this-day`. Include leap dates, month ends, restart, deleting the entry and what a screen reader can hear.
+2a. **Implemented.** For `2026-12-06-journal-after-a-save` check the three saved-card actions from the pen and New entry, back navigation, unanswered prayers, failure, deletion and owner changes. Verify that the reading and workout retain their own confirmations.
 3. **Implemented.** Tags and prayer lists under `2026-12-06-journal-tags-and-prayers` use the existing body format column. Check both stores, legacy rows, owner isolation, SQLite reopen, retries and the S2 privacy boundary. Hardware and spoken output remain unverified.
 4. Export, as record `2026-12-06-journal-export` says.
-5. Deleted words, as record `2026-12-06-journal-deleted-words` says. **Built** on branch `claude/journal-deleted-words`.
+5. **Implemented.** Native deleted-word cleanup under `2026-12-06-journal-deleted-words`. `deleted_words_test.dart` covers real SQLite bytes after an edit and delete, legacy free space, a blocked rewrite, failed marking, retry on a committed delete or replay, a failed delete and the DELETE journal-mode guard.
 6. The Sabbath self-check, as record `2026-12-06-journal-sabbath-self-check` says.
 7. "Write about this workout", as record `2026-12-06-journal-write-about-a-workout` says. **Built**: see [requirements.md](requirements.md).
 8. Each task updates the parity row, this contract's status fields and the Atlas items in the same pull request.
