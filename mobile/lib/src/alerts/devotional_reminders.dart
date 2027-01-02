@@ -32,8 +32,10 @@ abstract interface class DevotionalReminders {
   Future<bool> ask();
 
   /// Has the phone give a reminder at [atUtc]. One already waiting under
-  /// [id] is replaced in one step.
-  Future<void> schedule(int id, {required DateTime atUtc});
+  /// [id] is replaced in one step. During a refresh the keeper checks
+  /// [onTime] once and passes [exact] for every day. If omitted, the
+  /// adapter checks availability and falls back to an inexact alarm.
+  Future<void> schedule(int id, {required DateTime atUtc, bool? exact});
 
   /// Takes back the reminder waiting under [id], if there is one.
   Future<void> takeBack(int id);
@@ -70,7 +72,7 @@ class UnsupportedDevotionalReminders implements DevotionalReminders {
   Future<bool> ask() async => false;
 
   @override
-  Future<void> schedule(int id, {required DateTime atUtc}) async {}
+  Future<void> schedule(int id, {required DateTime atUtc, bool? exact}) async {}
 
   @override
   Future<void> takeBack(int id) async {}

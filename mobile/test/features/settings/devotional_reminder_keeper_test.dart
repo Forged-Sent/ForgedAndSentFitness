@@ -73,6 +73,18 @@ class _PermissionProbeReminders extends FakeReminders {
   }
 }
 
+/// Fails one permission query, counted from 1.
+class _OneFailedQuery extends FakeReminders {
+  int? failsAt;
+  int queries = 0;
+
+  @override
+  Future<bool> allowed() async {
+    if (++queries == failsAt) throw StateError('Permission query failed.');
+    return super.allowed();
+  }
+}
+
 const DevotionalReminder _atSix = DevotionalReminder(on: true);
 
 void main() {
@@ -600,6 +612,24 @@ void main() {
     expect(phone.scheduled, 60);
   });
 
+  test('after a failed exact alarm query, the next answer sets them all '
+      'again', () async {
+    phone.exact = true;
+    final kept = keeper();
+    await kept.change(_atSix);
+    expect(phone.scheduled, 30);
+
+    phone.onTimeFails = true;
+    await kept.sync();
+    expect(phone.scheduled, 30);
+    expect(await kept.watchTrouble().first, ReminderTrouble.statusUnknown);
+
+    phone.onTimeFails = false;
+    await kept.sync();
+    expect(phone.scheduled, 60);
+    expect(await kept.watchTrouble().first, ReminderTrouble.none);
+  });
+
   test('on already and turned off in the phone\'s settings: another time '
       'asks him nothing and is kept', () async {
     final kept = keeper();
@@ -646,12 +676,28 @@ void main() {
       expect(await startsRest(allowedNow: true), 0);
     });
 
-    test('is still asked if the phone could not ask him here', () async {
-      phone.askFails = true;
-      expect(await keeper().change(_atSix), ReminderChange.refused);
+    for (final failure in <String>['query', 'prompt', 'recheck']) {
+      test('a failed $failure is no refusal: it stays off, the rest timer '
+          'may still ask, and he can try again', () async {
+        final probe = _OneFailedQuery();
+        phone = probe;
+        if (failure == 'query') probe.failsAt = 1;
+        if (failure == 'recheck') probe.failsAt = 2;
+        probe.askFails = failure == 'prompt';
+        final kept = keeper();
 
-      expect(await startsRest(allowedNow: false), 1);
-    });
+        expect(await kept.change(_atSix), ReminderChange.statusUnknown);
+        expect((await settings.devotionalReminder()).on, isFalse);
+        expect(probe.waitingAt, isEmpty);
+        expect(await startsRest(allowedNow: false), 1);
+
+        probe
+          ..failsAt = null
+          ..askFails = false;
+        expect(await kept.change(_atSix), ReminderChange.done);
+        expect(probe.waitingAt, hasLength(30));
+      });
+    }
   });
 
   test('the app may notify him but this kind is turned off by itself: it '

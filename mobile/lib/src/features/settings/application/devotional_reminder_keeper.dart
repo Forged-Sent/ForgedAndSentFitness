@@ -28,6 +28,10 @@ enum ReminderChange {
 
   /// It could not be stored. Nothing was changed.
   notSaved,
+
+  /// The phone could not say whether it may notify him. Nothing was changed,
+  /// and he can try again.
+  statusUnknown,
 }
 
 /// How the reminder stands on the phone, where that is not as he set it.
@@ -152,8 +156,9 @@ class DevotionalReminderKeeper {
     try {
       final before = await _settings.devotionalReminder();
       if (_disposed) return ReminderChange.notSaved;
-      if (reminder.on && !before.on && !await _mayRemind()) {
-        return ReminderChange.refused;
+      if (reminder.on && !before.on) {
+        final may = await _mayRemind();
+        if (may != ReminderChange.done) return may;
       }
     } on Object {
       return ReminderChange.notSaved;
@@ -174,24 +179,27 @@ class DevotionalReminderKeeper {
     return stored ? ReminderChange.done : ReminderChange.notSaved;
   }
 
-  /// Whether the phone shows these reminders, after he was asked if it has to
-  /// ask him.
-  Future<bool> _mayRemind() async {
+  /// [ReminderChange.done] if the phone shows these reminders, after he was
+  /// asked if it has to ask him. Otherwise why it stays off.
+  Future<ReminderChange> _mayRemind() async {
     try {
-      if (await _reminders.allowed()) return true;
-      if (_disposed) return false;
+      if (await _reminders.allowed()) return ReminderChange.done;
+      if (_disposed) return ReminderChange.notSaved;
       if (await _reminders.ask()) {
+        if (_disposed) return ReminderChange.notSaved;
         // The app's notifications are on. This kind may still be turned off
         // by itself.
-        return await _reminders.allowed();
+        return await _reminders.allowed()
+            ? ReminderChange.done
+            : ReminderChange.refused;
       }
     } on Object {
-      return false;
+      return ReminderChange.statusUnknown;
     }
     // The phone has one permission for this and the rest timer's alert. The
     // rest timer asks for it by itself, once: not after his "no" here.
     await _settings.markRestAlertAsked();
-    return false;
+    return ReminderChange.refused;
   }
 
   /// Brings the phone in line with the store. Never throws and never asks
@@ -255,8 +263,10 @@ class DevotionalReminderKeeper {
 
     final allowed = await ask<bool?>(_reminders.allowed, null);
     // An alarm the phone may give late is set again once it can be exact.
-    final onTime = await ask(_reminders.onTime, _givenOnTime ?? false);
-    if (onTime != _givenOnTime) _given.clear();
+    // After no answer some may have been given inexactly, so the next answer
+    // sets them all again.
+    final onTime = await ask<bool?>(_reminders.onTime, null);
+    if (onTime != null && onTime != _givenOnTime) _given.clear();
     _givenOnTime = onTime;
 
     final now = _clock.now();
@@ -326,7 +336,7 @@ class DevotionalReminderKeeper {
       // dropped.
       if (_given[id] != at || waiting[id] != phoneAt) {
         try {
-          await _reminders.schedule(id, atUtc: phoneAt);
+          await _reminders.schedule(id, atUtc: phoneAt, exact: onTime ?? false);
           _given[id] = at;
         } on Object {
           _given.remove(id);

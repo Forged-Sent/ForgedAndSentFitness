@@ -5,6 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/alerts/local_notification_devotional_reminders.dart';
 import 'package:forged_and_sent/src/alerts/local_notification_rest_alerts.dart';
 import 'package:forged_and_sent/src/alerts/phone_notifications.dart';
+import 'package:forged_and_sent/src/features/settings/application/devotional_reminder_keeper.dart';
+import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
+import 'package:forged_and_sent/src/features/settings/domain/devotional_reminder.dart';
+
+import '../support/fs_test_support.dart' show TestClock;
 
 /// The adapter between the app's `DevotionalReminders` and the notification
 /// package, at the package's own door. What the phone does with it is not
@@ -19,6 +24,7 @@ void main() {
 
   late List<MethodCall> calls;
   late bool exact;
+  late bool exactFails;
   late Object? launch;
   late List<Map<String, Object?>> pending;
 
@@ -28,6 +34,7 @@ void main() {
   setUp(() {
     calls = <MethodCall>[];
     exact = false;
+    exactFails = false;
     launch = null;
     importance = 3;
     pending = <Map<String, Object?>>[];
@@ -35,7 +42,8 @@ void main() {
       calls.add(call);
       return switch (call.method) {
         'initialize' => true,
-        'canScheduleExactNotifications' => exact,
+        'canScheduleExactNotifications' =>
+          exactFails ? throw PlatformException(code: 'unavailable') : exact,
         'areNotificationsEnabled' => true,
         'getNotificationChannels' => <Map<String, Object?>>[
           <String, Object?>{
@@ -123,6 +131,76 @@ void main() {
         exact ? 'exactAllowWhileIdle' : 'inexactAllowWhileIdle',
       );
     }
+  });
+
+  List<Object?> modes() => <Object?>[
+    for (final call in calls)
+      if (call.method == 'zonedSchedule')
+        ((call.arguments as Map<Object?, Object?>)['platformSpecifics']!
+            as Map<Object?, Object?>)['scheduleMode'],
+  ];
+
+  test(
+    'a standalone failed exact alarm query falls back and can recover',
+    () async {
+      final reminders = LocalNotificationDevotionalReminders();
+      exact = true;
+      exactFails = true;
+      await expectLater(reminders.onTime(), throwsA(isA<PlatformException>()));
+
+      await reminders.schedule(-1, atUtc: tomorrow);
+      expect(modes(), <String>['inexactAllowWhileIdle']);
+
+      exactFails = false;
+      calls.clear();
+      expect(await reminders.onTime(), isTrue);
+      await reminders.schedule(-1, atUtc: tomorrow);
+      expect(modes(), <String>['exactAllowWhileIdle']);
+      expect(await reminders.onTime(), isTrue);
+    },
+  );
+
+  test('with the keeper, those given inexactly after a failed query are set '
+      'exactly at the next sync', () async {
+    final keeper = DevotionalReminderKeeper(
+      reminders: LocalNotificationDevotionalReminders(),
+      settings: MemorySettingsRepository(),
+      // The package takes no moment that is past by the real clock.
+      clock: TestClock(DateTime(DateTime.now().year + 1, 3, 1, 7, 30)),
+    );
+    addTearDown(keeper.dispose);
+    exact = true;
+    exactFails = true;
+
+    expect(
+      await keeper.change(const DevotionalReminder(on: true)),
+      ReminderChange.done,
+    );
+    expect(modes(), List<String>.filled(30, 'inexactAllowWhileIdle'));
+    expect(
+      calls.where((call) => call.method == 'canScheduleExactNotifications'),
+      hasLength(1),
+    );
+    expect(await keeper.watchTrouble().first, ReminderTrouble.statusUnknown);
+
+    pending = <Map<String, Object?>>[
+      for (final call in calls)
+        if (call.method == 'zonedSchedule')
+          <String, Object?>{
+            'id': (call.arguments as Map<Object?, Object?>)['id'],
+            'payload': (call.arguments as Map<Object?, Object?>)['payload'],
+          },
+    ];
+    calls.clear();
+    exactFails = false;
+    await keeper.sync();
+
+    expect(modes(), List<String>.filled(30, 'exactAllowWhileIdle'));
+    expect(
+      calls.where((call) => call.method == 'canScheduleExactNotifications'),
+      hasLength(1),
+    );
+    expect(await keeper.watchTrouble().first, ReminderTrouble.none);
   });
 
   test('not allowed once he has silenced its own channel, though the app\'s '

@@ -58,13 +58,13 @@ class _HandoffPhone extends FakeReminders {
   }
 
   @override
-  Future<void> schedule(int id, {required DateTime atUtc}) async {
+  Future<void> schedule(int id, {required DateTime atUtc, bool? exact}) async {
     if (scheduleGate case final gate?) {
       scheduleGate = null;
       entered.complete();
       await gate.future;
     }
-    await super.schedule(id, atUtc: atUtc);
+    await super.schedule(id, atUtc: atUtc, exact: exact);
   }
 }
 
@@ -340,6 +340,26 @@ void main() {
     await systemBack(tester);
     await openSettings(tester);
     expect(_notice, findsNothing);
+  });
+
+  testWidgets('a permission prompt that fails leaves it off with a neutral '
+      'notice, and a retry turns it on', (tester) async {
+    final phone = FakeReminders()..askFails = true;
+    await pumpApp(tester, reminders: phone);
+    await openSettings(tester);
+    await _flip(tester);
+
+    expect(_on(tester), isFalse);
+    expect(tester.widget<Text>(_notice).data, ReminderText.statusUnknown);
+    expect(find.text(ReminderText.refused), findsNothing);
+    expect(phone.waitingAt, isEmpty);
+
+    phone.askFails = false;
+    await _flip(tester);
+
+    expect(_on(tester), isTrue);
+    expect(_notice, findsNothing);
+    expect(phone.waitingAt, hasLength(30));
   });
 
   testWidgets('allowed once and turned off in the phone\'s settings since: '
