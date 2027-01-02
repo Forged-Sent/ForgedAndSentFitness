@@ -163,7 +163,8 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
     });
   }
 
-  /// [shown] is the date of the reading on screen when he scrolled.
+  /// [shown] is the view he scrolled. Its store and date must still match
+  /// the displayed reading before the scroll can unlock Amen.
   void _onMetrics(ScrollMetrics metrics, TodayView shown) {
     if (_endReachedOn == shown.date) return;
     if (metrics.maxScrollExtent <= 0 ||
