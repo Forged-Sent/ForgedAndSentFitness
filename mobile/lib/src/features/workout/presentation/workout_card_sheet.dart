@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/local_store.dart';
 import '../../../design/fs_button.dart';
 import '../../../design/fs_colors.dart';
+import '../../../design/fs_shell.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../application/workout_card.dart';
@@ -11,6 +12,23 @@ import '../data/workout_library.dart';
 import 'workout_card_catalog_provider.dart';
 import 'workout_card_image.dart';
 import 'workout_view_model.dart';
+
+bool _isTopCardRoute(BuildContext context) {
+  if (!context.mounted ||
+      !TickerMode.valuesOf(context).enabled ||
+      ModalRoute.isCurrentOf(context) != true) {
+    return false;
+  }
+  // A branch route can stay current inside Train while a root dialog covers
+  // the entire shell.
+  var shellIsCurrent = true;
+  context.visitAncestorElements((element) {
+    if (element.widget is! FsShell) return true;
+    shellIsCurrent = ModalRoute.isCurrentOf(element) == true;
+    return false;
+  });
+  return shellIsCurrent;
+}
 
 /// The button passes a lookup key only. Never capture a screenshot of the
 /// summary, which may contain private names and information about swaps.
@@ -33,7 +51,11 @@ class WorkoutCardButton extends ConsumerWidget {
         key: const ValueKey('fs-view-workout-card'),
         label: 'View workout card',
         onPressed: () {
-          if (!identical(store, ref.read(localStoreProvider))) return;
+          if (!_isTopCardRoute(context) ||
+              !identical(store, ref.read(localStoreProvider)) ||
+              (context.widget as WorkoutCardButton).workout != workout) {
+            return;
+          }
           showDialog<void>(
             context: context,
             useRootNavigator: true,
@@ -58,7 +80,13 @@ class WorkoutCardButton extends ConsumerWidget {
                               ),
                             ),
                           ),
-                          const CloseButton(),
+                          CloseButton(
+                            onPressed: () {
+                              if (_isTopCardRoute(context)) {
+                                Navigator.of(context).maybePop();
+                              }
+                            },
+                          ),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -82,6 +110,8 @@ class _CardBody extends ConsumerWidget {
   final LocalStore store;
   final WorkoutKey workout;
 
+  bool _canRetry(AsyncValue<Object?> read) => read.hasError && !read.isLoading;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     const unavailable = Center(
@@ -95,7 +125,7 @@ class _CardBody extends ConsumerWidget {
     final plan = ref.watch(workoutLibraryProvider);
     final names = ref.watch(workoutCardCatalogProvider);
     final reads = [sessions, records, plan, names];
-    if (reads.any((read) => read.hasError)) {
+    if (reads.any(_canRetry)) {
       return Center(
         child: SingleChildScrollView(
           child: Column(
@@ -106,11 +136,18 @@ class _CardBody extends ConsumerWidget {
               FsButton.ghost(
                 label: 'Try again',
                 onPressed: () {
-                  if (sessions.hasError) ref.invalidate(history);
-                  if (records.hasError) ref.invalidate(marks);
-                  if (plan.hasError) ref.invalidate(workoutLibraryProvider);
-                  if (names.hasError)
+                  if (!_isTopCardRoute(context) ||
+                      !identical(store, ref.read(localStoreProvider))) {
+                    return;
+                  }
+                  if (_canRetry(ref.read(history))) ref.invalidate(history);
+                  if (_canRetry(ref.read(marks))) ref.invalidate(marks);
+                  if (_canRetry(ref.read(workoutLibraryProvider))) {
+                    ref.invalidate(workoutLibraryProvider);
+                  }
+                  if (_canRetry(ref.read(workoutCardCatalogProvider))) {
                     ref.invalidate(workoutCardCatalogProvider);
+                  }
                 },
               ),
             ],

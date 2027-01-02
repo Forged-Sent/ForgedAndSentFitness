@@ -164,7 +164,7 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
   int _index = 0;
   Size _size = Size.zero;
   bool _picking = false;
-  int _pickerGeneration = 0;
+  int _generation = 0;
   final _focus = FocusNode();
   final _firstLift = FocusNode();
 
@@ -182,6 +182,7 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
     if (card == null) {
       _pagesOfCard = const [];
       _picking = false;
+      if (old.card != null) _generation++;
       return;
     }
     if (old.card != card) {
@@ -201,6 +202,7 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
           );
       _pagesOfCard = next;
       if (!same) {
+        _generation++;
         _index = 0;
         _picking = false;
         _tc.value = Matrix4.identity();
@@ -216,41 +218,46 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
     super.dispose();
   }
 
-  void _go(int delta) {
+  bool _canUse(int generation) =>
+      mounted &&
+      widget.card != null &&
+      generation == _generation &&
+      TickerMode.valuesOf(context).enabled &&
+      ModalRoute.isCurrentOf(context) != false;
+
+  void _go(int delta, int generation) {
+    if (!_canUse(generation) || _picking) return;
     final next = _index + delta;
     if (next < 0 || next >= _pagesOfCard.length) return;
     _tc.value = Matrix4.identity();
     setState(() => _index = next);
   }
 
-  void _openPicker() {
-    if (!mounted || _picking || _pagesOfCard.length < 2) return;
-    final generation = ++_pickerGeneration;
+  void _openPicker(int generation) {
+    if (!_canUse(generation) || _picking || _pagesOfCard.length < 2) return;
+    final pickerGeneration = ++_generation;
     setState(() => _picking = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _picking && generation == _pickerGeneration) {
+      if (_canUse(pickerGeneration) && _picking) {
         _firstLift.requestFocus();
       }
     });
   }
 
-  void _closePicker() {
-    if (!mounted || !_picking) return;
-    setState(() => _picking = false);
+  void _closePicker(int generation, {int? page}) {
+    if (!_canUse(generation) || !_picking) return;
+    if (page != null) _tc.value = Matrix4.identity();
+    setState(() {
+      _picking = false;
+      if (page != null) _index = page;
+    });
     _focus.requestFocus();
-  }
-
-  void _jump(int page, int generation) {
-    if (!mounted || !_picking || generation != _pickerGeneration) return;
-    _tc.value = Matrix4.identity();
-    _index = page;
-    _closePicker();
   }
 
   /// Only the approved names of the current card. The ordinal tells
   /// repeated lifts apart.
   Widget _liftPicker(WorkoutCard card, FsColors colors) {
-    final generation = _pickerGeneration;
+    final generation = _generation;
     final style = TextButton.styleFrom(foregroundColor: colors.text);
     return SingleChildScrollView(
       child: Column(
@@ -268,14 +275,14 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
               TextButton(
                 focusNode: i == 0 ? _firstLift : null,
                 style: style,
-                onPressed: () => _jump(start, generation),
+                onPressed: () => _closePicker(generation, page: start),
                 child: Text(
                   '${i + 1}. ${card.exercises[i].name} · Page ${start + 1}',
                 ),
               ),
           TextButton(
             style: style,
-            onPressed: _closePicker,
+            onPressed: () => _closePicker(generation),
             child: const Text('Back to card'),
           ),
         ],
@@ -283,7 +290,9 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
     );
   }
 
-  void _zoom(double scale) {
+  void _zoom(double scale, int generation, {bool relative = false}) {
+    if (!_canUse(generation) || _picking) return;
+    if (relative) scale += _tc.value.getMaxScaleOnAxis();
     final s = scale.clamp(1.0, 4.0);
     final c = _size.center(Offset.zero);
     _tc.value = Matrix4.identity()
@@ -304,19 +313,24 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
     }
     final page = _pagesOfCard[_index];
     final n = _pagesOfCard.length;
+    final generation = _generation;
     final colors = FsColors.of(context);
     return CallbackShortcuts(
       bindings: {
         if (_picking)
-          const SingleActivator(LogicalKeyboardKey.escape): _closePicker,
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              _closePicker(generation),
         if (!_picking) ...{
-          const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _go(-1),
-          const SingleActivator(LogicalKeyboardKey.arrowRight): () => _go(1),
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+              _go(-1, generation),
+          const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+              _go(1, generation),
           const SingleActivator(LogicalKeyboardKey.equal): () =>
-              _zoom(_tc.value.getMaxScaleOnAxis() + 0.5),
+              _zoom(0.5, generation, relative: true),
           const SingleActivator(LogicalKeyboardKey.minus): () =>
-              _zoom(_tc.value.getMaxScaleOnAxis() - 0.5),
-          const SingleActivator(LogicalKeyboardKey.digit0): () => _zoom(1),
+              _zoom(-0.5, generation, relative: true),
+          const SingleActivator(LogicalKeyboardKey.digit0): () =>
+              _zoom(1, generation),
         },
       },
       child: Focus(
@@ -360,7 +374,9 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
                         IconButton(
                           tooltip: 'Previous page',
                           icon: const Icon(Icons.chevron_left),
-                          onPressed: _index > 0 ? () => _go(-1) : null,
+                          onPressed: _index > 0
+                              ? () => _go(-1, generation)
+                              : null,
                         ),
                         Expanded(
                           child: Tooltip(
@@ -372,7 +388,7 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
                                   horizontal: 4,
                                 ),
                               ),
-                              onPressed: _openPicker,
+                              onPressed: () => _openPicker(generation),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
@@ -396,7 +412,9 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
                         IconButton(
                           tooltip: 'Next page',
                           icon: const Icon(Icons.chevron_right),
-                          onPressed: _index + 1 < n ? () => _go(1) : null,
+                          onPressed: _index + 1 < n
+                              ? () => _go(1, generation)
+                              : null,
                         ),
                       ],
                     ),
@@ -414,14 +432,14 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
                             value: m.getMaxScaleOnAxis().clamp(1.0, 4.0),
                             semanticFormatterCallback: (v) =>
                                 'Zoom ${(v * 100).round()} percent',
-                            onChanged: _zoom,
+                            onChanged: (scale) => _zoom(scale, generation),
                           ),
                         ),
                       ),
                       IconButton(
                         tooltip: 'Reset zoom',
                         icon: const Icon(Icons.zoom_out_map),
-                        onPressed: () => _zoom(1),
+                        onPressed: () => _zoom(1, generation),
                       ),
                     ],
                   ),

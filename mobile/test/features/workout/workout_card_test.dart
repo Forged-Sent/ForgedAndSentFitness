@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/app/shell_destinations.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_card_catalog_provider.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_card_sheet.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
@@ -19,9 +21,15 @@ import 'package:forged_and_sent/src/features/workout/domain/personal_record.dart
 import 'package:forged_and_sent/src/features/workout/domain/prescription.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../support/fs_test_support.dart'
-    show TestWorkoutRepository, loadBundledWorkoutLibrary, testStore;
+    show
+        TestWorkoutRepository,
+        loadBundledWorkoutLibrary,
+        openTab,
+        pumpApp,
+        testStore;
 import 'workout_repository_contract.dart'
     show AskedOfAWeek, exercise, newSession, ownerA, ownerB;
 
@@ -442,6 +450,9 @@ void main() {
           find.ancestor(of: entry, matching: find.byType(TextButton)),
         )
         .onPressed!;
+    final staleBack = tester
+        .widget<TextButton>(find.widgetWithText(TextButton, 'Back to card'))
+        .onPressed!;
     // The same content read again is not a change.
     await show(WorkoutCardImage(card: card('Back Squat')));
     expect(entry, findsOneWidget);
@@ -453,6 +464,7 @@ void main() {
     await open();
     // A queued choice cannot close a newly opened picker.
     staleJump();
+    staleBack();
     await tester.pumpAndSettle();
     expect(entry, findsOneWidget);
     await show(const WorkoutCardImage.loading());
@@ -463,6 +475,106 @@ void main() {
     expect(entry, findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'retained image controls are inert behind the picker and after close',
+    (tester) async {
+      final card = project(
+        _session([
+          _exercise('l1', 'Back Squat', [
+            for (var s = 0; s < 30; s++) _set(s, amount: s + 1, weight: 85),
+          ]),
+        ]),
+      )!;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: WorkoutCardImage(card: card)),
+        ),
+      );
+      final nextButton = find.byWidgetPredicate(
+        (widget) => widget is IconButton && widget.tooltip == 'Next page',
+      );
+      final next = tester.widget<IconButton>(nextButton).onPressed!;
+      final zoom = tester.widget<Slider>(find.byType(Slider)).onChanged!;
+      await tester.tap(find.byTooltip('Jump to lift'));
+      await tester.pumpAndSettle();
+      next();
+      zoom(3);
+      await tester.tap(find.text('Back to card'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel(RegExp('Page 1 of')), findsOneWidget);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 1);
+
+      final nextAfterPicker = tester.widget<IconButton>(nextButton).onPressed!;
+      final zoomAfterPicker = tester
+          .widget<Slider>(find.byType(Slider))
+          .onChanged!;
+      final slider = tester.element(find.byType(Slider));
+      final navigator = Navigator.of(slider);
+      unawaited(
+        showDialog<void>(
+          context: slider,
+          builder: (_) => const AlertDialog(title: Text('Cover')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      nextAfterPicker();
+      zoomAfterPicker(3);
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel(RegExp('Page 1 of')), findsOneWidget);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 1);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(nextAfterPicker, returnsNormally);
+      expect(() => zoomAfterPicker(3), returnsNormally);
+    },
+  );
+
+  for (final place in ['inactive tab', 'popped workout', 'covered shell']) {
+    testWidgets('a retained card button is inert from a $place', (
+      tester,
+    ) async {
+      final store = testStore();
+      final start = DateTime(2026, 11, 9, 18);
+      await tester.runAsync(() async {
+        await store.workouts.seedSession(
+          newSession('chosen', start, owner: store.ownerId),
+        );
+        await store.workouts.finishSession(
+          'chosen',
+          start.add(const Duration(minutes: 28)),
+        );
+      });
+      await pumpApp(tester, store: store);
+      await openTab(tester, 'Train');
+      final shell = tester.element(find.byType(Scaffold).first);
+      final router = GoRouter.of(shell);
+      router.go(ShellDestinations.sessionPath(_day, 'chosen'));
+      await tester.pumpAndSettle();
+      final button = find.byKey(const ValueKey('fs-view-workout-card'));
+      final open = tester.widget<FsButton>(button).onPressed!;
+      switch (place) {
+        case 'inactive tab':
+          await openTab(tester, 'Today');
+        case 'popped workout':
+          router.go(ShellDestinations.trainPath);
+          await tester.pumpAndSettle();
+        case 'covered shell':
+          unawaited(
+            showDialog<void>(
+              context: tester.element(button),
+              builder: (_) => const AlertDialog(title: Text('Cover')),
+            ),
+          );
+          await tester.pumpAndSettle();
+      }
+      expect(open, returnsNormally);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Workout card · On this device'), findsNothing);
+    });
+  }
 
   for (final source in ['plan', 'catalog', 'history']) {
     testWidgets(
@@ -487,6 +599,7 @@ void main() {
           }
         });
         var failed = true;
+        var catalogReads = 0;
         workouts.failHistoryReads = source == 'history';
         final assets = [
           workoutLibraryProvider.overrideWith((ref) async {
@@ -495,6 +608,7 @@ void main() {
             return library;
           }),
           workoutCardCatalogProvider.overrideWith((ref) async {
+            catalogReads++;
             if (failed && source == 'catalog')
               throw StateError('synthetic private details');
             return catalog;
@@ -523,11 +637,48 @@ void main() {
         expect(find.text('Could not load the workout card.'), findsOneWidget);
         expect(find.textContaining('private details'), findsNothing);
         expect(find.byType(WorkoutCardImage), findsNothing);
+        final staleRetry = tester
+            .widget<FsButton>(find.widgetWithText(FsButton, 'TRY AGAIN'))
+            .onPressed!;
+        if (source == 'catalog') {
+          final navigator = Navigator.of(tester.element(find.byType(Dialog)));
+          final staleClose = tester
+              .widget<IconButton>(
+                find.descendant(
+                  of: find.byType(CloseButton),
+                  matching: find.byType(IconButton),
+                ),
+              )
+              .onPressed!;
+          unawaited(
+            navigator.push<void>(
+              DialogRoute(
+                context: tester.element(find.byType(Dialog)),
+                builder: (_) => const AlertDialog(title: Text('Cover')),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final coveredReads = catalogReads;
+          staleRetry();
+          staleClose();
+          await tester.pumpAndSettle();
+          expect(catalogReads, coveredReads);
+          expect(find.text('Cover'), findsOneWidget);
+          navigator.pop();
+          await tester.pumpAndSettle();
+        }
         failed = false;
         workouts.failHistoryReads = false;
         await tester.tap(find.text('TRY AGAIN'));
         await tester.pumpAndSettle();
         expect(find.byType(WorkoutCardImage), findsOneWidget);
+        if (source == 'catalog') {
+          final restoredReads = catalogReads;
+          staleRetry();
+          await tester.pumpAndSettle();
+          expect(catalogReads, restoredReads);
+        }
         for (final term in [
           'FULL BODY A: BACK SQUAT',
           'Barbell Back Squat',
@@ -548,6 +699,9 @@ void main() {
           find.text('This workout is no longer available.'),
           findsOneWidget,
         );
+        await tester.tap(find.byType(CloseButton));
+        await tester.pumpAndSettle();
+        expect(staleRetry, returnsNormally);
       },
     );
   }
