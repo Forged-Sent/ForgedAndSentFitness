@@ -25,6 +25,7 @@ import '../domain/completion_event.dart';
 import '../domain/day_box.dart';
 import '../domain/first_orders.dart';
 import 'full_day_dialog.dart';
+import 'sit_out_control.dart';
 import 'personal_habits_model.dart';
 import 'today_view_model.dart';
 import 'your_two_card.dart';
@@ -325,6 +326,7 @@ class _TodayPageState extends ConsumerState<TodayPage> {
     }
 
     final date = view?.date ?? today;
+    final streakDays = view?.streakDays;
     if (view != null && view.date == today && view.fullDay && _onScreen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (isCurrentView(view)) unawaited(_offerFullDay(view));
@@ -348,7 +350,7 @@ class _TodayPageState extends ConsumerState<TodayPage> {
           FsHeroHeader(
             large: true,
             kicker: heroDateLine(date),
-            note: view == null ? null : streakLine(view.streakDays),
+            note: streakDays == null ? null : streakLine(streakDays),
             title: 'Today’s Mission',
             subtitle: view?.missionLine,
             actions: <FsHeroAction>[
@@ -448,6 +450,20 @@ class _TodayPageState extends ConsumerState<TodayPage> {
                   : const _LoadingCard(),
             ),
           ),
+          if (view != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                FsSpacing.page,
+                0,
+                FsSpacing.page,
+                FsSpacing.pageBottom,
+              ),
+              child: SitOutControl(
+                key: ObjectKey(store),
+                view: view,
+                today: today,
+              ),
+            ),
           // Retain the day-change notice while the new program is loading.
           // Hidden habit controls must also leave keyboard traversal.
           Visibility(
@@ -510,6 +526,7 @@ class _ProgressPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final streakDays = view.streakDays;
     final ringDone = view.doneCount + personalDone;
     final ringTotal = view.total + personalTotal;
     final rows = <(String, String)>[
@@ -519,7 +536,12 @@ class _ProgressPanel extends StatelessWidget {
           '${view.countsFor(category).done} of '
               '${view.countsFor(category).total}',
         ),
-      ('Streak', '${view.streakDays} ${view.streakDays == 1 ? 'day' : 'days'}'),
+      (
+        'Streak',
+        streakDays == null
+            ? 'Unavailable'
+            : '$streakDays ${streakDays == 1 ? 'day' : 'days'}',
+      ),
     ];
 
     return ColoredBox(

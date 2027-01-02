@@ -28,14 +28,21 @@ class StreakRule {
   /// break a streak: the day is not over.
   ///
   /// [doneByDay] holds, for each day, the items that are done on it.
+  /// [heldOn] may preserve the chain across a missed day without counting
+  /// that day. A day with the items done still counts during a sit-out.
   int length({
     required Map<LocalDate, Set<String>> doneByDay,
     required LocalDate today,
+    bool Function(LocalDate day)? heldOn,
   }) {
     var day = _counts(doneByDay[today]) ? today : today.previous;
     var days = 0;
-    while (_counts(doneByDay[day])) {
-      days++;
+    while (true) {
+      if (_counts(doneByDay[day])) {
+        days++;
+      } else if (!(heldOn?.call(day) ?? false)) {
+        break;
+      }
       day = day.previous;
     }
     return days;
