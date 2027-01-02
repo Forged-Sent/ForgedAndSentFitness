@@ -627,7 +627,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
         // What of it could not be stored is gone with it.
         if (outcome == DiscardOutcome.discarded) writes.discarded(session.id);
         if (outcome != DiscardOutcome.weekChanged) {
-          unawaited(reminders.cancel(store.ownerId, session.id));
+          unawaited(reminders.cancel(store, session.id));
         }
       });
       unawaited(alerts.sync());

@@ -85,10 +85,12 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     ref.listenManual(todayDateProvider, (_, _) => _syncReminders());
     unawaited(_followReminders());
     _reconcileWorkoutReminders();
-    ref.listenManual(
-      localStoreProvider,
-      (_, _) => _reconcileWorkoutReminders(),
-    );
+    ref.listenManual(localStoreProvider, (_, _) {
+      _workoutCheck = Object();
+      _workoutBannerToken = null;
+      _dismissTrainReminder();
+      _reconcileWorkoutReminders();
+    });
     unawaited(_followWorkoutReminders());
   }
 
@@ -98,7 +100,9 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
   void _syncReminders() => ref.read(devotionalReminderKeeperProvider).sync();
 
   StreamSubscription<void>? _reminderTaps;
-  StreamSubscription<void>? _workoutReminderTaps;
+  StreamSubscription<String>? _workoutReminderTaps;
+  Object? _workoutCheck;
+  Object? _workoutBannerToken;
 
   void _reconcileWorkoutReminders() {
     final store = ref.read(localStoreProvider);
@@ -108,22 +112,55 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
   Future<void> _followWorkoutReminders() async {
     final reminders = ref.read(openWorkoutRemindersProvider);
     if (!reminders.supported || widget.startupError != null) return;
-    _workoutReminderTaps = reminders.taps.listen((_) => _openTrain());
+    _workoutReminderTaps = reminders.taps.listen((key) {
+      if (!mounted) return;
+      unawaited(_openTrain(ref.read(localStoreProvider), key));
+    });
+    final store = ref.read(localStoreProvider);
+    final launchCheck = _workoutCheck = Object();
     try {
-      if (await reminders.startedTheApp()) _openTrain();
+      final key = await reminders.startedTheApp();
+      if (key != null &&
+          mounted &&
+          identical(launchCheck, _workoutCheck) &&
+          identical(store, ref.read(localStoreProvider))) {
+        unawaited(_openTrain(store, key));
+      }
     } on Object {
       // Train is still available from the tab bar.
     }
   }
 
-  void _openTrain() {
-    if (!mounted) return;
+  Future<void> _openTrain(
+    LocalStore store,
+    String key, {
+    Object? bannerToken,
+  }) async {
+    if (!mounted ||
+        !identical(store, ref.read(localStoreProvider)) ||
+        (bannerToken != null && !identical(bannerToken, _workoutBannerToken)))
+      return;
+    final check = _workoutCheck = Object();
+    try {
+      final ids = await store.workouts.openSessionIds(store.ownerId);
+      if (!mounted ||
+          !identical(check, _workoutCheck) ||
+          !identical(store, ref.read(localStoreProvider)) ||
+          (bannerToken != null &&
+              !identical(bannerToken, _workoutBannerToken)) ||
+          !ids.any((id) => openWorkoutAlarmKey(store.ownerId, id) == key))
+        return;
+    } on Object {
+      return;
+    }
     ref.read(todayDateProvider.notifier).refresh();
     final messenger = _messengerKey.currentState;
     if (openTrainFromReminder(_router)) {
       if (_trainScroll.hasClients) _trainScroll.jumpTo(0);
       _dismissTrainReminder();
-    } else if (messenger != null && _deferredTrainReminder == null) {
+    } else if (messenger != null) {
+      _dismissTrainReminder();
+      final token = _workoutBannerToken = Object();
       final banner = messenger.showMaterialBanner(
         MaterialBanner(
           content: const Text(
@@ -131,20 +168,27 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
           ),
           actions: <Widget>[
             TextButton(
-              onPressed: _dismissTrainReminder,
+              onPressed: () {
+                if (identical(token, _workoutBannerToken))
+                  _dismissTrainReminder();
+              },
               child: const Text('Dismiss'),
             ),
-            TextButton(onPressed: _openTrain, child: const Text('Open Train')),
+            TextButton(
+              onPressed: () =>
+                  unawaited(_openTrain(store, key, bannerToken: token)),
+              child: const Text('Open Train'),
+            ),
           ],
         ),
       );
       _deferredTrainReminder = banner;
-      // It can also be closed from outside this class. A late answer from an
-      // old banner must not forget a newer one.
       unawaited(
         banner.closed.then<void>((_) {
           if (identical(_deferredTrainReminder, banner)) {
             _deferredTrainReminder = null;
+            if (identical(_workoutBannerToken, token))
+              _workoutBannerToken = null;
           }
         }),
       );
@@ -155,6 +199,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
   _deferredTrainReminder;
 
   void _dismissTrainReminder() {
+    _workoutBannerToken = null;
     _deferredTrainReminder?.close();
     _deferredTrainReminder = null;
   }

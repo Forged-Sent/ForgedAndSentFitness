@@ -15,8 +15,8 @@ abstract interface class OpenWorkoutReminders {
   Future<void> schedule(OpenWorkoutAlarm alarm, {required DateTime atUtc});
   Future<void> cancel(OpenWorkoutAlarm alarm);
 
-  Stream<void> get taps;
-  Future<bool> startedTheApp();
+  Stream<String> get taps;
+  Future<String?> startedTheApp();
 }
 
 /// Workout reminders use negative ids below the morning devotional range.
@@ -45,10 +45,10 @@ class UnsupportedOpenWorkoutReminders implements OpenWorkoutReminders {
   Future<void> cancel(OpenWorkoutAlarm alarm) async {}
 
   @override
-  Stream<void> get taps => const Stream<void>.empty();
+  Stream<String> get taps => const Stream<String>.empty();
 
   @override
-  Future<bool> startedTheApp() async => false;
+  Future<String?> startedTheApp() async => null;
 }
 
 final openWorkoutRemindersProvider = Provider<OpenWorkoutReminders>(

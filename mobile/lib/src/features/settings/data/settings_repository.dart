@@ -32,8 +32,8 @@ abstract interface class SettingsRepository {
   /// Remembers that he has been asked. It is never set back.
   Future<void> markRestAlertAsked();
 
-  /// A committed rest was started while the phone allowed its alert.
-  /// The shared prompt marker alone does not establish this.
+  /// The first rest alert permission request returned an affirmative answer.
+  /// A generic permission grant or legacy value does not establish this.
   Future<bool> restAlertAllowedAfterStart();
 
   Future<void> markRestAlertAllowedAfterStart();
@@ -128,14 +128,17 @@ class DriftSettingsRepository implements SettingsRepository {
   Future<bool> restAlertAllowedAfterStart() async {
     final query = _db.select(_db.appSettings)
       ..where((t) => t.key.equals(_restAlertAllowed));
-    return (await query.getSingleOrNull())?.value == 'true';
+    return (await query.getSingleOrNull())?.value == 'rest_prompt_yes';
   }
 
   @override
   Future<void> markRestAlertAllowedAfterStart() => _db
       .into(_db.appSettings)
       .insertOnConflictUpdate(
-        AppSettingsCompanion.insert(key: _restAlertAllowed, value: 'true'),
+        AppSettingsCompanion.insert(
+          key: _restAlertAllowed,
+          value: 'rest_prompt_yes',
+        ),
       );
 
   @override

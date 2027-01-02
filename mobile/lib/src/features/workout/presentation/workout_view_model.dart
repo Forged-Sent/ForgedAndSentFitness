@@ -1669,7 +1669,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
           now,
           restDay: plan != null && !plan.fourthDay,
         );
-        unawaited(reminders.cancel(store.ownerId, id));
+        unawaited(reminders.cancel(store, id));
       },
       change: finishChange,
       sessionId: id,

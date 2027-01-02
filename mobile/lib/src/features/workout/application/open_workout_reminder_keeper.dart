@@ -81,6 +81,7 @@ class OpenWorkoutReminderKeeper {
         id--;
       }
       for (final alarm in held.where((alarm) => alarm.key == key)) {
+        if (!identical(store, _currentStore())) return;
         id = alarm.id;
         await _reminders.cancel(alarm);
       }
@@ -94,17 +95,24 @@ class OpenWorkoutReminderKeeper {
         id: id,
         key: key,
       ), atUtc: atUtc.subtract(_clockAhead()));
-      if (identical(changedAt, _lastChange[key])) _lastChange.remove(key);
+      if (identical(store, _currentStore()) &&
+          identical(changedAt, _lastChange[key]))
+        _lastChange.remove(key);
     });
   }
 
   /// Finishing or discarding a workout takes back its alarm even if
   /// notifications have since been turned off.
-  Future<void> cancel(String ownerId, String sessionId) {
-    final key = openWorkoutAlarmKey(ownerId, sessionId);
+  Future<void> cancel(LocalStore store, String sessionId) {
+    if (!identical(store, _currentStore())) return Future<void>.value();
+    final key = openWorkoutAlarmKey(store.ownerId, sessionId);
     _lastChange.remove(key);
     return _queue(() async {
-      for (final alarm in await _reminders.held()) {
+      if (!identical(store, _currentStore())) return;
+      final held = await _reminders.held();
+      if (!identical(store, _currentStore())) return;
+      for (final alarm in held) {
+        if (!identical(store, _currentStore())) return;
         if (alarm.key == key) await _reminders.cancel(alarm);
       }
     });
@@ -122,8 +130,10 @@ class OpenWorkoutReminderKeeper {
     final held = await _reminders.held();
     if (!identical(store, _currentStore())) return;
     for (final alarm in held) {
+      if (!identical(store, _currentStore())) return;
       if (!allowed || !keys.contains(alarm.key)) await _reminders.cancel(alarm);
     }
+    if (!identical(store, _currentStore())) return;
     _lastChange.removeWhere(
       (key, at) => !keys.contains(key) && identical(before[key], at),
     );

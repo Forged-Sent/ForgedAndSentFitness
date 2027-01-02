@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/alerts/open_workout_reminders.dart';
 import 'package:forged_and_sent/src/alerts/rest_alerts.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/app/forged_sent_app.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
 import 'package:forged_and_sent/src/app/shell_destinations.dart';
 import 'package:forged_and_sent/src/core/clock.dart';
@@ -31,11 +32,13 @@ import 'workout_repository_contract.dart'
 
 class _Phone implements OpenWorkoutReminders {
   bool permitted = true;
-  bool launchedByAlarm = false;
+  String? launchedByAlarm;
   bool refuseNextAlarm = false;
+  Completer<void>? heldGate;
+  Completer<void>? heldEntered;
   final alarms = <OpenWorkoutAlarm, DateTime>{};
   final sent = <DateTime>[];
-  final responses = StreamController<void>.broadcast();
+  final responses = StreamController<String>.broadcast();
 
   @override
   bool get supported => true;
@@ -44,7 +47,11 @@ class _Phone implements OpenWorkoutReminders {
   Future<bool> allowed() async => permitted;
 
   @override
-  Future<Set<OpenWorkoutAlarm>> held() async => alarms.keys.toSet();
+  Future<Set<OpenWorkoutAlarm>> held() async {
+    heldEntered?.complete();
+    await heldGate?.future;
+    return alarms.keys.toSet();
+  }
 
   @override
   Future<void> schedule(
@@ -65,10 +72,18 @@ class _Phone implements OpenWorkoutReminders {
   }
 
   @override
-  Stream<void> get taps => responses.stream;
+  Stream<String> get taps => responses.stream;
 
   @override
-  Future<bool> startedTheApp() async => launchedByAlarm;
+  Future<String?> startedTheApp() async => launchedByAlarm;
+}
+
+class _StoreSwitch extends Notifier<LocalStore> {
+  _StoreSwitch(this.initial);
+  final LocalStore initial;
+  @override
+  LocalStore build() => initial;
+  void change(LocalStore next) => state = next;
 }
 
 class _RestPrompt extends FakeRestAlerts {
@@ -160,15 +175,59 @@ void main() {
       await alarms.settled();
       expect(phone.alarms, isEmpty);
 
-      // The next actual rest start can use the existing OS permission.
+      // A rest after app-wide permission was granted is not a rest-prompt yes.
       clock.time = clock.time.add(const Duration(minutes: 3));
       expect(await workout.startRest(exercise), isTrue);
       await restKeeper.settled();
       await alarms.settled();
-      expect(await store.settings.restAlertAllowedAfterStart(), isTrue);
-      expect(phone.alarms.values.single, due());
+      expect(await store.settings.restAlertAllowedAfterStart(), isFalse);
+      expect(phone.alarms, isEmpty);
     },
   );
+
+  test(
+    'retired store cancellation leaves an identical new-store alarm',
+    () async {
+      final retired = store;
+      final current = testStore();
+      final key = openWorkoutAlarmKey(retired.ownerId, 'same');
+      final alarm = (id: firstOpenWorkoutAlarmId, key: key);
+      phone.alarms[alarm] = clock.time;
+      final keeper = OpenWorkoutReminderKeeper(
+        reminders: phone,
+        currentStore: () => current,
+        clock: clock,
+        clockAhead: () => Duration.zero,
+      );
+      await keeper.cancel(retired, 'same');
+      expect(phone.alarms, contains(alarm));
+    },
+  );
+
+  test('store change during alarm read cannot cancel replacement', () async {
+    final retired = store;
+    final replacement = testStore();
+    var active = retired;
+    final alarm = (
+      id: firstOpenWorkoutAlarmId,
+      key: openWorkoutAlarmKey(retired.ownerId, 'same'),
+    );
+    phone.heldGate = Completer<void>();
+    phone.heldEntered = Completer<void>();
+    final keeper = OpenWorkoutReminderKeeper(
+      reminders: phone,
+      currentStore: () => active,
+      clock: clock,
+      clockAhead: () => Duration.zero,
+    );
+    final cancellation = keeper.cancel(retired, 'same');
+    await phone.heldEntered!.future;
+    active = replacement;
+    phone.alarms[alarm] = clock.time;
+    phone.heldGate!.complete();
+    await cancellation;
+    expect(phone.alarms, contains(alarm));
+  });
 
   for (final paused in <bool>[false, true]) {
     test(
@@ -239,7 +298,7 @@ void main() {
     'committed sets and rests reset one alarm; no-ops and failed saves do not',
     () async {
       final session = await _seed(store, 'monday', clock.time);
-      final rest = FakeRestAlerts(permitted: true);
+      final rest = FakeRestAlerts(permitted: false);
       final providers = container(rest);
       final alarms = providers.read(openWorkoutReminderKeeperProvider);
       final workout = await model(providers, session);
@@ -406,108 +465,136 @@ void main() {
     },
   );
 
-  test(
-    'SQLite ignores the old inferred flag and retains a new observed grant',
-    () async {
-      final directory = await Directory.systemTemp.createTemp(
-        'fs-open-reminder-',
+  test('SQLite rejects an ambiguous legacy grant after reopen', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'fs-open-reminder-',
+    );
+    addTearDown(() => directory.delete(recursive: true));
+    final original = await openLocalStoreIn(directory, background: false);
+    try {
+      await original.settings.markRestAlertAsked();
+      final session = await _seed(original, 'legacy-disk', clock.time);
+      await original.workouts.setRest(
+        session.exercises.first.id,
+        baseSeconds: 120,
+        pausedSeconds: 30,
       );
-      addTearDown(() => directory.delete(recursive: true));
-      final original = await openLocalStoreIn(directory, background: false);
+      expect(await original.settings.restAlertAllowedAfterStart(), isFalse);
+    } finally {
+      await original.close();
+    }
+    final database = await openCheckedAppDatabase(
+      databaseFileFor(directory, original.ownerId),
+      background: false,
+    );
+    try {
+      // Both legacy flags could have been inferred without a rest-prompt yes.
+      await database
+          .into(database.appSettings)
+          .insert(
+            AppSettingsCompanion.insert(
+              key: 'rest_alert_allowed_after_start',
+              value: 'true',
+            ),
+          );
+      await database
+          .into(database.appSettings)
+          .insert(
+            AppSettingsCompanion.insert(
+              key: 'rest_alert_permission_observed_at_start',
+              value: 'true',
+            ),
+          );
+    } finally {
+      await database.close();
+    }
+    final upgraded = await openLocalStoreIn(directory, background: false);
+    try {
+      phone.alarms[(
+            id: -64,
+            key: openWorkoutAlarmKey(upgraded.ownerId, 'legacy-disk'),
+          )] =
+          due();
+      final keeper = OpenWorkoutReminderKeeper(
+        reminders: phone,
+        currentStore: () => upgraded,
+        clock: clock,
+        clockAhead: () => Duration.zero,
+      );
+      await keeper.reconcile(upgraded);
+      expect(await upgraded.settings.restAlertAllowedAfterStart(), isFalse);
+      expect(phone.alarms, isEmpty);
+      await keeper.activity(upgraded, 'legacy-disk', clock.time);
+      expect(phone.sent, isEmpty);
+
+      final session = (await upgraded.workouts.readSessionById('legacy-disk'))!;
+      final restKeeper = RestAlertKeeper(
+        alerts: FakeRestAlerts(permitted: true),
+        workouts: upgraded.workouts,
+        settings: upgraded.settings,
+        ownerId: upgraded.ownerId,
+        clock: clock,
+      );
       try {
-        await original.settings.markRestAlertAsked();
-        final session = await _seed(original, 'legacy-disk', clock.time);
-        await original.workouts.setRest(
+        await upgraded.workouts.setRest(
           session.exercises.first.id,
           baseSeconds: 120,
-          pausedSeconds: 30,
+          endsAtUtc: clock.time.toUtc().add(const Duration(minutes: 2)),
         );
-        expect(await original.settings.restAlertAllowedAfterStart(), isFalse);
-      } finally {
-        await original.close();
-      }
-      final database = await openCheckedAppDatabase(
-        databaseFileFor(directory, original.ownerId),
-        background: false,
-      );
-      try {
-        // The pre-release flag could have been set by a timer inference.
-        await database
-            .into(database.appSettings)
-            .insert(
-              AppSettingsCompanion.insert(
-                key: 'rest_alert_allowed_after_start',
-                value: 'true',
-              ),
-            );
-      } finally {
-        await database.close();
-      }
-      final upgraded = await openLocalStoreIn(directory, background: false);
-      try {
-        phone.alarms[(
-              id: -64,
-              key: openWorkoutAlarmKey(upgraded.ownerId, 'legacy-disk'),
-            )] =
-            due();
-        final keeper = OpenWorkoutReminderKeeper(
-          reminders: phone,
-          currentStore: () => upgraded,
-          clock: clock,
-          clockAhead: () => Duration.zero,
-        );
-        await keeper.reconcile(upgraded);
+        await restKeeper.sync(mayAsk: true);
         expect(await upgraded.settings.restAlertAllowedAfterStart(), isFalse);
+        await keeper.activity(upgraded, session.id, clock.time);
         expect(phone.alarms, isEmpty);
-        await keeper.activity(upgraded, 'legacy-disk', clock.time);
-        expect(phone.sent, isEmpty);
+      } finally {
+        restKeeper.dispose();
+      }
+    } finally {
+      await upgraded.close();
+    }
+    final reopened = await openLocalStoreIn(directory, background: false);
+    try {
+      expect(await reopened.settings.restAlertAllowedAfterStart(), isFalse);
+      expect(await reopened.settings.restAlertAsked(), isTrue);
+      final keeper = OpenWorkoutReminderKeeper(
+        reminders: phone,
+        currentStore: () => reopened,
+        clock: clock,
+        clockAhead: () => Duration.zero,
+      );
+      await keeper.reconcile(reopened);
+      expect(phone.alarms, isEmpty);
+      expect(phone.sent, isEmpty);
+      await keeper.activity(reopened, 'legacy-disk', clock.time);
+      expect(phone.sent, isEmpty);
+    } finally {
+      await reopened.close();
+    }
+  });
 
-        final session = (await upgraded.workouts.readSessionById(
-          'legacy-disk',
-        ))!;
-        final restKeeper = RestAlertKeeper(
-          alerts: FakeRestAlerts(permitted: true),
-          workouts: upgraded.workouts,
-          settings: upgraded.settings,
-          ownerId: upgraded.ownerId,
-          clock: clock,
-        );
-        try {
-          await upgraded.workouts.setRest(
-            session.exercises.first.id,
-            baseSeconds: 120,
-            endsAtUtc: clock.time.toUtc().add(const Duration(minutes: 2)),
-          );
-          await restKeeper.sync(mayAsk: true);
-          expect(await upgraded.settings.restAlertAllowedAfterStart(), isTrue);
-          await keeper.activity(upgraded, session.id, clock.time);
-          expect(phone.alarms.values.single, due());
-        } finally {
-          restKeeper.dispose();
-        }
-      } finally {
-        await upgraded.close();
-      }
-      final reopened = await openLocalStoreIn(directory, background: false);
-      try {
-        expect(await reopened.settings.restAlertAllowedAfterStart(), isTrue);
-        expect(await reopened.settings.restAlertAsked(), isTrue);
-        final keeper = OpenWorkoutReminderKeeper(
-          reminders: phone,
-          currentStore: () => reopened,
-          clock: clock,
-          clockAhead: () => Duration.zero,
-        );
-        await keeper.reconcile(reopened);
-        expect(phone.alarms.values.single, due());
-        expect(phone.sent, hasLength(1));
-        await keeper.activity(reopened, 'legacy-disk', clock.time);
-        expect(phone.sent, hasLength(2));
-      } finally {
-        await reopened.close();
-      }
-    },
-  );
+  test('an affirmative first rest prompt survives database reopen', () async {
+    final directory = await Directory.systemTemp.createTemp('fs-rest-yes-');
+    addTearDown(() => directory.delete(recursive: true));
+    final original = await openLocalStoreIn(directory, background: false);
+    final rest = FakeRestAlerts(permitted: false, answer: true);
+    final keeper = RestAlertKeeper(
+      alerts: rest,
+      workouts: original.workouts,
+      settings: original.settings,
+      ownerId: original.ownerId,
+      clock: clock,
+    );
+    await keeper.sync(mayAsk: true);
+    expect(rest.asks, 1);
+    expect(await original.settings.restAlertAllowedAfterStart(), isTrue);
+    keeper.dispose();
+    await original.close();
+    final reopened = await openLocalStoreIn(directory, background: false);
+    try {
+      expect(await reopened.settings.restAlertAllowedAfterStart(), isTrue);
+    } finally {
+      await reopened.close();
+    }
+  });
 
   test(
     'workouts have independent alarms; launch only removes obsolete ones',
@@ -535,7 +622,7 @@ void main() {
       clock.time = clock.time.add(const Duration(hours: 4));
       await restarted.reconcile(store);
       expect(phone.sent, hasLength(2));
-      await restarted.cancel(store.ownerId, monday.id);
+      await restarted.cancel(store, monday.id);
       expect(
         phone.alarms.keys.single.key,
         openWorkoutAlarmKey(store.ownerId, tuesday.id),
@@ -578,7 +665,7 @@ void main() {
           await store.settings.markRestAlertAllowedAfterStart();
           return seeded;
         }))!;
-        phone.launchedByAlarm = true;
+        phone.launchedByAlarm = openWorkoutAlarmKey(store.ownerId, session.id);
         phone.alarms[(
           id: -64,
           key: openWorkoutAlarmKey(store.ownerId, session.id),
@@ -659,7 +746,7 @@ void main() {
         );
         await openTab(tester, 'Today');
 
-        phone.responses.add(null);
+        phone.responses.add(openWorkoutAlarmKey(store.ownerId, 'left-open'));
         await tester.pumpAndSettle();
 
         expect(find.byType(WorkoutPage), findsNothing);
@@ -667,6 +754,119 @@ void main() {
       },
     );
   }
+
+  testWidgets('unknown and closed workout keys do not navigate', (
+    tester,
+  ) async {
+    final session = (await tester.runAsync(
+      () => _seed(store, 'monday', liftingEvening),
+    ))!;
+    await pumpApp(
+      tester,
+      store: store,
+      clock: TestClock(referenceTime),
+      workoutReminders: phone,
+    );
+    phone.responses.add(openWorkoutAlarmKey(store.ownerId, 'unknown'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TrainPage), findsNothing);
+    await tester.runAsync(
+      () => store.workouts.finishSession(session.id, referenceTime),
+    );
+    phone.responses.add(openWorkoutAlarmKey(store.ownerId, session.id));
+    await tester.pumpAndSettle();
+    expect(find.byType(TrainPage), findsNothing);
+  });
+
+  testWidgets('deferred action rechecks the workout before opening Train', (
+    tester,
+  ) async {
+    final session = (await tester.runAsync(
+      () => _seed(store, 'monday', liftingEvening),
+    ))!;
+    await pumpApp(
+      tester,
+      store: store,
+      clock: TestClock(referenceTime),
+      workoutReminders: phone,
+    );
+    await openTab(tester, 'Walk');
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('fs-journal-new')),
+    );
+    await tester.enterText(entryBox, 'Keep this draft');
+    phone.responses.add(openWorkoutAlarmKey(store.ownerId, session.id));
+    await tester.pumpAndSettle();
+    expect(_openTrain, findsOneWidget);
+    await tester.runAsync(
+      () => store.workouts.finishSession(session.id, referenceTime),
+    );
+    await tapVisible(tester, _openTrain);
+    expect(find.byType(TrainPage), findsNothing);
+    expect(
+      tester.widget<TextField>(entryBox).controller!.text,
+      'Keep this draft',
+    );
+  });
+
+  testWidgets('a deferred tap cannot navigate after the store changes', (
+    tester,
+  ) async {
+    final other = testStore();
+    await tester.runAsync(() async {
+      await _seed(store, 'monday', liftingEvening);
+      await _seed(other, 'monday', liftingEvening);
+    });
+    final selected = NotifierProvider<_StoreSwitch, LocalStore>(
+      () => _StoreSwitch(store),
+    );
+    final providers = ProviderContainer(
+      overrides: [
+        localStoreProvider.overrideWith((ref) => ref.watch(selected)),
+        clockProvider.overrideWithValue(TestClock(referenceTime)),
+        openWorkoutRemindersProvider.overrideWithValue(phone),
+        workoutLibraryProvider.overrideWith(
+          (ref) async => loadBundledWorkoutLibrary(),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: providers,
+        child: const ForgedSentApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openTab(tester, 'Walk');
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('fs-journal-new')),
+    );
+    phone.responses.add(openWorkoutAlarmKey(store.ownerId, 'monday'));
+    await tester.pumpAndSettle();
+    expect(_openTrain, findsOneWidget);
+    final retained = tester.widget<TextButton>(_openTrain).onPressed!;
+    providers.read(selected.notifier).change(other);
+    await tester.pumpAndSettle();
+    retained();
+    await tester.pumpAndSettle();
+    expect(find.byType(TrainPage), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    providers.dispose();
+  });
+
+  testWidgets('cold start ignores a key for another workout', (tester) async {
+    await tester.runAsync(() => _seed(store, 'left-open', liftingEvening));
+    phone.launchedByAlarm = openWorkoutAlarmKey(store.ownerId, 'different');
+    await pumpApp(
+      tester,
+      store: store,
+      clock: TestClock(referenceTime),
+      workoutReminders: phone,
+    );
+    expect(find.byType(TrainPage), findsNothing);
+  });
 
   testWidgets('a warm tap brings the card back into view on Train', (
     tester,
@@ -687,7 +887,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_trainCard.hitTestable(), findsNothing);
 
-    phone.responses.add(null);
+    phone.responses.add(openWorkoutAlarmKey(store.ownerId, 'left-open'));
     await tester.pumpAndSettle();
     expect(_trainCard.hitTestable(), findsOneWidget);
   });
@@ -707,7 +907,7 @@ void main() {
     );
     await tester.enterText(entryBox, 'Keep writing on Walk');
 
-    phone.responses.add(null);
+    phone.responses.add(openWorkoutAlarmKey(store.ownerId, 'left-open'));
     await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(entryBox).controller!.text,
@@ -741,7 +941,7 @@ void main() {
     );
     await tester.enterText(entryBox, 'Still here after the banner');
 
-    phone.responses.add(null);
+    phone.responses.add(openWorkoutAlarmKey(store.ownerId, 'left-open'));
     await tester.pumpAndSettle();
     expect(_openTrain, findsOneWidget);
 
@@ -751,7 +951,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_openTrain, findsNothing);
 
-    phone.responses.add(null);
+    phone.responses.add(openWorkoutAlarmKey(store.ownerId, 'left-open'));
     await tester.pumpAndSettle();
     expect(_openTrain, findsOneWidget);
     expect(
@@ -784,7 +984,7 @@ void main() {
     final goBack = find.byKey(const ValueKey<String>('fs-finish-back'));
     expect(goBack, findsOneWidget);
 
-    phone.responses.add(null);
+    phone.responses.add(openWorkoutAlarmKey(store.ownerId, 'left-open'));
     await tester.pumpAndSettle();
     expect(goBack.hitTestable(), findsOneWidget);
     await tapVisible(tester, goBack);
@@ -811,7 +1011,7 @@ void main() {
     final time = find.byKey(const ValueKey<String>('fs-reminder-time'));
     await tapVisible(tester, time);
 
-    phone.responses.add(null);
+    phone.responses.add(openWorkoutAlarmKey(store.ownerId, 'left-open'));
     await tester.pumpAndSettle();
     expect(find.byType(TimePickerDialog), findsOneWidget);
     await tapVisible(tester, find.text('PM'));
@@ -840,7 +1040,7 @@ void main() {
     final workout = tester.state(find.byType(WorkoutPage));
     await openTab(tester, 'Today');
 
-    phone.responses.add(null);
+    phone.responses.add(openWorkoutAlarmKey(store.ownerId, 'left-open'));
     await tester.pumpAndSettle();
     expect(tester.state(find.byType(WorkoutPage)), same(workout));
     await showOnWorkoutPage(tester, reps);
@@ -888,7 +1088,7 @@ void main() {
     await openTab(tester, 'Today');
     expect(entryBox, findsNothing);
 
-    phone.responses.add(null);
+    phone.responses.add(openWorkoutAlarmKey(store.ownerId, 'left-open'));
     await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(entryBox).controller!.text,

@@ -139,11 +139,11 @@ void main() {
       await LocalNotificationRestAlerts(phone: phone).waiting();
       final devotional = LocalNotificationDevotionalReminders(phone: phone);
       await devotional.waiting();
-      var workoutTaps = 0;
+      final workoutTaps = <String>[];
       var devotionalTaps = 0;
-      addTearDown(reminder.taps.listen((_) => workoutTaps++).cancel);
+      addTearDown(reminder.taps.listen(workoutTaps.add).cancel);
       addTearDown(devotional.taps.listen((_) => devotionalTaps++).cancel);
-      expect(await reminder.startedTheApp(), isFalse);
+      expect(await reminder.startedTheApp(), isNull);
 
       for (final tapped in [
         payload,
@@ -159,7 +159,7 @@ void main() {
           'notificationLaunchedApp': true,
           'notificationResponse': response,
         };
-        expect(await reminder.startedTheApp(), tapped == payload);
+        expect(await reminder.startedTheApp(), tapped == payload ? key : null);
         await messenger.handlePlatformMessage(
           channel.name,
           const StandardMethodCodec().encodeMethodCall(
@@ -169,7 +169,7 @@ void main() {
         );
       }
       await pumpEventQueue();
-      expect(workoutTaps, 1);
+      expect(workoutTaps, [key]);
       expect(devotionalTaps, 1);
       expect(calls.where((call) => call.method == 'initialize'), hasLength(1));
     },

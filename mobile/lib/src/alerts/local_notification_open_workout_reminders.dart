@@ -102,14 +102,15 @@ class LocalNotificationOpenWorkoutReminders implements OpenWorkoutReminders {
   }
 
   @override
-  Stream<void> get taps =>
-      _phone.taps.where((payload) => _keyOf(payload) != null);
+  Stream<String> get taps =>
+      _phone.taps.map(_keyOf).where((key) => key != null).cast<String>();
 
   @override
-  Future<bool> startedTheApp() async {
+  Future<String?> startedTheApp() async {
     await _phone.setUp();
     final launch = await _phone.plugin.getNotificationAppLaunchDetails();
-    return (launch?.didNotificationLaunchApp ?? false) &&
-        _keyOf(launch?.notificationResponse?.payload) != null;
+    return (launch?.didNotificationLaunchApp ?? false)
+        ? _keyOf(launch?.notificationResponse?.payload)
+        : null;
   }
 }

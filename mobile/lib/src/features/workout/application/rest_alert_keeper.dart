@@ -214,15 +214,17 @@ class RestAlertKeeper {
   Future<void> _sync({required bool mayAsk}) async {
     var allowed = await _alerts.allowed();
     var asked = true;
+    var restPromptAccepted = false;
     if (!allowed) {
       asked = await _settings.restAlertAsked();
       if (!asked && mayAsk) {
         await _settings.markRestAlertAsked();
         asked = true;
         allowed = await _alerts.ask();
+        restPromptAccepted = allowed;
       }
     }
-    if (mayAsk && allowed) {
+    if (restPromptAccepted) {
       try {
         if (!await _settings.restAlertAllowedAfterStart()) {
           await _settings.markRestAlertAllowedAfterStart();
