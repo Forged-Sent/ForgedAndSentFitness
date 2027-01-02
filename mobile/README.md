@@ -130,10 +130,11 @@ It passed on 2026-11-22 on `FS_S1_Restart_API_36`, a Sunday, with the clock move
 
 ```sh
 flutter test integration_test/devotional_reminder_test.dart -d <device id>
-# when it prints "allow notifications":
-adb shell pm grant com.forgedandsent.forged_and_sent android.permission.POST_NOTIFICATIONS
-# Android only, for a reminder at its very minute instead of one the phone may give late:
+# Android emulator only. When it prints "allow notifications", set the timing first.
+# Omit this first command to exercise inexact delivery on a fresh emulator.
 adb shell appops set com.forgedandsent.forged_and_sent SCHEDULE_EXACT_ALARM allow
+# Grant notification permission last. This releases the waiting test.
+adb shell pm grant com.forgedandsent.forged_and_sent android.permission.POST_NOTIFICATIONS
 # when it prints "given ... after its minute": open the list and tap "Today's reading is ready"
 adb shell cmd statusbar expand-notifications
 ```
