@@ -109,19 +109,7 @@ class TrainPage extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: FsSpacing.block),
-        Builder(
-          key: const ValueKey<String>('fs-gym-basics-link'),
-          builder: (anchor) => FsChevronRow(
-            key: const ValueKey<String>('fs-gym-basics'),
-            title: 'New to the gym? Start here',
-            subtitle: 'How to read your workout',
-            mark: FsRowMark.chevron,
-            onTap: () async {
-              await showGymBasics(anchor);
-              if (anchor.mounted) await _showOpenerAgain(anchor);
-            },
-          ),
-        ),
+        const _GymBasicsLink(),
       ],
     );
     final state = ref.watch(trainViewModelProvider);
@@ -277,6 +265,50 @@ class TrainPage extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Holds the opening latch while the root sheet is present.
+class _GymBasicsLink extends StatefulWidget {
+  const _GymBasicsLink();
+
+  @override
+  State<_GymBasicsLink> createState() => _GymBasicsLinkState();
+}
+
+class _GymBasicsLinkState extends State<_GymBasicsLink> {
+  bool _opening = false;
+
+  Future<void> _open(BuildContext anchor) async {
+    if (!mounted ||
+        !anchor.mounted ||
+        _opening ||
+        !TickerMode.valuesOf(anchor).enabled ||
+        ModalRoute.of(anchor)?.isCurrent != true)
+      return;
+    final shell = ModalRoute.of(Navigator.of(anchor).context);
+    if ((shell != null && !shell.isCurrent) ||
+        Navigator.of(anchor, rootNavigator: true).canPop())
+      return;
+    _opening = true;
+    try {
+      await showGymBasics(anchor);
+      if (anchor.mounted) await _showOpenerAgain(anchor);
+    } finally {
+      _opening = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Builder(
+    key: const ValueKey<String>('fs-gym-basics-link'),
+    builder: (anchor) => FsChevronRow(
+      key: const ValueKey<String>('fs-gym-basics'),
+      title: 'New to the gym? Start here',
+      subtitle: 'How to read your workout',
+      mark: FsRowMark.chevron,
+      onTap: () => _open(anchor),
+    ),
+  );
 }
 
 /// A workout begun on an earlier day and still open, with the way back

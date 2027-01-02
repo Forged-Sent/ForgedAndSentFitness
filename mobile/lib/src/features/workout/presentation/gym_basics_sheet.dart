@@ -121,7 +121,15 @@ class _GymBasicsSheetState extends ConsumerState<GymBasicsSheet> {
         FsButton.ghost(
           label: 'Try again',
           onPressed: () {
-            if (!_current || ref.read(devotionalLibraryProvider).isLoading) {
+            if (!_current) return;
+            final current = ref.read(devotionalLibraryProvider);
+            if (!identical(current, library) ||
+                current.isLoading ||
+                (!current.hasError && current.value == null) ||
+                (current.value?.all.any(
+                      (day) => day.reference == 'Judges 6:12',
+                    ) ??
+                    false)) {
               return;
             }
             // The bundle may hold on to a read that failed.
