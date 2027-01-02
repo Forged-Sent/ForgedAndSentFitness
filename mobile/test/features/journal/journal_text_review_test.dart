@@ -921,6 +921,13 @@ void main() {
   testWidgets(
     'review filters foreign records and hides old values on failure and retry',
     (tester) async {
+      void expectStatus(String message) {
+        expect(
+          tester.getSemantics(find.text(message)),
+          isSemantics(label: message, isLiveRegion: true),
+        );
+      }
+
       final journal = _ControlledJournal();
       final store = testStore(journal: journal);
       final container = ProviderContainer(
@@ -981,18 +988,28 @@ void main() {
       journal.events.addError(StateError('synthetic'));
       await tester.pumpAndSettle();
       expect(find.text('Offset text'), findsNothing);
-      expect(find.text('Could not load journal text.'), findsOneWidget);
+      expectStatus('Could not load journal text.');
       await tapVisible(tester, find.text('TRY AGAIN'));
       expect(find.text('Owned text'), findsNothing);
-      expect(find.text('Loading journal text…'), findsOneWidget);
+      expectStatus('Loading journal text…');
       journal.events.add([entry(store.ownerId, 'New text')]);
       await tester.pumpAndSettle();
       expect(find.text('New text'), findsOneWidget);
       expect(find.text('Owned text'), findsNothing);
+      expect(
+        tester.getSemantics(find.text('New text')).flagsCollection.isLiveRegion,
+        isFalse,
+      );
+      journal.events.add([]);
+      await tester.pumpAndSettle();
+      expectStatus('No saved entries yet.');
+      journal.events.add([entry(store.ownerId, 'New text')]);
+      await tester.pumpAndSettle();
+      expect(find.text('New text'), findsOneWidget);
       final closing = journal.events.close();
       await tester.pumpAndSettle();
       expect(find.text('New text'), findsNothing);
-      expect(find.text('Could not load journal text.'), findsOneWidget);
+      expectStatus('Could not load journal text.');
       await tester.pumpWidget(const SizedBox());
       container.dispose();
       await tester.pump();

@@ -935,6 +935,10 @@ class _JournalTextReviewState extends ConsumerState<_JournalTextReview> {
     final colors = FsColors.of(context);
     final generation = _generation;
     final entries = _entries ?? const <JournalEntry>[];
+    // Announce only the status, never the surrounding journal text.
+    Widget status(String message) =>
+        Semantics(container: true, liveRegion: true, child: Text(message));
+
     return JournalReviewReader(
       key: ValueKey(generation),
       entries: entries,
@@ -966,7 +970,7 @@ class _JournalTextReviewState extends ConsumerState<_JournalTextReview> {
                 style: FsText.bodySmall.copyWith(color: colors.danger),
               ),
             if (_failed) ...[
-              const Text('Could not load journal text.'),
+              status('Could not load journal text.'),
               Align(
                 alignment: Alignment.centerLeft,
                 child: FsButton.ghost(
@@ -975,9 +979,9 @@ class _JournalTextReviewState extends ConsumerState<_JournalTextReview> {
                 ),
               ),
             ] else if (_entries == null)
-              const Text('Loading journal text…')
+              status('Loading journal text…')
             else if (entries.isEmpty)
-              const Text('No saved entries yet.'),
+              status('No saved entries yet.'),
           ],
         ),
       ),
