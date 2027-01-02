@@ -90,6 +90,7 @@ class _ExerciseFrame extends StatelessWidget {
     required this.name,
     required this.prescription,
     this.supersetLabel,
+    this.above,
     this.headingKey,
     this.children = const <Widget>[],
   });
@@ -100,6 +101,9 @@ class _ExerciseFrame extends StatelessWidget {
 
   /// "A1" or "A2" for an exercise of a superset: drawn before the name.
   final String? supersetLabel;
+
+  /// What stands over the name, if anything.
+  final Widget? above;
 
   final List<Widget> children;
 
@@ -116,6 +120,7 @@ class _ExerciseFrame extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
+            if (above != null) ...<Widget>[above!, const SizedBox(height: 6)],
             // One stop for a screen reader: the exercise and what to do.
             Focus(
               debugLabel: headingKey == null ? null : 'Selected lift heading',
@@ -209,6 +214,7 @@ String _setText(int reps, double? weightLb, {required bool loaded}) {
 class _LiveExercise extends StatelessWidget {
   const _LiveExercise({
     super.key,
+    required this.page,
     required this.index,
     required this.exercise,
     required this.lastTime,
@@ -219,17 +225,27 @@ class _LiveExercise extends StatelessWidget {
     required this.removing,
     required this.unsaved,
     required this.onRemove,
+    required this.onRemoveExercise,
     required this.onSwap,
     required this.notMade,
     required this.onKeep,
     required this.closed,
+    required this.takes,
+    required this.leaving,
     required this.model,
     required this.sessionId,
     required this.track,
   });
 
+  /// Whether a set still takes a change, asked at the moment the change
+  /// comes: see [_WorkoutPageState._takes].
+  final bool Function(SessionSet set) takes;
+
   /// The exercise's place on the page, for the keys tests find rows by.
   final int index;
+
+  /// The open page: see [_BoxKey].
+  final Object page;
 
   final SessionExercise exercise;
 
@@ -252,6 +268,9 @@ class _LiveExercise extends StatelessWidget {
   /// Called with a row he tapped Remove on.
   final void Function(SessionExercise exercise, SessionSet set) onRemove;
 
+  /// Called when he tapped "Remove exercise" on one he added.
+  final VoidCallback onRemoveExercise;
+
   /// Opens the list of lifts he can do in place of this one. Null where
   /// "Alt" is not offered.
   final VoidCallback? onSwap;
@@ -267,6 +286,11 @@ class _LiveExercise extends StatelessWidget {
   /// way into this one's place: the set boxes, the tick,
   /// "Add set", "Remove" and "Alt" take nothing.
   final bool closed;
+
+  /// True from the tap on "Remove exercise" until it is gone or the answer
+  /// is that it stays. All of it is drawn faded and takes nothing then, its
+  /// rest timer too.
+  final bool leaving;
 
   final WorkoutViewModel model;
 
@@ -302,7 +326,7 @@ class _LiveExercise extends StatelessWidget {
     final loaded = exercise.weightMode == WeightMode.required;
     final last = exercise.measure == SetMeasure.reps ? lastTime : null;
 
-    return _ExerciseFrame(
+    final frame = _ExerciseFrame(
       headingKey:
           target?.destination == _Destination.lift && target?.id == exercise.id
           ? target?.label
@@ -310,6 +334,28 @@ class _LiveExercise extends StatelessWidget {
       name: exercise.name,
       prescription: exercise.prescription,
       supersetLabel: supersetLabel,
+      above: exercise.added
+          ? _AddedBar(
+              index: index,
+              exercise: exercise,
+              closed: closed,
+              // As the store holds it, and nothing he typed still unsaved.
+              // The store checks the first again when its turn comes.
+              onRemove:
+                  exercise.canBeRemoved &&
+                      !_unsavedInExercise(unsaved, exercise)
+                  ? () {
+                      if (!context.mounted ||
+                          !identical(context.widget, this) ||
+                          closed ||
+                          leaving) {
+                        return;
+                      }
+                      onRemoveExercise();
+                    }
+                  : null,
+            )
+          : null,
       children: <Widget>[
         if (notMade != null) ...<Widget>[
           const SizedBox(height: 6),
@@ -359,14 +405,17 @@ class _LiveExercise extends StatelessWidget {
                   : null,
               index: index,
               exercise: exercise,
-              onChanged: (bool ticked) => track(
-                _tickChange(exercise.sets.first),
-                () => model.setTicked(
-                  exercise.sets.first.id,
-                  ticked: ticked,
-                  sessionId: sessionId,
-                ),
-              ),
+              onChanged: (bool ticked) {
+                if (!takes(exercise.sets.first)) return;
+                track(
+                  _tickChange(exercise.sets.first),
+                  () => model.setTicked(
+                    exercise.sets.first.id,
+                    ticked: ticked,
+                    sessionId: sessionId,
+                  ),
+                );
+              },
             ),
           )
         else ...<Widget>[
@@ -383,6 +432,8 @@ class _LiveExercise extends StatelessWidget {
                 // keyboard focus and no screen-reader action.
                 removing: removing.contains(exercise.sets[i].id),
                 child: _SetRow(
+                  key: ValueKey<String>('fs-set-$index-$i'),
+                  page: page,
                   failure: _setFailure(exercise.sets[i].id),
                   marker: _setMarker(exercise.sets[i].id),
                   exerciseIndex: index,
@@ -393,22 +444,28 @@ class _LiveExercise extends StatelessWidget {
                       ? null
                       : last?.at(exercise.sets[i].position),
                   needsFixing: needsFixing.contains(exercise.sets[i].id),
-                  onReps: (double? reps) => track(
-                    _repsChange(exercise.sets[i]),
-                    () => model.setReps(
-                      exercise.sets[i].id,
-                      reps?.round(),
-                      sessionId: sessionId,
-                    ),
-                  ),
-                  onWeight: (double? weight) => track(
-                    _weightChange(exercise.sets[i]),
-                    () => model.setWeight(
-                      exercise.sets[i].id,
-                      weight,
-                      sessionId: sessionId,
-                    ),
-                  ),
+                  onReps: (double? reps) {
+                    if (!takes(exercise.sets[i])) return;
+                    track(
+                      _repsChange(exercise.sets[i]),
+                      () => model.setReps(
+                        exercise.sets[i].id,
+                        reps?.round(),
+                        sessionId: sessionId,
+                      ),
+                    );
+                  },
+                  onWeight: (double? weight) {
+                    if (!takes(exercise.sets[i])) return;
+                    track(
+                      _weightChange(exercise.sets[i]),
+                      () => model.setWeight(
+                        exercise.sets[i].id,
+                        weight,
+                        sessionId: sessionId,
+                      ),
+                    );
+                  },
                 ),
               ),
             ),
@@ -505,6 +562,10 @@ class _LiveExercise extends StatelessWidget {
         ],
       ],
     );
+    // Only one he added can leave, so one of the plan's is drawn as it is.
+    return exercise.added
+        ? _BeingRemoved(removing: leaving, child: frame)
+        : frame;
   }
 
   /// "Target: 5 reps per set", "Target: 25 sec per set", or for ramp sets
@@ -523,8 +584,56 @@ class _LiveExercise extends StatelessWidget {
   }
 }
 
-/// A set row from the tap on its Remove until it is gone: faded, and
-/// closed to taps, to the keyboard and to a screen reader. With
+/// "ADDED BY YOU" over an exercise he added, with "Remove exercise" beside
+/// it while nothing is entered in the exercise. The prototype's
+/// `.wx-addbar`.
+class _AddedBar extends StatelessWidget {
+  const _AddedBar({
+    required this.index,
+    required this.exercise,
+    required this.closed,
+    required this.onRemove,
+  });
+
+  final int index;
+  final SessionExercise exercise;
+  final bool closed;
+
+  /// Null while it cannot be removed: the button is then not there.
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    return Wrap(
+      spacing: 10,
+      runSpacing: 6,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        FsLabelCaps(
+          'Added by you',
+          key: ValueKey<String>('fs-added-by-you-$index'),
+          style: FsWorkoutText.statLabel,
+          color: colors.highlight,
+        ),
+        if (onRemove != null)
+          _Closed(
+            closed: closed,
+            child: FsButton.mini(
+              key: ValueKey<String>('fs-remove-exercise-$index'),
+              label: 'Remove exercise',
+              semanticLabel: 'Remove ${exercise.name}, which is empty',
+              onPressed: onRemove,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A set row, or an exercise he added, from the tap on its Remove until it
+/// is gone: faded, and closed to taps, to the keyboard and to a screen reader. With
 /// [removing] false it is the row as it is.
 class _BeingRemoved extends StatelessWidget {
   const _BeingRemoved({required this.removing, required this.child});
@@ -618,6 +727,30 @@ class _LastTimeLine extends StatelessWidget {
   }
 }
 
+/// Names one number box by its set. The names that hold a place in the
+/// list change when an exercise above is removed, and a box that is made
+/// anew closes the keyboard he is typing with. This one moves the box along.
+///
+/// It is of one open [page]: while he leaves the page and opens it again,
+/// both can be on screen for a moment, each with its own boxes.
+class _BoxKey extends GlobalKey {
+  const _BoxKey(this.page, this.setId, this.box) : super.constructor();
+
+  final Object page;
+  final String setId;
+  final String box;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _BoxKey &&
+      identical(other.page, page) &&
+      other.setId == setId &&
+      other.box == box;
+
+  @override
+  int get hashCode => Object.hash(identityHashCode(page), setId, box);
+}
+
 /// An unsaved field identified by set, change and write attempt, with the
 /// label that Find set announces.
 typedef _FailedSet = ({String id, String change, int attempt, String label});
@@ -673,6 +806,8 @@ class _SetLanding extends StatelessWidget {
 /// fills once the set is logged. The prototype's `.setrow`.
 class _SetRow extends StatelessWidget {
   const _SetRow({
+    super.key,
+    required this.page,
     required this.marker,
     required this.failure,
     required this.exerciseIndex,
@@ -685,6 +820,8 @@ class _SetRow extends StatelessWidget {
     required this.onWeight,
   });
 
+  /// The open page: see [_BoxKey].
+  final Object page;
   final int exerciseIndex;
   final int setIndex;
   final SessionExercise exercise;
@@ -762,8 +899,9 @@ class _SetRow extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Expanded(
+            key: ValueKey<String>('fs-reps-$exerciseIndex-$setIndex'),
             child: FsNumberField(
-              key: ValueKey<String>('fs-reps-${set.id}'),
+              key: _BoxKey(page, set.id, 'reps'),
               place: 'fs-reps-$exerciseIndex-$setIndex',
               value: set.reps?.toDouble(),
               onChanged: onReps,
@@ -781,9 +919,12 @@ class _SetRow extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Expanded(
+            key: exercise.weightMode == WeightMode.none
+                ? null
+                : ValueKey<String>('fs-weight-$exerciseIndex-$setIndex'),
             child: switch (exercise.weightMode) {
               WeightMode.required => FsNumberField(
-                key: ValueKey<String>('fs-weight-${set.id}'),
+                key: _BoxKey(page, set.id, 'weight'),
                 place: 'fs-weight-$exerciseIndex-$setIndex',
                 value: set.weightLb,
                 onChanged: onWeight,
@@ -796,7 +937,7 @@ class _SetRow extends StatelessWidget {
                     (needsFixing && set.weightLb == null),
               ),
               WeightMode.optional => FsNumberField(
-                key: ValueKey<String>('fs-weight-${set.id}'),
+                key: _BoxKey(page, set.id, 'weight'),
                 place: 'fs-weight-$exerciseIndex-$setIndex',
                 value: set.weightLb,
                 onChanged: onWeight,

@@ -27,6 +27,7 @@ import 'package:forged_and_sent/src/features/workout/presentation/workout_page.d
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
 import 'workout_repository_contract.dart' show AskedOfAWeek, newSession;
 
@@ -191,6 +192,14 @@ void _expectEveryWordWhole(WidgetTester tester, Finder within) {
 class _IdentityWorkouts extends TestWorkoutRepository {
   _IdentityWorkouts(super.days);
 
+  Completer<void>? personalRead;
+
+  @override
+  Future<WorkoutSession?> readSessionById(String sessionId) async {
+    if (sessionId == 'list') await personalRead?.future;
+    return super.readSessionById(sessionId);
+  }
+
   Completer<void>? openRead;
   bool refuseOpenRead = false;
 
@@ -198,10 +207,15 @@ class _IdentityWorkouts extends TestWorkoutRepository {
   Stream<WorkoutSession?> watchOpenSession(
     String ownerId, {
     LocalDate? before,
+    bool preferPlanned = false,
   }) async* {
     await openRead?.future;
     if (refuseOpenRead) throw StateError('The test refused the workout read.');
-    yield* super.watchOpenSession(ownerId, before: before);
+    yield* super.watchOpenSession(
+      ownerId,
+      before: before,
+      preferPlanned: preferPlanned,
+    );
   }
 }
 
@@ -603,6 +617,40 @@ void main() {
   });
 
   group('the card', () {
+    testWidgets('a newer personal workout leaves Finish now and Discard '
+        'on the planned workout until it is gone', (tester) async {
+      final app = await _withMondayLeftOpen(tester);
+      await tester.runAsync(
+        () => app.store.workouts.startSession(
+          NewSession.own(
+            id: 'garage',
+            ownerId: app.ownerId,
+            name: 'Garage session',
+            startedAt: liftingEvening.add(const Duration(minutes: 15)),
+            finishEventId: eid('garage-finish'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<FsChevronRow>(_card).title,
+        'Full Body A: Back Squat',
+      );
+      expect(_finishNow, findsOneWidget);
+      expect(find.byKey(const ValueKey('fs-own-garage')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('fs-own-discard-garage')),
+        findsOneWidget,
+      );
+      await tapVisible(tester, _discard);
+      expect(find.textContaining('Back Squat, started on'), findsOneWidget);
+      await tapVisible(tester, _confirm);
+      expect(await app.savedSession(tester, _monday), isNull);
+      expect(tester.widget<FsChevronRow>(_card).title, 'Garage session');
+      expect(find.text('Garage session'), findsOneWidget);
+      expect(_finishNow, findsOneWidget);
+    });
+
     testWidgets('has "Finish now" and "Discard" under the way back into the '
         'workout, and a screen reader hears what each does', (tester) async {
       final handle = tester.ensureSemantics();
@@ -673,6 +721,171 @@ void main() {
   });
 
   group('Discard', () {
+    testWidgets('a confirmed personal discard owns the slow lookup', (
+      tester,
+    ) async {
+      final store = _identityStore('test-owner');
+      final workouts = store.workouts as _IdentityWorkouts;
+      await tester.runAsync(() async {
+        await _seedIdentityWorkout(store, 'Earlier workout');
+        await workouts.startSession(
+          NewSession.own(
+            id: 'list',
+            ownerId: store.ownerId,
+            name: 'Listed workout',
+            startedAt: _tuesdayMorning,
+            finishEventId: eid('list-finish'),
+          ),
+        );
+      });
+      await pumpApp(tester, store: store, clock: TestClock(_tuesdayMorning));
+      await openTab(tester, 'Train');
+      expect(tester.widget<FsButton>(_discard).onPressed, isNotNull);
+      final listed = find.byKey(const ValueKey('fs-own-discard-list'));
+      await tapVisible(tester, listed);
+      final held = workouts.personalRead = Completer<void>();
+      addTearDown(() {
+        if (!held.isCompleted) held.complete();
+      });
+      await tapVisible(tester, _confirm);
+      expect(tester.widget<FsButton>(_discard).onPressed, isNull);
+      held.complete();
+      await tester.pumpAndSettle();
+      expect(listed, findsNothing);
+      expect(tester.widget<FsButton>(_discard).onPressed, isNotNull);
+      expect(
+        find.descendant(
+          of: _carriedCard,
+          matching: find.text('Earlier workout'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        (await tester.runAsync(
+          () => workouts.readSessionById('mon'),
+        ))!.finished,
+        isFalse,
+      );
+      expect(
+        await tester.runAsync(() => workouts.readSessionById('list')),
+        isNull,
+      );
+    });
+
+    testWidgets(
+      'a failed personal discard has one notice until retry succeeds',
+      (tester) async {
+        final store = testStore();
+        final workouts = store.workouts as TestWorkoutRepository;
+        await tester.runAsync(
+          () => workouts.startSession(
+            NewSession.own(
+              id: 'list',
+              ownerId: store.ownerId,
+              name: 'Listed workout',
+              startedAt: _tuesdayMorning,
+              finishEventId: eid('list-finish'),
+            ),
+          ),
+        );
+        await pumpApp(tester, store: store, clock: TestClock(_tuesdayMorning));
+        await openTab(tester, 'Train');
+        final discard = find.byKey(const ValueKey('fs-own-discard-list'));
+        final notice = find.textContaining('did not discard');
+        workouts.failWrites = true;
+        await tapVisible(tester, discard);
+        await tapVisible(tester, _confirm);
+        expect(notice, findsOneWidget);
+        expect(find.text(trainDiscardFailedNotice), findsOneWidget);
+        expect(find.text('Listed workout'), findsOneWidget);
+        workouts.failWrites = false;
+        await tapVisible(tester, discard);
+        await tapVisible(tester, _confirm);
+        expect(notice, findsNothing);
+        expect(find.text('Listed workout'), findsNothing);
+      },
+    );
+
+    for (final carried in [true, false]) {
+      testWidgets('a store change hides the ${carried ? "carried" : "listed"} '
+          'personal discard dialog and cached Train titles', (tester) async {
+        final store = testStore();
+        final clock = TestClock(_tuesdayMorning);
+        await tester.runAsync(() async {
+          for (final (id, start) in [
+            ('old', liftingEvening.subtract(const Duration(days: 7))),
+            ('week', liftingEvening),
+            ('card', liftingEvening.add(const Duration(minutes: 15))),
+            ('list', _tuesdayMorning),
+          ]) {
+            await store.workouts.startSession(
+              NewSession.own(
+                id: id,
+                ownerId: store.ownerId,
+                name: 'Private $id',
+                startedAt: start,
+                finishEventId: eid('$id-finish'),
+              ),
+            );
+            if (id == 'old' || id == 'week') {
+              await store.workouts.finishSession(
+                id,
+                start.add(const Duration(minutes: 5)),
+              );
+            }
+          }
+        });
+        await pumpApp(tester, store: store, clock: clock);
+        await openTab(tester, 'Train');
+        for (final id in ['old', 'week', 'card', 'list']) {
+          expect(find.text('Private $id'), findsOneWidget);
+        }
+        final id = carried ? 'card' : 'list';
+        await tapVisible(
+          tester,
+          carried
+              ? _discard
+              : find.byKey(const ValueKey('fs-own-discard-list')),
+        );
+        expect(find.textContaining('Private $id, started on'), findsOneWidget);
+        unawaited(
+          showDialog<void>(
+            context: tester.element(_confirm),
+            builder: (_) => const AlertDialog(title: Text('Covering dialog')),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Even a replacement with the same local owner id has its own data.
+        final next = testStore();
+        final workouts = next.workouts as TestWorkoutRepository;
+        workouts.holdSessions();
+        addTearDown(workouts.releaseSessions);
+        await pumpApp(tester, store: next, clock: clock);
+        expect(find.text('Covering dialog'), findsOneWidget);
+        expect(
+          find.textContaining('Private ', skipOffstage: false),
+          findsNothing,
+        );
+        Navigator.of(tester.element(find.text('Covering dialog'))).pop();
+        await tester.pumpAndSettle();
+        expect(_confirm, findsNothing);
+        expect(find.text('Loading your plan…'), findsOneWidget);
+        workouts.failSessionsOnRefresh = true;
+        workouts.releaseSessions();
+        await tester.pumpAndSettle();
+        expect(find.text('Your plan could not be loaded.'), findsOneWidget);
+        expect(
+          find.textContaining('Private ', skipOffstage: false),
+          findsNothing,
+        );
+        expect(
+          await tester.runAsync(() => store.workouts.readSessionById(id)),
+          isNotNull,
+        );
+      });
+    }
+
     testWidgets('asks first; "Keep it" and Android back keep the workout', (
       tester,
     ) async {
@@ -825,6 +1038,185 @@ void main() {
       workouts.release();
       await tester.pumpAndSettle();
       expect(_card, findsNothing);
+      expect(await app.savedSession(tester, _monday), isNull);
+    });
+
+    testWidgets('while its Finish is on its way to the store, the card takes '
+        'neither "Discard" nor "Finish now": a workout he finished is not '
+        'offered for discarding', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await tapVisible(tester, _card);
+      workouts.hold();
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+      await tester.tap(finishWorkoutButton);
+      await tester.pump();
+      await _backToTrain(tester);
+
+      expect(_card, findsOneWidget);
+      expect(tester.widget<FsButton>(_discard).onPressed, isNull);
+      expect(tester.widget<FsButton>(_finishNow).onPressed, isNull);
+      await tester.tap(_discard, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byType(FsDialog), findsNothing);
+
+      workouts.release();
+      await tester.pumpAndSettle();
+      expect(_card, findsNothing);
+      expect((await app.savedSession(tester, _monday))!.finished, isTrue);
+      expect(await app.savedDoneDays(tester), isNotEmpty);
+    });
+
+    testWidgets('a Finish that could not be stored gives both buttons back', (
+      tester,
+    ) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final days = app.store.days as TestDayRepository;
+      await tapVisible(tester, _card);
+      workouts.hold();
+      days.failWrites = true;
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+      await tester.tap(finishWorkoutButton);
+      await tester.pump();
+      await _backToTrain(tester);
+      expect(tester.widget<FsButton>(_discard).onPressed, isNull);
+
+      workouts.release();
+      await tester.pumpAndSettle();
+      days.failWrites = false;
+      expect(_card, findsOneWidget);
+      expect(tester.widget<FsButton>(_discard).onPressed, isNotNull);
+      expect(tester.widget<FsButton>(_finishNow).onPressed, isNotNull);
+      expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+    });
+
+    testWidgets('once it is stored, and until the page is drawn again '
+        'without the workout, the day\'s row in "Your week" does not open '
+        'it', (tester) async {
+      final app = await _withMondayLeftOpen(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TrainPage)),
+      );
+      FsChevronRow mondayRow() => tester.widget<FsChevronRow>(
+        find.byKey(ValueKey<String>('fs-week-${_monday.iso}')),
+      );
+      expect(mondayRow().onTap, isNotNull);
+      workouts.holdSessions();
+      await tapVisible(tester, _discard);
+      await tapVisible(tester, _confirm);
+      await tester.pumpAndSettle();
+      // Deleted, but Monday's row is still the one drawn with it.
+      expect(container.read(workoutBeingDiscardedProvider), 'mon');
+      expect(mondayRow().onTap, isNull);
+
+      workouts.releaseSessions();
+      await tester.pumpAndSettle();
+      expect(container.read(workoutBeingDiscardedProvider), isNull);
+      expect(await app.savedSession(tester, _monday), isNull);
+      expect(mondayRow().onTap, isNotNull);
+    });
+
+    testWidgets('once it is deleted and the day cannot be read again, the '
+        'workout is not shown from what was read before: its page says it '
+        'could not be loaded, takes nothing, and "Try again" shows the day '
+        'without it', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _oneSet);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TrainPage)),
+      );
+      // His workout's page is open in Today's tab, under Train.
+      final live = container.listen(
+        workoutViewModelProvider(const WorkoutKey(_monday)),
+        (_, _) {},
+        onError: (_, _) {},
+      );
+      addTearDown(live.close);
+      await tester.pumpAndSettle();
+      expect(live.read().value?.session?.id, 'mon');
+
+      workouts.failSessionRefresh = true;
+      await tapVisible(tester, _discard);
+      await tapVisible(tester, _confirm);
+      await tester.pumpAndSettle();
+      // The reading after the deletion has failed; nothing reads again
+      // until he asks.
+      workouts.failSessionRefresh = false;
+      expect(live.read().hasError, isTrue);
+      expect(await app.savedSession(tester, _monday), isNull);
+      // The day is not held closed for good by a reading that failed.
+      expect(container.read(workoutBeingDiscardedProvider), isNull);
+      expect(container.read(discardedSessionsProvider), contains('mon'));
+      expect(_card, findsNothing);
+
+      await tapVisible(
+        tester,
+        find.byKey(ValueKey<String>('fs-week-${_monday.iso}')),
+      );
+      expect(find.byType(WorkoutPage), findsOneWidget);
+      expect(find.text('This workout could not be loaded.'), findsOneWidget);
+      expect(repsField(0, 0), findsNothing);
+      expect(finishWorkoutButton, findsNothing);
+      final sent = workouts.repsSent;
+
+      await tapVisible(tester, find.text('TRY AGAIN'));
+      await tester.pumpAndSettle();
+      expect(find.text('This workout could not be loaded.'), findsNothing);
+      expect(repsField(0, 0), findsNothing);
+      expect(workouts.repsSent, sent);
+      expect(await app.savedSession(tester, _monday), isNull);
+    });
+
+    testWidgets('a failed Train refresh cannot show a discarded workout card', (
+      tester,
+    ) async {
+      final app = await _withMondayLeftOpen(tester, log: _oneSet);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TrainPage)),
+      );
+      workouts.failSessionsOnRefresh = true;
+      await tapVisible(tester, _discard);
+      await tapVisible(tester, _confirm);
+
+      expect(await app.savedSession(tester, _monday), isNull);
+      expect(container.read(workoutBeingDiscardedProvider), isNull);
+      expect(container.read(discardedSessionsProvider), contains('mon'));
+      final train = container.read(trainViewModelProvider);
+      expect(train.hasError, isTrue);
+      expect(train.value?.carriedOver?.id, 'mon');
+      expect(
+        find.ancestor(of: _card, matching: find.byType(FsCard)),
+        findsNothing,
+      );
+      expect(_card, findsNothing);
+      expect(_finishNow, findsNothing);
+      expect(_discard, findsNothing);
+    });
+
+    testWidgets('while it is on its way and the phone\'s date goes back to '
+        'the workout\'s day, Train\'s row for today does not open it', (
+      tester,
+    ) async {
+      final clock = TestClock(_tuesdayMorning);
+      final app = await _withMondayLeftOpen(tester, clock: clock);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.hold();
+      await tapVisible(tester, _discard);
+      await tapVisible(tester, _confirm);
+      clock.time = DateTime(2026, 11, 9, 20);
+      await backgroundAndResume(tester);
+      final today = find.byKey(const ValueKey<String>('fs-train-today'));
+      expect(today, findsOneWidget);
+      expect(tester.widget<FsChevronRow>(today).onTap, isNull);
+      await tester.tap(today, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkoutPage), findsNothing);
+
+      workouts.release();
+      await tester.pumpAndSettle();
       expect(await app.savedSession(tester, _monday), isNull);
     });
 
@@ -1117,6 +1509,149 @@ void main() {
       expect(find.byType(FsDialog), findsNothing);
       expect(lockedSummary, findsNothing);
       expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+    });
+
+    testWidgets('one that fails after he tapped Back, before the page is '
+        'gone and before it could be drawn, was never said to him: the next '
+        'opening says so', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await tapVisible(tester, _card);
+      workouts.hold();
+      await typeNumber(tester, repsField(0, 0), '9');
+      await tester.drag(workoutScrollable, const Offset(0, 3000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('‹ BACK'));
+      // No frame yet: the page is still there, and draws nothing more.
+      workouts.failWrites = true;
+      workouts.release();
+      await tester.idle();
+      expect(find.byType(WorkoutPage), findsOneWidget);
+      await tester.pumpAndSettle();
+      workouts.failWrites = false;
+      expect(find.byType(WorkoutPage), findsNothing);
+
+      await tapVisible(tester, _card);
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+      await tester.tap(finishWorkoutButton);
+      await tester.pumpAndSettle();
+      expect(lockedSummary, findsNothing);
+      expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+    });
+
+    testWidgets('one that failed far down the page, its notice at the top '
+        'never on the screen, was never said to him: the next opening says '
+        'so', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await tapVisible(tester, _card);
+      // The last set of the last exercise: the top of the page is far off.
+      workouts.failWrites = true;
+      await typeNumber(tester, repsField(1, 1), '9');
+      workouts.failWrites = false;
+      expect(
+        tester.state<ScrollableState>(workoutScrollable).position.pixels,
+        greaterThan(150),
+      );
+      await systemBack(tester);
+      expect(find.byType(WorkoutPage), findsNothing);
+
+      await tapVisible(tester, _card);
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+    });
+
+    testWidgets('one box fails and he is told; typed again, it fails again '
+        'after he tapped Back: the second was never said, and the next '
+        'opening says so', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await tapVisible(tester, _card);
+      workouts.failWrites = true;
+      await typeNumber(tester, repsField(0, 0), '9');
+      await tester.drag(workoutScrollable, const Offset(0, 3000));
+      await tester.pumpAndSettle();
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+      workouts.failWrites = false;
+      workouts.hold();
+      await typeNumber(tester, repsField(0, 0), '8');
+      await tester.drag(workoutScrollable, const Offset(0, 3000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('‹ BACK'));
+      workouts.failWrites = true;
+      workouts.release();
+      await tester.idle();
+      await tester.pumpAndSettle();
+      workouts.failWrites = false;
+
+      await tapVisible(tester, _card);
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+    });
+
+    testWidgets('a Finish that fails while he is on Train is said on the '
+        'page he opens next', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final days = app.store.days as TestDayRepository;
+      await tapVisible(tester, _card);
+      workouts.hold();
+      days.failWrites = true;
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+      await tester.tap(finishWorkoutButton);
+      await tester.pump();
+      await _backToTrain(tester);
+      workouts.release();
+      await tester.pumpAndSettle();
+      days.failWrites = false;
+      expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+
+      await tapVisible(tester, _card);
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+      // Finish again, and it is stored: nothing is said any more.
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+      await tester.tap(finishWorkoutButton);
+      await tester.pumpAndSettle();
+      expect(lockedSummary, findsOneWidget);
+      expect(find.text(workoutSaveFailedNotice), findsNothing);
+    });
+
+    testWidgets('typed twice in one box, the first fails after he left and '
+        'the page is opened again before the second is stored: once it is, '
+        'the page stops saying so and Finish works', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await tapVisible(tester, _card);
+      workouts.hold();
+      await typeNumber(tester, repsField(0, 0), '9');
+      await typeNumber(tester, repsField(0, 0), '8');
+      await _backToTrain(tester);
+      // The first is refused; the second then waits at the store.
+      workouts.failNextWrite = true;
+      workouts.release();
+      workouts.hold();
+      await tester.pumpAndSettle();
+      expect(
+        (await app.savedSession(tester, _monday))!.exercises.first.sets[0].reps,
+        5,
+      );
+
+      await tapVisible(tester, _card);
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+
+      workouts.release();
+      await tester.pumpAndSettle();
+      expect(
+        (await app.savedSession(tester, _monday))!.exercises.first.sets[0].reps,
+        8,
+      );
+      await tester.drag(workoutScrollable, const Offset(0, 3000));
+      await tester.pumpAndSettle();
+      expect(find.text(workoutSaveFailedNotice), findsNothing);
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+      await tester.tap(finishWorkoutButton);
+      await tester.pumpAndSettle();
+      expect(lockedSummary, findsOneWidget);
+      expect((await app.savedSession(tester, _monday))!.finished, isTrue);
     });
 
     testWidgets('one that fails in the moment he taps Back was never seen: '

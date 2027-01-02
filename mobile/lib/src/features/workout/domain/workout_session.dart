@@ -5,6 +5,18 @@ import 'week_order.dart';
 import 'workout_plan.dart' as plan;
 import 'workout_plan.dart' show WorkoutPlan, readSupersetMark;
 
+/// Own workouts stay outside the program, completion ledger and outbox.
+const ownWorkoutType = 'Member workout';
+const ownNameLimit = 80;
+
+String cleanWorkoutName(String input) =>
+    input.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+/// Private movements use a separate namespace, even when a name matches
+/// the library. A spelling change creates a new local history.
+String privateMovementId(String name) =>
+    'own:${cleanWorkoutName(name).toLowerCase()}';
+
 /// What a set row is for.
 enum SetKind {
   /// A set of the plan, or one he added: it counts.
@@ -101,6 +113,7 @@ class SessionExercise {
     required this.sets,
     this.restEndsAtUtc,
     this.restPausedSeconds,
+    this.added = false,
   });
 
   /// Client-generated.
@@ -134,6 +147,14 @@ class SessionExercise {
   /// [workingSets], [countedSets] or [isLogged], never this.
   final List<SessionSet> sets;
 
+  /// True for an exercise he added to the workout himself. The plan did not
+  /// ask for it, and [prescription] is what he picked.
+  final bool added;
+
+  /// Whether he can remove the exercise: only one he added, and only while
+  /// nothing is entered in any of its sets, as for an added set.
+  bool get canBeRemoved => added && sets.every((SessionSet set) => set.isBlank);
+
   /// This exercise with [sets] in place of its own.
   SessionExercise withSets(List<SessionSet> sets) => SessionExercise(
     id: id,
@@ -146,6 +167,7 @@ class SessionExercise {
     restBaseSeconds: restBaseSeconds,
     restEndsAtUtc: restEndsAtUtc,
     restPausedSeconds: restPausedSeconds,
+    added: added,
     sets: sets,
   );
 
@@ -346,6 +368,7 @@ class WorkoutSession {
 
   final String title;
   final String sessionType;
+  bool get isOwn => sessionType == ownWorkoutType;
   final int minutes;
 
   /// Whether this is the workout the program holds for the optional fourth
@@ -375,16 +398,35 @@ class WorkoutSession {
   /// superset, and for one started before the mark was stored.
   final List<int> superset;
 
+  /// A valid stored mark names only plan exercises, at their current list
+  /// indices. A mark that includes an added exercise is ignored.
+  List<int> get planSupersetPlaces => _planSupersetPlaces(exercises);
+
+  List<int> _planSupersetPlaces(List<SessionExercise> order) {
+    final places = readSupersetMark(superset, order.length);
+    return places.any((place) => order[place].added) ? const [] : places;
+  }
+
+  /// The mark after moving exercises or removing an added exercise. A
+  /// valid pair moves together. An invalid mark survives only if it stays
+  /// invalid in the new order.
+  List<int> supersetInExerciseOrder(List<SessionExercise> order) {
+    final places = planSupersetPlaces;
+    if (places.isEmpty) {
+      return _planSupersetPlaces(order).isEmpty ? superset : const [];
+    }
+    final firstId = exercises[places.first].id;
+    final shift =
+        order.indexWhere((exercise) => exercise.id == firstId) - places.first;
+    return shift == 0
+        ? superset
+        : List<int>.unmodifiable([for (final place in places) place + shift]);
+  }
+
   /// The superset label of each exercise, for drawing: "A1" and "A2" for
-  /// the two the session's own [superset] names, null for the others.
-  ///
-  /// From what the session holds, never from the program: a session is
-  /// its own record. A mark that does not fit the session's exercises is
-  /// read as none, as [readSupersetMark] reads the plan's.
-  List<String?> get supersetLabels => plan.supersetLabels(
-    readSupersetMark(superset, exercises.length),
-    exercises.length,
-  );
+  /// the exercises [planSupersetPlaces] names, null for the others.
+  List<String?> get supersetLabels =>
+      plan.supersetLabels(planSupersetPlaces, exercises.length);
 
   /// Every movement the session holds.
   Set<String> get movementIds => <String>{
@@ -459,6 +501,33 @@ class SessionTotals {
 /// A session about to be started: everything [WorkoutSession] holds except
 /// what is entered later.
 class NewSession {
+  factory NewSession.own({
+    required String id,
+    required String ownerId,
+    required String name,
+    required DateTime startedAt,
+    required String finishEventId,
+  }) {
+    final title = cleanWorkoutName(name);
+    if (title.isEmpty || title.runes.length > ownNameLimit) {
+      throw ArgumentError('Enter a workout name of up to 80 characters.');
+    }
+    return NewSession(
+      id: id,
+      ownerId: ownerId,
+      program: ownWorkoutType,
+      planDay: 0,
+      planWeek: 0,
+      title: title,
+      sessionType: ownWorkoutType,
+      minutes: 0,
+      startedAt: startedAt,
+      finishEventId: finishEventId,
+      exercises: const [],
+      seen: const WeekSeen(null, null),
+    );
+  }
+
   const NewSession({
     required this.id,
     required this.ownerId,
@@ -482,6 +551,7 @@ class NewSession {
   final int planWeek;
   final String title;
   final String sessionType;
+  bool get isOwn => sessionType == ownWorkoutType;
   final int minutes;
 
   /// The phone's local time when Amen was tapped. The session's day is the
@@ -668,7 +738,7 @@ enum DiscardOutcome {
   /// It is finished, and so locked. Nothing was deleted.
   finished,
 
-  /// There is no such session.
+  /// There is no such session for the requesting owner.
   gone,
 
   /// The plan or the week's order is not the one it was asked from.
@@ -720,6 +790,7 @@ WorkoutSession? shownWorkout(Iterable<WorkoutSession> sessions) {
   WorkoutSession? open;
   WorkoutSession? finished;
   for (final session in sessions) {
+    if (session.isOwn) continue;
     if (!session.finished) {
       if (open == null || !session.startedAtUtc.isBefore(open.startedAtUtc)) {
         open = session;

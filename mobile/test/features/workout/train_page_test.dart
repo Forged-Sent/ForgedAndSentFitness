@@ -463,9 +463,13 @@ void main() {
         );
         await openTab(tester, 'Train');
         await trade(tester, wednesday, saturday);
-        await tester.tap(
-          find.byKey(const ValueKey<String>('fs-train-optional-workout')),
+        final optional = find.byKey(
+          const ValueKey<String>('fs-train-optional-workout'),
         );
+        await tester.ensureVisible(optional);
+        await tester.pumpAndSettle();
+        expect(optional.hitTestable(), findsOneWidget);
+        await tester.tap(optional);
         await tester.pumpAndSettle();
         await startWorkout(tester);
         await showOnWorkoutPage(tester, finishWorkoutButton);
@@ -1958,6 +1962,7 @@ void main() {
       expect(
         await workouts.discardSession(
           session.id,
+          ownerId: app.ownerId,
           seen: WeekSeen(
             plan,
             null,

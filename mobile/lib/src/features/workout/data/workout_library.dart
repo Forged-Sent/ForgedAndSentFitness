@@ -15,8 +15,8 @@ import '../domain/workout_plan.dart';
 /// - `workouts_forged.json`: the Forged program's 365 plan days, a copy of
 ///   the `Forged` list in the repository's `seed/workouts.json`;
 /// - `movements.json`: a copy of `seed/movements.json`, read here only for
-///   each movement's name per equipment setup and whether a set of it
-///   needs a weight there (`weightByEquipment`);
+///   each movement's name per equipment setup, whether a set of it needs a
+///   weight there (`weightByEquipment`), its pattern and its muscles;
 /// - `workout_prayer.json`: the lines of `WORKOUT_PRAYER` inside
 ///   `index.html`, which exist nowhere else.
 ///
@@ -24,6 +24,7 @@ import '../domain/workout_plan.dart';
 class WorkoutLibrary {
   WorkoutLibrary._({
     required this.days,
+    required this.movements,
     required Map<String, Map<String, String>> names,
     required Map<String, Map<String, WeightMode>> weights,
     required this.prayerLines,
@@ -76,6 +77,17 @@ class WorkoutLibrary {
                     const <String, dynamic>{})
                 .cast<String, String>(),
     };
+    final movementList = <Movement>[
+      for (final entry
+          in (json.decode(movements) as Map<String, dynamic>).entries)
+        Movement(
+          id: entry.key,
+          pattern:
+              (entry.value as Map<String, dynamic>)['pattern'] as String? ?? '',
+          muscles:
+              (entry.value as Map<String, dynamic>)['muscles'] as String? ?? '',
+        ),
+    ];
     final weights = <String, Map<String, WeightMode>>{
       for (final entry
           in (json.decode(movements) as Map<String, dynamic>).entries)
@@ -91,6 +103,7 @@ class WorkoutLibrary {
     final lines = (json.decode(prayer) as Map<String, dynamic>)['lines'];
     return WorkoutLibrary._(
       days: List<PlannedWorkout>.unmodifiable(days),
+      movements: List<Movement>.unmodifiable(movementList),
       names: names,
       weights: weights,
       prayerLines: List<String>.unmodifiable(
@@ -109,6 +122,9 @@ class WorkoutLibrary {
 
   /// The program's plan days, in order.
   final List<PlannedWorkout> days;
+
+  /// Every movement of the library, in the file's order.
+  final List<Movement> movements;
 
   final Map<String, Map<String, String>> _names;
 
@@ -139,6 +155,25 @@ class WorkoutLibrary {
     assert(order == null || order.monday == mondayOf(date));
     return planDayFor(plan, days, order?.sourceOf(date) ?? date);
   }
+}
+
+/// What the list he adds an exercise from says of one movement.
+class Movement {
+  const Movement({
+    required this.id,
+    required this.pattern,
+    required this.muscles,
+  });
+
+  /// The movement's key in the library. Its shown name depends on his
+  /// equipment: [WorkoutLibrary.nameFor].
+  final String id;
+
+  /// For example `Squat` or `Horizontal pull`.
+  final String pattern;
+
+  /// For example `Quads, glutes`.
+  final String muscles;
 }
 
 /// One value of `weightByEquipment`: `required`, `optional` or `none`, the
