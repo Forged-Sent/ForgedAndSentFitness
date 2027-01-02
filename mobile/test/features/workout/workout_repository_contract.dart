@@ -390,14 +390,14 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
 
         const exerciseId = 's1-squat';
         final at = DateTime.utc(2026, 11, 12, 23);
-        expect(await workouts.hasStoredRest(ownerA), isFalse);
+        expect(await workouts.restEnds(ownerA), isEmpty);
         expect(await workouts.setRest(exerciseId, baseSeconds: 120), isFalse);
         expect(
           await workouts.setRest(exerciseId, baseSeconds: 120, endsAtUtc: at),
           isTrue,
         );
-        expect(await workouts.hasStoredRest(ownerA), isTrue);
-        expect(await workouts.hasStoredRest(ownerB), isFalse);
+        expect(await workouts.restEnds(ownerA), {exerciseId: at});
+        expect(await workouts.restEnds(ownerB), isEmpty);
         expect(
           await workouts.setRest(exerciseId, baseSeconds: 120, endsAtUtc: at),
           isFalse,
@@ -410,7 +410,13 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
           ),
           isTrue,
         );
-        expect(await workouts.hasStoredRest(ownerA), isTrue);
+        expect(await workouts.restEnds(ownerA), isEmpty);
+        expect(
+          (await workouts.readSessionById(
+            's1',
+          ))!.exercises.first.restPausedSeconds,
+          42,
+        );
         expect(
           await workouts.setRest(
             exerciseId,
@@ -421,11 +427,17 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         );
         expect(await workouts.setRest(exerciseId, baseSeconds: 120), isTrue);
 
-        expect(await workouts.hasStoredRest(ownerA), isFalse);
+        expect(await workouts.restEnds(ownerA), isEmpty);
+        expect(
+          (await workouts.readSessionById(
+            's1',
+          ))!.exercises.first.restPausedSeconds,
+          isNull,
+        );
         await workouts.setRest(exerciseId, baseSeconds: 120, endsAtUtc: at);
         await workouts.finishSession('s1', at);
         expect(await workouts.openSessionIds(ownerA), isEmpty);
-        expect(await workouts.hasStoredRest(ownerA), isFalse);
+        expect(await workouts.restEnds(ownerA), isEmpty);
         expect(await workouts.setReps(setId, 5), isFalse);
         expect(await workouts.setRest(exerciseId, baseSeconds: 180), isFalse);
       },

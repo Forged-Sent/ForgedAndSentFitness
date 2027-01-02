@@ -460,18 +460,6 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       };
 
   @override
-  Future<bool> hasStoredRest(String ownerId) async => _sessions.any(
-    (session) =>
-        session.ownerId == ownerId &&
-        !session.finished &&
-        session.exercises.any(
-          (exercise) =>
-              exercise.restEndsAtUtc != null ||
-              (exercise.restPausedSeconds ?? 0) > 0,
-        ),
-  );
-
-  @override
   Future<FinishOutcome> finishSession(
     String sessionId,
     DateTime now, {

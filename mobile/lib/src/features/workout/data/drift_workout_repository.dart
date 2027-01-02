@@ -804,22 +804,6 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<bool> hasStoredRest(String ownerId) async {
-    final rows = await _db
-        .customSelect(
-          'SELECT e.id FROM workout_exercises e '
-          'JOIN workout_sessions s ON s.id = e.session_id '
-          'WHERE s.owner_id = ? AND s.finished_at_utc_ms IS NULL '
-          'AND (e.rest_ends_at_utc_ms IS NOT NULL OR e.rest_paused_seconds > 0) '
-          'LIMIT 1',
-          variables: <Variable<Object>>[Variable<String>(ownerId)],
-          readsFrom: {_db.workoutExercises, _db.workoutSessions},
-        )
-        .get();
-    return rows.isNotEmpty;
-  }
-
-  @override
   Future<FinishOutcome> finishSession(
     String sessionId,
     DateTime now, {

@@ -229,10 +229,6 @@ abstract interface class WorkoutRepository {
   /// the same stored instants the timer on the page counts down to.
   Future<Map<String, DateTime>> restEnds(String ownerId);
 
-  /// Whether this owner still has a started or paused rest in an open
-  /// workout. A reset timer leaves no evidence that it was ever started.
-  Future<bool> hasStoredRest(String ownerId);
-
   /// Finishes the session at [now], the phone's local time, and checks the
   /// Workout box of the day the session was started on, in one
   /// transaction.

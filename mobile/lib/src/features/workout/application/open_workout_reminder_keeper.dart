@@ -44,19 +44,9 @@ class OpenWorkoutReminderKeeper {
         .then<void>((_) {}, onError: (Object _) {});
   }
 
-  Future<bool> _allowedOnReconcile(LocalStore store) async {
-    final confirmed = await store.settings.restAlertAllowedAfterStart();
-    // Older builds share the prompt marker with devotional notifications.
-    // A stored running or paused rest is independent evidence of actual use.
-    if (!confirmed && !await store.workouts.hasStoredRest(store.ownerId)) {
-      return false;
-    }
-    if (!await _reminders.allowed() || !identical(store, _currentStore())) {
-      return false;
-    }
-    if (!confirmed) await store.settings.markRestAlertAllowedAfterStart();
-    return true;
-  }
+  Future<bool> _allowed(LocalStore store) async =>
+      await store.settings.restAlertAllowedAfterStart() &&
+      await _reminders.allowed();
 
   /// A real, committed edit. A rest start may still be asking for its own
   /// permission; when that finishes, use the newest committed edit.
@@ -74,8 +64,7 @@ class OpenWorkoutReminderKeeper {
       if (!identical(store, _currentStore())) return;
       final changedAt = _lastChange[key];
       if (changedAt == null ||
-          !await store.settings.restAlertAllowedAfterStart() ||
-          !await _reminders.allowed() ||
+          !await _allowed(store) ||
           !(await store.workouts.openSessionIds(
             store.ownerId,
           )).contains(sessionId)) {
@@ -126,7 +115,7 @@ class OpenWorkoutReminderKeeper {
   Future<void> reconcile(LocalStore store) => _queue(() async {
     if (!identical(store, _currentStore())) return;
     final before = Map<String, DateTime>.of(_lastChange);
-    final allowed = await _allowedOnReconcile(store);
+    final allowed = await _allowed(store);
     final keys = (await store.workouts.openSessionIds(
       store.ownerId,
     )).map((id) => openWorkoutAlarmKey(store.ownerId, id)).toSet();

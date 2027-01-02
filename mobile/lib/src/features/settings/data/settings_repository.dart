@@ -66,7 +66,9 @@ class DriftSettingsRepository implements SettingsRepository {
 
   static const String _showPreviewPoints = 'show_preview_points';
   static const String _restAlertAsked = 'rest_alert_asked';
-  static const String _restAlertAllowed = 'rest_alert_allowed_after_start';
+  // The earlier pre-release flag could have been inferred from a timer.
+  static const String _restAlertAllowed =
+      'rest_alert_permission_observed_at_start';
   static const String _devotionalReminder = 'devotional_reminder';
   static const String _remindersGiven = 'devotional_reminders_given';
   static const String _observedReminder = 'devotional_reminder_observed';

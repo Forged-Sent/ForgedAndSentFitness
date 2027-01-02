@@ -20,6 +20,8 @@ import 'package:forged_and_sent/src/features/workout/domain/workout_swap.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart';
+import 'package:forged_and_sent/src/storage/app_database.dart';
+import 'package:forged_and_sent/src/storage/native_storage.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../support/event_ids.dart';
@@ -170,8 +172,8 @@ void main() {
 
   for (final paused in <bool>[false, true]) {
     test(
-      'upgrade confirms an owned legacy ${paused ? 'paused' : 'started'} rest '
-      'only with current permission',
+      'a denied legacy ${paused ? 'paused' : 'running'} rest does not qualify '
+      'after devotional permission is granted',
       () async {
         final session = await _seed(store, 'legacy', clock.time);
         final exercise = session.exercises.first;
@@ -184,8 +186,10 @@ void main() {
               : clock.time.toUtc().add(const Duration(minutes: 2)),
           pausedSeconds: paused ? 65 : null,
         );
-        final providers = container(FakeRestAlerts(permitted: false));
+        final rest = FakeRestAlerts(permitted: false);
+        final providers = container(rest);
         final alarms = providers.read(openWorkoutReminderKeeperProvider);
+        final restKeeper = providers.read(restAlertKeeperProvider);
         final workout = await model(providers, session);
         final set = exercise.sets.first;
 
@@ -196,15 +200,16 @@ void main() {
         expect(phone.sent, isEmpty);
         expect(await store.settings.restAlertAllowedAfterStart(), isFalse);
 
+        // Enabling a morning reminder grants app-wide OS permission.
+        // It does not show whether rest alerts were allowed on that start.
+        rest.permitted = true;
         phone.permitted = true;
+        await restKeeper.sync();
         await alarms.reconcile(store);
-        expect(phone.sent, isEmpty);
-        expect(await store.settings.restAlertAllowedAfterStart(), isTrue);
-        // The positive proof was retained even after the timer gets reset.
-        await store.workouts.setRest(exercise.id, baseSeconds: 120);
-        await workout.setReps(set.id, 5);
+        expect(await workout.setReps(set.id, 5), isTrue);
         await alarms.settled();
-        expect(phone.alarms.values.single, due());
+        expect(phone.sent, isEmpty);
+        expect(await store.settings.restAlertAllowedAfterStart(), isFalse);
       },
     );
   }
@@ -401,46 +406,108 @@ void main() {
     },
   );
 
-  test('SQLite upgrade carries rest confirmation across relaunch', () async {
-    final directory = await Directory.systemTemp.createTemp(
-      'fs-open-reminder-',
-    );
-    addTearDown(() => directory.delete(recursive: true));
-    final original = await openLocalStoreIn(directory, background: false);
-    try {
-      await original.settings.markRestAlertAsked();
-      final session = await _seed(original, 'legacy-disk', clock.time);
-      await original.workouts.setRest(
-        session.exercises.first.id,
-        baseSeconds: 120,
-        pausedSeconds: 30,
+  test(
+    'SQLite ignores the old inferred flag and retains a new observed grant',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'fs-open-reminder-',
       );
-      expect(await original.settings.restAlertAllowedAfterStart(), isFalse);
-    } finally {
-      await original.close();
-    }
-    final upgraded = await openLocalStoreIn(directory, background: false);
-    try {
-      final keeper = OpenWorkoutReminderKeeper(
-        reminders: phone,
-        currentStore: () => upgraded,
-        clock: clock,
-        clockAhead: () => Duration.zero,
+      addTearDown(() => directory.delete(recursive: true));
+      final original = await openLocalStoreIn(directory, background: false);
+      try {
+        await original.settings.markRestAlertAsked();
+        final session = await _seed(original, 'legacy-disk', clock.time);
+        await original.workouts.setRest(
+          session.exercises.first.id,
+          baseSeconds: 120,
+          pausedSeconds: 30,
+        );
+        expect(await original.settings.restAlertAllowedAfterStart(), isFalse);
+      } finally {
+        await original.close();
+      }
+      final database = await openCheckedAppDatabase(
+        databaseFileFor(directory, original.ownerId),
+        background: false,
       );
-      await keeper.reconcile(upgraded);
-      expect(await upgraded.settings.restAlertAllowedAfterStart(), isTrue);
-      expect(phone.sent, isEmpty);
-    } finally {
-      await upgraded.close();
-    }
-    final reopened = await openLocalStoreIn(directory, background: false);
-    try {
-      expect(await reopened.settings.restAlertAllowedAfterStart(), isTrue);
-      expect(await reopened.settings.restAlertAsked(), isTrue);
-    } finally {
-      await reopened.close();
-    }
-  });
+      try {
+        // The pre-release flag could have been set by a timer inference.
+        await database
+            .into(database.appSettings)
+            .insert(
+              AppSettingsCompanion.insert(
+                key: 'rest_alert_allowed_after_start',
+                value: 'true',
+              ),
+            );
+      } finally {
+        await database.close();
+      }
+      final upgraded = await openLocalStoreIn(directory, background: false);
+      try {
+        phone.alarms[(
+              id: -64,
+              key: openWorkoutAlarmKey(upgraded.ownerId, 'legacy-disk'),
+            )] =
+            due();
+        final keeper = OpenWorkoutReminderKeeper(
+          reminders: phone,
+          currentStore: () => upgraded,
+          clock: clock,
+          clockAhead: () => Duration.zero,
+        );
+        await keeper.reconcile(upgraded);
+        expect(await upgraded.settings.restAlertAllowedAfterStart(), isFalse);
+        expect(phone.alarms, isEmpty);
+        await keeper.activity(upgraded, 'legacy-disk', clock.time);
+        expect(phone.sent, isEmpty);
+
+        final session = (await upgraded.workouts.readSessionById(
+          'legacy-disk',
+        ))!;
+        final restKeeper = RestAlertKeeper(
+          alerts: FakeRestAlerts(permitted: true),
+          workouts: upgraded.workouts,
+          settings: upgraded.settings,
+          ownerId: upgraded.ownerId,
+          clock: clock,
+        );
+        try {
+          await upgraded.workouts.setRest(
+            session.exercises.first.id,
+            baseSeconds: 120,
+            endsAtUtc: clock.time.toUtc().add(const Duration(minutes: 2)),
+          );
+          await restKeeper.sync(mayAsk: true);
+          expect(await upgraded.settings.restAlertAllowedAfterStart(), isTrue);
+          await keeper.activity(upgraded, session.id, clock.time);
+          expect(phone.alarms.values.single, due());
+        } finally {
+          restKeeper.dispose();
+        }
+      } finally {
+        await upgraded.close();
+      }
+      final reopened = await openLocalStoreIn(directory, background: false);
+      try {
+        expect(await reopened.settings.restAlertAllowedAfterStart(), isTrue);
+        expect(await reopened.settings.restAlertAsked(), isTrue);
+        final keeper = OpenWorkoutReminderKeeper(
+          reminders: phone,
+          currentStore: () => reopened,
+          clock: clock,
+          clockAhead: () => Duration.zero,
+        );
+        await keeper.reconcile(reopened);
+        expect(phone.alarms.values.single, due());
+        expect(phone.sent, hasLength(1));
+        await keeper.activity(reopened, 'legacy-disk', clock.time);
+        expect(phone.sent, hasLength(2));
+      } finally {
+        await reopened.close();
+      }
+    },
+  );
 
   test(
     'workouts have independent alarms; launch only removes obsolete ones',
