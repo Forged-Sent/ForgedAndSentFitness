@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
@@ -93,6 +94,175 @@ class _LaggingPrayerRead extends TestJournalRepository {
 
 void main() {
   setUpAll(loadAppFonts);
+
+  testWidgets('Walk filters assigned tags only and clears the filter', (
+    tester,
+  ) async {
+    final store = testStore();
+    await _seedPrayer(store, text: 'Synthetic assigned entry');
+    await store.journal.apply(
+      JournalChange.save(
+        id: 'untagged',
+        ownerId: store.ownerId,
+        entryId: 'untagged',
+        text: 'Synthetic Family words without a tag',
+        source: JournalSource.pen,
+        at: referenceTime.add(const Duration(minutes: 1)),
+      ),
+    );
+    await pumpApp(
+      tester,
+      store: store,
+      size: const Size(320, 568),
+      textScale: 2,
+    );
+    await openTab(tester, 'Walk');
+    final family = _choice('Family');
+    final covered = tester.widget<ChoiceChip>(family).onSelected!;
+    await openTab(tester, 'Train');
+    covered(true);
+    await openTab(tester, 'Walk');
+    expect(tester.widget<ChoiceChip>(family).selected, isFalse);
+    expect(_choice('Work'), findsNothing);
+    await tapVisible(tester, family);
+    expect(tester.widget<ChoiceChip>(family).selected, isTrue);
+    expect(find.text('Synthetic Family words without a tag'), findsNothing);
+    expect(find.text('Synthetic assigned entry'), findsOneWidget);
+    await tapVisible(tester, _prayingFor);
+    expect(family, findsNothing);
+    expect(find.text('Synthetic assigned entry'), findsOneWidget);
+    await tapVisible(tester, _entries);
+    await tapVisible(tester, find.bySemanticsLabel('Clear tag filter'));
+    expect(find.text('Synthetic Family words without a tag'), findsOneWidget);
+    expect(find.text('Synthetic assigned entry'), findsOneWidget);
+    await tapVisible(tester, family);
+    await tapVisible(tester, find.text('Synthetic assigned entry'));
+    await tapVisible(tester, _tag(JournalTag.family));
+    await tapVisible(tester, entrySave);
+    expect(family, findsNothing);
+    expect(find.text('Synthetic Family words without a tag'), findsOneWidget);
+    await tapVisible(tester, _choice('Prayer'));
+    await tester.runAsync(
+      () => store.journal.apply(
+        JournalChange.delete(
+          id: 'remove-prayer',
+          ownerId: store.ownerId,
+          entryId: 'prayer',
+          at: referenceTime,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(family, findsNothing);
+    expect(find.text('Synthetic Family words without a tag'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('keyboard focus follows the tag instead of its list position', (
+    tester,
+  ) async {
+    final store = testStore();
+    Future<void> save(String id, Set<JournalTag> tags) async {
+      await tester.runAsync(
+        () => store.journal.apply(
+          JournalChange.save(
+            id: 'save-$id',
+            ownerId: store.ownerId,
+            entryId: id,
+            text: 'Synthetic item $id',
+            source: JournalSource.pen,
+            at: referenceTime,
+            tags: tags,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> delete(String id) async {
+      await tester.runAsync(
+        () => store.journal.apply(
+          JournalChange.delete(
+            id: 'delete-$id',
+            ownerId: store.ownerId,
+            entryId: id,
+            at: referenceTime,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    String? focusedTag() {
+      final chip = FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<ChoiceChip>();
+      return (chip?.label as Text?)?.data;
+    }
+
+    await pumpApp(tester, store: store);
+    await openTab(tester, 'Walk');
+    await save('one', {JournalTag.family});
+    await save('two', {JournalTag.work});
+    await save('plain', {});
+    for (var i = 0; i < 20 && focusedTag() != 'Family'; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+    }
+    expect(focusedTag(), 'Family');
+    await delete('one');
+    expect(focusedTag(), isNot('Work'));
+    for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.space]) {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+      if (_choice('Work').evaluate().isEmpty)
+        await tapVisible(tester, _entries);
+      expect(tester.widget<ChoiceChip>(_choice('Work')).selected, isFalse);
+    }
+
+    await save('three', {JournalTag.family});
+    await tapVisible(tester, _choice('Work'));
+    final previous = tester.widget<ChoiceChip>(_choice('Work')).key;
+    await delete('three');
+    expect(previous, isA<UniqueKey>());
+    expect(tester.widget<ChoiceChip>(_choice('Work')).key, same(previous));
+    expect(tester.widget<ChoiceChip>(_choice('Work')).selected, isTrue);
+  });
+
+  testWidgets(
+    'an old tag chip cannot filter a replacement with the same owner',
+    (tester) async {
+      final first = testStore();
+      await _seedPrayer(first);
+      Future<void> addUntagged(LocalStore store) async {
+        await store.journal.apply(
+          JournalChange.save(
+            id: 'plain',
+            ownerId: store.ownerId,
+            entryId: 'plain',
+            text: 'Synthetic unfiltered entry',
+            source: JournalSource.pen,
+            at: referenceTime,
+          ),
+        );
+      }
+
+      await addUntagged(first);
+      await pumpApp(tester, store: first);
+      await openTab(tester, 'Walk');
+      final chip = _choice('Family');
+      final callback = tester.widget<ChoiceChip>(chip).onSelected!;
+      await tapVisible(tester, chip);
+
+      final replacement = testStore();
+      await _seedPrayer(replacement);
+      await addUntagged(replacement);
+      await pumpApp(tester, store: replacement);
+      callback(true);
+      await tester.pumpAndSettle();
+      expect(tester.widget<ChoiceChip>(chip).selected, isFalse);
+      expect(find.text('Synthetic unfiltered entry'), findsOneWidget);
+    },
+  );
 
   testWidgets('tags are picked explicitly and prayer updates can be undone', (
     tester,
