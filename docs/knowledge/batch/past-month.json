@@ -1,0 +1,6 @@
+{
+  "row": "S3 Workout logging",
+  "change": "Under Earlier days, Go to month jumps to the first recorded day in any month with workouts. Years distinguish repeated dates. D12 still lists every stored workout in order and opens it by ID. The index does not navigate the training plan or persist a choice.",
+  "evidence": "train_every_workout_test.dart covers a second workout on the same day, the same month in different years, 320×568 at 2×, cancel, store replacement and a newly arrived earlier workout. Flutter analysis and 137 Train and visual tests passed on Windows.",
+  "next": "Verify native screen-reader focus and test the index with a long history on a phone."
+}

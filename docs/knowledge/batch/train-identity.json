@@ -1,0 +1,6 @@
+{
+  "row": "A workout that is never finished",
+  "change": "Train clears the previous store’s workout, week and dialogs when the local store changes. Discard, Finish now, Move and Reset are bound to the store that supplied their controls, including when the replacement uses the same workout ID.",
+  "evidence": "train_finish_or_discard_test.dart and train_page_test.dart cover delayed and failed replacement reads, retained callbacks, dialog exit and removal under another dialog, stale Finish now, a held Reset, fresh actions after replacement and reopening two SQLite files. NOT VERIFIED on physical devices.",
+  "next": "Reconcile Train parity and Atlas after integrating with the account-isolation checks for the workout page."
+}
