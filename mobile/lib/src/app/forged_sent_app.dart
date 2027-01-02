@@ -124,7 +124,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
       if (_trainScroll.hasClients) _trainScroll.jumpTo(0);
       _dismissTrainReminder();
     } else if (messenger != null && _deferredTrainReminder == null) {
-      _deferredTrainReminder = messenger.showMaterialBanner(
+      final banner = messenger.showMaterialBanner(
         MaterialBanner(
           content: const Text(
             'Finish or close what you’re working on, then open Train.',
@@ -137,6 +137,16 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
             TextButton(onPressed: _openTrain, child: const Text('Open Train')),
           ],
         ),
+      );
+      _deferredTrainReminder = banner;
+      // It can also be closed from outside this class. A late answer from an
+      // old banner must not forget a newer one.
+      unawaited(
+        banner.closed.then<void>((_) {
+          if (identical(_deferredTrainReminder, banner)) {
+            _deferredTrainReminder = null;
+          }
+        }),
       );
     }
   }

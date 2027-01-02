@@ -14,7 +14,9 @@ import 'package:forged_and_sent/src/core/event_id.dart';
 import 'package:forged_and_sent/src/design/fs_page_bar.dart';
 import 'package:forged_and_sent/src/features/workout/application/open_workout_reminder_keeper.dart';
 import 'package:forged_and_sent/src/features/workout/application/rest_alert_keeper.dart';
+import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_swap.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart';
@@ -22,7 +24,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
-import 'workout_repository_contract.dart' show AskedOfAWeek, newSession;
+import 'workout_repository_contract.dart'
+    show AskedOfAWeek, exercise, newSession;
 
 class _Phone implements OpenWorkoutReminders {
   bool permitted = true;
@@ -283,6 +286,94 @@ void main() {
       expect(await workout.finish(session.id), isTrue);
       await alarms.settled();
       expect(phone.alarms, isEmpty);
+    },
+  );
+
+  test(
+    'committed reorders and swaps move the one alarm; no-ops and refusals do not',
+    () async {
+      final first = exercise(
+        'squat',
+        position: 0,
+        movementId: 'Back Squat',
+        sets: 1,
+      );
+      final second = exercise(
+        'bench',
+        position: 1,
+        movementId: 'Dumbbell Bench Press',
+        prescription: '3 x 6-8 (RPE 7, rest 90 sec)',
+        sets: 1,
+      );
+      final session = await store.workouts.seedSession(
+        newSession(
+          'edited',
+          clock.time,
+          owner: store.ownerId,
+          planDay: 1,
+          exercises: [first, second],
+        ),
+      );
+      Future<List<SessionExercise>> stored() async =>
+          (await store.workouts.readSessionById(session.id))!.exercises;
+      Future<List<String>> storedOrder() async => <String>[
+        for (final exercise in await stored()) exercise.id,
+      ];
+
+      await store.settings.markRestAlertAllowedAfterStart();
+      final providers = container(FakeRestAlerts(permitted: true));
+      providers.listen(workoutLibraryProvider, (_, _) {});
+      await providers.read(workoutLibraryProvider.future);
+      final alarms = providers.read(openWorkoutReminderKeeperProvider);
+      final workout = await model(providers, session);
+
+      expect(await workout.setReps(second.sets.single.id, 5), isTrue);
+      await alarms.settled();
+      final id = phone.alarms.keys.single;
+
+      clock.time = clock.time.add(const Duration(minutes: 10));
+      expect(await workout.moveBlock(first.id, 1), isTrue);
+      await alarms.settled();
+      expect(await storedOrder(), <String>[second.id, first.id]);
+      expect(phone.sent, hasLength(2));
+      expect(phone.alarms, <OpenWorkoutAlarm, DateTime>{id: due()});
+
+      // Already in that place.
+      clock.time = clock.time.add(const Duration(minutes: 10));
+      expect(await workout.moveBlock(first.id, 1), isTrue);
+      await alarms.settled();
+      expect(phone.sent, hasLength(2));
+
+      // Moving it back is an edit too.
+      expect(await workout.moveBlock(first.id, 0), isTrue);
+      await alarms.settled();
+      expect(await storedOrder(), <String>[first.id, second.id]);
+      expect(phone.sent, hasLength(3));
+      expect(phone.alarms, <OpenWorkoutAlarm, DateTime>{id: due()});
+
+      clock.time = clock.time.add(const Duration(minutes: 10));
+      final lift = SwapLift(
+        movementId: 'Goblet Squat',
+        name: 'Dumbbell Goblet Squat',
+        weightMode: first.weightMode,
+      );
+      expect(await workout.swap(first, lift), isTrue);
+      await alarms.settled();
+      expect((await stored()).first.movementId, lift.movementId);
+      expect(phone.sent, hasLength(4));
+      expect(phone.alarms, <OpenWorkoutAlarm, DateTime>{id: due()});
+
+      // The second lift has reps entered, so it cannot be swapped.
+      clock.time = clock.time.add(const Duration(minutes: 10));
+      final refused = SwapLift(
+        movementId: 'Bench Press',
+        name: 'Bench Press',
+        weightMode: second.weightMode,
+      );
+      expect(await workout.swap(second, refused), isFalse);
+      await alarms.settled();
+      expect((await stored()).last.movementId, second.movementId);
+      expect(phone.sent, hasLength(4));
     },
   );
 
@@ -564,6 +655,49 @@ void main() {
     await tapVisible(tester, _openTrain);
     expect(_trainCard.hitTestable(), findsOneWidget);
     expect(_openTrain, findsNothing);
+  });
+
+  testWidgets('a banner dismissed from outside comes back on the next tap', (
+    tester,
+  ) async {
+    await tester.runAsync(() => _seed(store, 'left-open', liftingEvening));
+    await pumpApp(
+      tester,
+      store: store,
+      clock: TestClock(referenceTime),
+      workoutReminders: phone,
+    );
+    await openTab(tester, 'Walk');
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('fs-journal-new')),
+    );
+    await tester.enterText(entryBox, 'Still here after the banner');
+
+    phone.responses.add(null);
+    await tester.pumpAndSettle();
+    expect(_openTrain, findsOneWidget);
+
+    ScaffoldMessenger.of(
+      tester.element(find.byType(MaterialBanner)),
+    ).removeCurrentMaterialBanner(reason: MaterialBannerClosedReason.dismiss);
+    await tester.pumpAndSettle();
+    expect(_openTrain, findsNothing);
+
+    phone.responses.add(null);
+    await tester.pumpAndSettle();
+    expect(_openTrain, findsOneWidget);
+    expect(
+      tester.widget<TextField>(entryBox).controller!.text,
+      'Still here after the banner',
+    );
+
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('fs-entry-save')),
+    );
+    await tapVisible(tester, _openTrain);
+    expect(_trainCard.hitTestable(), findsOneWidget);
   });
 
   testWidgets('a reminder leaves the Finish question and workout open', (

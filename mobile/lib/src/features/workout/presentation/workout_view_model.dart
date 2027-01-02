@@ -625,7 +625,8 @@ class WorkoutWrites {
   final Map<String, List<String>> _storedOrders = <String, List<String>>{};
 
   /// He asks for [order] in [sessionId].
-  void askOrder(String sessionId, List<String> order) {
+  void askOrder(String sessionId, List<String> order, List<String> previous) {
+    _storedOrders.putIfAbsent(sessionId, () => previous);
     _ordersAsked[sessionId] = ordersAsked(sessionId) + 1;
     orders.value = <String, List<String>>{...orders.value, sessionId: order};
   }
@@ -1391,6 +1392,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       state: state,
     );
     final mine = pick(SwapState.onItsWay);
+    final committed = _afterActivity(sessionId);
     writes._pick(exercise.id, mine);
     var swapped = false;
     await _write(() async {
@@ -1413,6 +1415,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         lift,
         newId: newId,
       );
+      if (swapped) committed();
     });
     // A pick made after this one speaks for itself.
     if (identical(writes.picks.value[exercise.id], mine)) {
@@ -1442,16 +1445,22 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     ).indexWhere((block) => block.any((e) => e.id == id));
     if (from < 0) return Future<bool>.value(false);
     final order = orderWithBlockMoved(session, from, to);
-    if (listEquals(order, _idsOf(session))) return Future<bool>.value(true);
+    final previous = _idsOf(session);
+    if (listEquals(order, previous)) return Future<bool>.value(true);
     final workouts = _workouts;
     final writes = _writes;
     final sessionId = session.id;
-    writes.askOrder(sessionId, order);
+    final committed = _afterActivity(sessionId);
+    writes.askOrder(sessionId, order, previous);
     return _write(
       () async {
+        // This write runs after the previous move has settled. Use the
+        // committed order, since an earlier optimistic move may have failed.
+        final changed = !listEquals(writes._storedOrders[sessionId], order);
         if (!await workouts.reorderExercises(sessionId, order)) {
           throw StateError('The store took no new order.');
         }
+        if (changed) committed();
       },
       change: orderChange,
       sessionId: sessionId,
