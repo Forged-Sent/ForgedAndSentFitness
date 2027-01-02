@@ -1,0 +1,6 @@
+{
+  "row": "Weekly challenges: proposed contract",
+  "change": "In Train, open Weekly challenges and choose a week. Seasons jumps to any of the four sections in the offline guide. Pick a week to open it or cancel to keep the previous selection. The guide uses no plan date or personal data and saves no state.",
+  "evidence": "The 22 challenge tests, including both Windows image comparisons, passed. The picker tests exercise week 52, keyboard focus, cancellation, a covered or closed dialog, and 320 by 568 at 3.12 times text. Analysis passed. The week and season menus were inspected in Flutter test renders.",
+  "next": "Update the guide entry in the board, Atlas and parity list together. Verify spoken focus on physical phones. Scoring and participation remain separate from this guide."
+}
