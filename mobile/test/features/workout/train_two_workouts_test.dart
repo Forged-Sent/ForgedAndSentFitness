@@ -209,7 +209,7 @@ void main() {
       expect(original.id, 'first');
       final save = container
           .read(selected.notifier)
-          .moveBlock(original.exercises.first.id, 1);
+          .moveBlock(original, original.exercises.first.id, 1);
       // Check the optimistic frame as well as the store's eventual answer.
       expect(shown().id, 'first');
       expect(shown().exercises.last.id, original.exercises.first.id);

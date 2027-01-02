@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show FocusSemanticEvent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_store.dart';
 import '../../../app/shell_destinations.dart';
 import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
@@ -122,8 +125,32 @@ class TrainPage extends ConsumerWidget {
       ],
     );
     final state = ref.watch(trainViewModelProvider);
-    // While a new value is on its way the last one stays on screen.
-    final view = state.value;
+    final store = ref.watch(localStoreProvider);
+    final retained = state.value;
+    // A refresh can retain a snapshot only for the store that loaded it.
+    final view = retained != null && identical(retained.store, store)
+        ? retained
+        : null;
+
+    bool active() =>
+        context.mounted && identical(store, ref.read(localStoreProvider));
+
+    void goWorkout(LocalDate day) {
+      if (active()) onOpenWorkout(day);
+    }
+
+    void goSession(LocalDate day, String id) {
+      if (active()) onOpenSession(day, id);
+    }
+
+    void retry() {
+      if (!active()) return;
+      final current = ref.read(trainViewModelProvider);
+      if (!current.isLoading && current.hasError) {
+        ref.read(trainViewModelProvider.notifier).retry();
+      }
+    }
+
     final destination = ShellDestinations.train;
     // A discard that did not happen is said on the workout's card. It is
     // said here if that card is not there: the workout was finished first, or
@@ -160,11 +187,8 @@ class TrainPage extends ConsumerWidget {
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (state.hasError)
-                      _LoadFailedCard(
-                        onRetry: () =>
-                            ref.read(trainViewModelProvider.notifier).retry(),
-                      )
+                    if (!state.isLoading && state.hasError)
+                      _LoadFailedCard(onRetry: retry)
                     else
                       const _LoadingCard(),
                     const SizedBox(height: FsSpacing.block),
@@ -187,10 +211,12 @@ class TrainPage extends ConsumerWidget {
                     ],
                     if (view.carriedOver != null) ...<Widget>[
                       _CarriedOverCard(
+                        key: ValueKey((store, 'carried-over')),
+                        store: store,
                         session: view.carriedOver!,
                         seen: view.carriedOverSeen,
                         // By its id, so it is this workout that opens.
-                        onOpen: () => onOpenSession(
+                        onOpen: () => goSession(
                           view.carriedOver!.day,
                           view.carriedOver!.id,
                         ),
@@ -203,20 +229,21 @@ class TrainPage extends ConsumerWidget {
                       // A day that holds one workout opens it by its id, so
                       // another arriving later is never the one opened.
                       onOpen: () => view.todaySessions.length == 1
-                          ? onOpenSession(
+                          ? goSession(
                               view.today.date,
                               view.todaySessions.single.id,
                             )
-                          : onOpenWorkout(view.today.date),
+                          : goWorkout(view.today.date),
                       onOpenSession: (String id) =>
-                          onOpenSession(view.today.date, id),
+                          goSession(view.today.date, id),
                       discarding: discarding,
                     ),
                     const SizedBox(height: FsSpacing.block),
                     _WeekCard(
+                      key: _WeekKey(store),
                       view: view,
-                      onOpenWorkout: onOpenWorkout,
-                      onOpenSession: onOpenSession,
+                      onOpenWorkout: goWorkout,
+                      onOpenSession: goSession,
                       discarding: discarding,
                     ),
                     if (view.earlier.isNotEmpty) ...<Widget>[
@@ -224,9 +251,10 @@ class TrainPage extends ConsumerWidget {
                       _OtherDaysCard(
                         key: const ValueKey<String>('fs-train-earlier'),
                         title: 'Earlier days',
+                        indexMonths: true,
                         days: view.earlier,
                         rowKey: 'fs-earlier-workout',
-                        onOpenSession: onOpenSession,
+                        onOpenSession: goSession,
                         discarding: discarding,
                       ),
                     ],
@@ -237,7 +265,7 @@ class TrainPage extends ConsumerWidget {
                         title: 'Later days',
                         days: view.later,
                         rowKey: 'fs-later-workout',
-                        onOpenSession: onOpenSession,
+                        onOpenSession: goSession,
                         discarding: discarding,
                       ),
                     ],
@@ -262,12 +290,15 @@ class TrainPage extends ConsumerWidget {
 /// once he confirms. If he taps neither, the card stays.
 class _CarriedOverCard extends ConsumerStatefulWidget {
   const _CarriedOverCard({
+    super.key,
+    required this.store,
     required this.session,
     required this.seen,
     required this.onOpen,
     required this.onFinishNow,
   });
 
+  final LocalStore store;
   final WorkoutSession session;
 
   /// The week the card is drawn from: a discard is made on it.
@@ -280,31 +311,41 @@ class _CarriedOverCard extends ConsumerStatefulWidget {
 }
 
 class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
-  /// "Finish now": a request for this workout, at the moment of the tap.
-  void _finishNow() => widget.onFinishNow(
-    FinishNowRequest.issue(
-      day: widget.session.day,
-      sessionId: widget.session.id,
-      tappedAt: ref.read(clockProvider).now(),
-    ),
-  );
+  bool _active(WorkoutSession session) =>
+      mounted &&
+      identical(widget.store, ref.read(localStoreProvider)) &&
+      widget.session.id == session.id;
 
-  Future<void> _discard() async {
-    if (ref.read(workoutBeingDiscardedProvider) != null) return;
-    final session = widget.session;
-    final seen = widget.seen;
-    // Train's own, taken before the question: the workout can be finished
-    // while it is open, and this card is then gone.
+  /// "Finish now": a request for this workout, at the moment of the tap.
+  void _finishNow(WorkoutSession session) {
+    if (!_active(session) || ref.read(workoutBeingDiscardedProvider) != null) {
+      return;
+    }
+    widget.onFinishNow(
+      FinishNowRequest.issue(
+        store: widget.store,
+        day: session.day,
+        sessionId: session.id,
+        tappedAt: ref.read(clockProvider).now(),
+      ),
+    );
+  }
+
+  Future<void> _discard(WorkoutSession session, WeekSeen? seen) async {
+    if (!_active(session) || ref.read(workoutBeingDiscardedProvider) != null) {
+      return;
+    }
+    final store = widget.store;
+    // Keep the displayed store even if its card goes away while asking.
     final train = ref.read(trainViewModelProvider.notifier);
     final sure = await showFsDialog<bool>(
       context,
-      builder: (BuildContext context) => _DiscardDialog(session: session),
+      builder: (context) => TrainStoreDialog(
+        store: store,
+        child: _DiscardDialog(store: store, session: session),
+      ),
     );
-    // Android back, and "Keep it", answer no.
-    if (sure != true) return;
-    // Once it is stored the card goes when Train is drawn again from the
-    // store, or shows the next workout left open, if there is one.
-    await train.discard(session, seen);
+    if (sure == true) await train.discard(store, session, seen);
   }
 
   @override
@@ -313,6 +354,7 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
     final session = widget.session;
     final problem = ref.watch(discardProblemProvider);
     final failed = problem?.sessionId == session.id;
+    final seen = widget.seen;
     // From his "Discard" in the question until the store answers, neither
     // button takes a tap, nor the row.
     final discarding = ref.watch(workoutBeingDiscardedProvider) != null;
@@ -345,13 +387,13 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
               key: const ValueKey<String>('fs-train-finish-now'),
               label: 'Finish now',
               semanticLabel: 'Finish this workout now',
-              onPressed: discarding ? null : _finishNow,
+              onPressed: discarding ? null : () => _finishNow(session),
             ),
             second: FsButton.ghost(
               key: const ValueKey<String>('fs-train-discard'),
               label: 'Discard',
               semanticLabel: 'Discard this workout',
-              onPressed: discarding ? null : _discard,
+              onPressed: discarding ? null : () => _discard(session, seen),
             ),
             labels: const <String>['Finish now', 'Discard'],
           ),
@@ -484,15 +526,24 @@ class _SideBySideOrStacked extends StatelessWidget {
 
 /// The question before Discard. Pops with true for "Discard"; anything
 /// else, Android back included, keeps the workout.
-class _DiscardDialog extends StatelessWidget {
-  const _DiscardDialog({required this.session});
+class _DiscardDialog extends ConsumerWidget {
+  const _DiscardDialog({required this.store, required this.session});
 
+  final LocalStore store;
   final WorkoutSession session;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = FsColors.of(context);
     final body = FsText.body.copyWith(color: colors.text);
+    void answer(bool discard) {
+      if (context.mounted &&
+          identical(store, ref.read(localStoreProvider)) &&
+          ModalRoute.isCurrentOf(context) == true) {
+        Navigator.of(context).pop(discard);
+      }
+    }
+
     return FsDialog(
       tone: FsDialogTone.warning,
       title: 'Discard this workout?',
@@ -500,12 +551,12 @@ class _DiscardDialog extends StatelessWidget {
         FsButton(
           key: const ValueKey<String>('fs-discard-confirm'),
           label: 'Discard',
-          onPressed: () => Navigator.of(context).pop(true),
+          onPressed: () => answer(true),
         ),
         FsButton.ghost(
           key: const ValueKey<String>('fs-discard-keep'),
           label: 'Keep it',
-          onPressed: () => Navigator.of(context).pop(false),
+          onPressed: () => answer(false),
         ),
       ],
       children: <Widget>[
@@ -671,11 +722,18 @@ class _TodayCard extends StatelessWidget {
   }
 }
 
+// My workouts and Your week can be siblings for the same store.
+// Scope identity to this card so a store switch still resets its state.
+class _WeekKey extends ObjectKey {
+  const _WeekKey(super.value);
+}
+
 /// "Your week": one row per day, Monday to Sunday. The prototype's
 /// `drawWeek`, with "Move" on each day he can trade and "Reset week" while
 /// there is a trade to put back.
 class _WeekCard extends ConsumerStatefulWidget {
   const _WeekCard({
+    super.key,
     required this.view,
     required this.onOpenWorkout,
     required this.onOpenSession,
@@ -699,16 +757,20 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
   String? _failed;
   final GlobalKey _failedLine = GlobalKey();
 
+  bool _active(TrainView view) =>
+      mounted && identical(view.store, ref.read(localStoreProvider));
+
   /// [view] is the week the button he taps was drawn with.
   Future<void> _reset(TrainView view) async {
+    if (!_active(view) || _resetting) return;
     setState(() {
       _resetting = true;
       _failed = null;
     });
     final result = await ref
         .read(trainViewModelProvider.notifier)
-        .resetWeek(view.seen, view.week.first.date);
-    if (!mounted) return;
+        .resetWeek(view.store, view.seen, view.week.first.date);
+    if (!_active(view)) return;
     setState(() {
       _resetting = false;
       _failed = switch (result) {
@@ -722,9 +784,10 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
   }
 
   Future<void> _move(TrainView view, TrainDay day) async {
+    if (!_active(view) || _resetting) return;
     setState(() => _failed = null);
     final changed = await showMoveDayDialog(context, day.date, view);
-    if (!mounted || !changed) return;
+    if (!_active(view) || !changed) return;
     setState(() => _failed = weekChangedNotice);
     bringIntoView(_failedLine);
   }
@@ -848,9 +911,10 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
 /// "Earlier days" or "Later days": each day outside this week that holds a
 /// workout, oldest first, and under it each of its workouts, opened by its
 /// id (F39, the maintainer's decision D12).
-class _OtherDaysCard extends StatelessWidget {
+class _OtherDaysCard extends ConsumerStatefulWidget {
   const _OtherDaysCard({
     super.key,
+    this.indexMonths = false,
     required this.title,
     required this.days,
     required this.rowKey,
@@ -860,6 +924,7 @@ class _OtherDaysCard extends StatelessWidget {
 
   final String title;
   final List<TrainDay> days;
+  final bool indexMonths;
   final String rowKey;
   final void Function(LocalDate day, String sessionId) onOpenSession;
 
@@ -867,18 +932,128 @@ class _OtherDaysCard extends StatelessWidget {
   final String? discarding;
 
   @override
+  ConsumerState<_OtherDaysCard> createState() => _OtherDaysCardState();
+}
+
+class _OtherDaysCardState extends ConsumerState<_OtherDaysCard> {
+  LocalStore? _owner;
+  Object? _menu;
+  (int, int)? _landing;
+  final _heading = GlobalKey();
+
+  bool _active(LocalStore store) =>
+      mounted &&
+      identical(store, ref.read(localStoreProvider)) &&
+      TickerMode.valuesOf(context).enabled &&
+      ModalRoute.isCurrentOf(context) != false;
+
+  void _choose(LocalStore store, Object menu, (int, int) month) {
+    if (!_active(store) || !identical(menu, _menu)) return;
+    if (!widget.days.any((day) => (day.date.year, day.date.month) == month)) {
+      return;
+    }
+    setState(() {
+      _menu = null;
+      _landing = month;
+    });
+    // Collapsing the index changes the scroll extent. Use the heading's
+    // actual position after layout, including at large accessibility sizes.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_active(store) || _landing != month || _menu != null) return;
+      final target = _heading.currentContext;
+      if (target == null) return;
+      final focus = Focus.of(target)..requestFocus();
+      Scrollable.ensureVisible(target);
+      if (kIsWeb ||
+          (defaultTargetPlatform != TargetPlatform.android &&
+              defaultTargetPlatform != TargetPlatform.iOS)) {
+        return;
+      }
+      // Only on an explicit jump, after the heading has reached the viewport.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_active(store) &&
+            _landing == month &&
+            identical(_heading.currentContext, target) &&
+            focus.hasPrimaryFocus) {
+          target.findRenderObject()?.sendSemanticsEvent(
+            const FocusSemanticEvent(),
+          );
+        }
+      });
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final store = ref.watch(localStoreProvider);
     final colors = FsColors.of(context);
+    final days = widget.days;
+    final rowKey = widget.rowKey;
+    final discarding = widget.discarding;
+    final onOpenSession = widget.onOpenSession;
+    // D12 lists all saved days, oldest first. Index only months with rows.
+    final starts = <(int, int), LocalDate>{};
+    if (widget.indexMonths) {
+      for (final day in days) {
+        final date = day.date;
+        starts.putIfAbsent((date.year, date.month), () => date);
+      }
+    }
+    if (!identical(store, _owner) || !_active(store) || starts.length < 2) {
+      _owner = store;
+      _menu = null;
+      _landing = null;
+    }
+    final menu = _menu;
     return FsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          FsSectionHead(title: title),
+          FsSectionHead(title: widget.title),
+          if (starts.length > 1) ...[
+            const SizedBox(height: FsSpacing.block),
+            FsButton.ghost(
+              key: const ValueKey('fs-history-months'),
+              label: menu == null ? 'Go to month' : 'Cancel',
+              onPressed: () {
+                if (!_active(store) || !identical(menu, _menu)) return;
+                setState(() {
+                  _landing = null;
+                  _menu = menu == null ? Object() : null;
+                });
+              },
+            ),
+            if (menu != null) ...[
+              const SizedBox(height: FsSpacing.heroGap),
+              Wrap(
+                spacing: FsSpacing.heroGap,
+                runSpacing: FsSpacing.heroGap,
+                children: [
+                  for (final date in starts.values.toList().reversed)
+                    FsButton.mini(
+                      key: ValueKey((date.year, date.month)),
+                      label: monthAndYear(date),
+                      onPressed: () =>
+                          _choose(store, menu, (date.year, date.month)),
+                    ),
+                ],
+              ),
+            ],
+          ],
           for (final day in days) ...<Widget>[
             const SizedBox(height: 12),
-            Text(
-              heroDateLine(day.date),
-              style: FsText.bodySmall.copyWith(color: colors.textMuted),
+            Focus(
+              skipTraversal: true,
+              child: Semantics(
+                header: true,
+                key: day.date == starts[_landing] ? _heading : null,
+                child: Text(
+                  widget.indexMonths
+                      ? '${heroDateLine(day.date)}, ${day.date.year}'
+                      : heroDateLine(day.date),
+                  style: FsText.bodySmall.copyWith(color: colors.textMuted),
+                ),
+              ),
             ),
             for (final session in day.sessions) ...<Widget>[
               const SizedBox(height: 8),
