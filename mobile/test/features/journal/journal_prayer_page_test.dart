@@ -68,6 +68,29 @@ class _ReplacementRead extends TestJournalRepository {
   }
 }
 
+class _LaggingPrayerRead extends TestJournalRepository {
+  Future<void>? watchGate;
+  Future<void>? entryGate;
+  bool failEntryRead = false;
+  int entryReads = 0;
+
+  @override
+  Stream<List<JournalEntry>> watchEntries(String ownerId) =>
+      super.watchEntries(ownerId).asyncMap((entries) async {
+        await watchGate;
+        return entries;
+      });
+
+  @override
+  Future<JournalEntry?> entry(String ownerId, String entryId) async {
+    entryReads++;
+    if (failEntryRead) throw StateError('The test refused this read.');
+    final snapshot = await super.entry(ownerId, entryId);
+    await entryGate;
+    return snapshot;
+  }
+}
+
 void main() {
   setUpAll(loadAppFonts);
 
@@ -171,6 +194,124 @@ void main() {
     await tapVisible(tester, close);
     await tapVisible(tester, find.text('UNDO'));
     expect(find.text('Answered Tue, Nov 10, 2026'), findsOneWidget);
+  });
+
+  for (final deleted in [false, true]) {
+    testWidgets(
+      'a lagging watch cannot open a changed prayer (deleted: $deleted)',
+      (tester) async {
+        final journal = _LaggingPrayerRead();
+        final store = testStore(journal: journal);
+        await _seedPrayer(store);
+        await pumpApp(tester, store: store);
+        await openTab(tester, 'Walk');
+        await tapVisible(tester, find.text('MARK ANSWERED'));
+        final gate = Completer<void>();
+        addTearDown(gate.complete);
+        journal.watchGate = gate.future;
+        await journal.apply(
+          deleted
+              ? JournalChange.delete(
+                  id: 'delete',
+                  ownerId: store.ownerId,
+                  entryId: 'prayer',
+                  at: referenceTime,
+                )
+              : JournalChange.save(
+                  id: 'edit',
+                  ownerId: store.ownerId,
+                  entryId: 'prayer',
+                  text: 'New prayer text.',
+                  source: JournalSource.pen,
+                  at: referenceTime,
+                ),
+        );
+
+        await tapVisible(tester, find.text('OPEN PRAYER'));
+        expect(find.byType(JournalEntryPage), findsNothing);
+        expect(
+          find.text(
+            'This entry has changed or was removed. Check your journal.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+  }
+
+  testWidgets('a held prayer read is single and cannot leave another tab', (
+    tester,
+  ) async {
+    final journal = _LaggingPrayerRead();
+    final store = testStore(journal: journal);
+    await _seedPrayer(store);
+    await pumpApp(tester, store: store);
+    await openTab(tester, 'Walk');
+    await tapVisible(tester, find.text('MARK ANSWERED'));
+    final gate = Completer<void>();
+    journal.entryGate = gate.future;
+    final open = tester
+        .widget<FsButton>(find.widgetWithText(FsButton, 'OPEN PRAYER'))
+        .onPressed!;
+    open();
+    open();
+    expect(journal.entryReads, 1);
+    await openTab(tester, 'Today');
+    gate.complete();
+    await tester.pumpAndSettle();
+    await openTab(tester, 'Walk');
+    expect(find.byType(JournalEntryPage), findsNothing);
+    await tapVisible(tester, find.text('OPEN PRAYER'));
+    expect(find.byType(JournalEntryPage), findsOneWidget);
+  });
+
+  testWidgets(
+    'a held prayer read cannot open after the watch sees a new edit',
+    (tester) async {
+      final journal = _LaggingPrayerRead();
+      final store = testStore(journal: journal);
+      await _seedPrayer(store);
+      await pumpApp(tester, store: store);
+      await openTab(tester, 'Walk');
+      await tapVisible(tester, find.text('MARK ANSWERED'));
+      final gate = Completer<void>();
+      journal.entryGate = gate.future;
+      await tapVisible(tester, find.text('OPEN PRAYER'));
+      await journal.apply(
+        JournalChange.save(
+          id: 'edit',
+          ownerId: store.ownerId,
+          entryId: 'prayer',
+          text: 'New prayer text.',
+          source: JournalSource.pen,
+          at: referenceTime,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('New prayer text.'), findsOneWidget);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(JournalEntryPage), findsNothing);
+    },
+  );
+
+  testWidgets('a failed prayer read can be retried without losing Undo', (
+    tester,
+  ) async {
+    final journal = _LaggingPrayerRead()..failEntryRead = true;
+    final store = testStore(journal: journal);
+    await _seedPrayer(store);
+    await pumpApp(tester, store: store);
+    await openTab(tester, 'Walk');
+    await tapVisible(tester, find.text('MARK ANSWERED'));
+    await tapVisible(tester, find.text('OPEN PRAYER'));
+    expect(find.text('Could not open this prayer. Try again.'), findsOneWidget);
+    expect(find.text('UNDO'), findsOneWidget);
+    expect(find.byType(JournalEntryPage), findsNothing);
+
+    journal.failEntryRead = false;
+    await tapVisible(tester, find.text('OPEN PRAYER'));
+    expect(find.byType(JournalEntryPage), findsOneWidget);
   });
 
   testWidgets('a failed entry save retains tags and long text on retry', (

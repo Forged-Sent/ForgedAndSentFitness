@@ -1109,6 +1109,7 @@ void main() {
       WidgetTester tester, {
       required String? typed,
       bool tagOnly = false,
+      bool setController = false,
       bool saveInFlight = false,
     }) async {
       final journal = TestJournalRepository();
@@ -1123,7 +1124,13 @@ void main() {
       await openTab(tester, 'Walk');
       await tester.tap(_row('j1'));
       await tester.pumpAndSettle();
-      if (typed != null) await typeInto(tester, entryBox, typed);
+      if (setController) {
+        // Normal typing is limited, but the controller can hold longer text.
+        tester.widget<TextField>(entryBox).controller!.text = typed!;
+        await tester.pumpAndSettle();
+      } else if (typed != null) {
+        await typeInto(tester, entryBox, typed);
+      }
 
       if (tagOnly) {
         await tapVisible(tester, find.widgetWithText(FilterChip, 'Family'));
@@ -1225,6 +1232,30 @@ void main() {
       // The page is no longer that entry's: there is nothing here to delete.
       expect(entryDelete, findsNothing);
       expect(find.text(JournalEntryText.gone), findsNothing);
+    });
+
+    testWidgets('a deleted entry leaves overlength edits in the editor', (
+      tester,
+    ) async {
+      final typed = '👍' * 2001;
+      final app = await deletedOnTheOtherTab(
+        tester,
+        typed: typed,
+        setController: true,
+      );
+      expect(_typed(tester), typed);
+      expect(_message(tester), JournalEntryText.separate);
+      expect(entryDelete, findsNothing);
+
+      await tapVisible(tester, entrySave);
+      expect(_message(tester), JournalEntryText.tooLong);
+      expect(_typed(tester), typed);
+      expect(await app.savedJournal(tester), isEmpty);
+
+      final shortened = '👍' * 2000;
+      await typeInto(tester, entryBox, shortened);
+      await tapVisible(tester, entrySave);
+      expect((await app.savedJournal(tester)).single.text, shortened);
     });
 
     testWidgets('saving then keeps his words as a new entry', (tester) async {

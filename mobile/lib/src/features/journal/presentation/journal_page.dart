@@ -76,6 +76,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
   bool get _prayerBusy => _pending != null;
   _PrayerUpdate? _retry;
   _PrayerUpdate? _undo;
+  Object? _openingPrayer;
   String? _message;
 
   void _setPrayerStatus(LocalStore source, JournalEntry entry) {
@@ -107,12 +108,62 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       !_prayerBusy &&
       identical(_store, ref.read(localStoreProvider));
 
-  void _openMovedPrayer(_PrayerUpdate update) {
-    if (!_canAct() || !identical(_undo, update)) return;
+  // A journal page can remain mounted under an entry or on another tab.
+  bool get _journalIsVisible {
+    if (!TickerMode.valuesOf(context).enabled ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return false;
+    }
+    final shell = ModalRoute.of(Navigator.of(context).context);
+    return shell == null || shell.isCurrent;
+  }
+
+  bool _watchHasMovedPrayer(_PrayerUpdate update) {
     final entries = ref.read(journalEntriesProvider);
-    if (entries.isLoading || entries.hasError) return;
-    if (entries.value?.any(update.matchesMovedPrayer) ?? false) {
-      widget.onOpenEntry(update.change.entryId);
+    return !entries.isLoading &&
+        !entries.hasError &&
+        (entries.value?.any(update.matchesMovedPrayer) ?? false);
+  }
+
+  Future<void> _openMovedPrayer(LocalStore store, _PrayerUpdate update) async {
+    if (!_canAct() ||
+        !identical(_store, store) ||
+        !identical(_undo, update) ||
+        _openingPrayer != null ||
+        !_journalIsVisible ||
+        !_watchHasMovedPrayer(update)) {
+      return;
+    }
+
+    // A write can commit before the list's stream delivers its next value.
+    final request = Object();
+    setState(() => _openingPrayer = request);
+    JournalEntry? current;
+    var readFailed = false;
+    try {
+      current = await store.journal.entry(store.ownerId, update.change.entryId);
+    } catch (_) {
+      readFailed = true;
+    }
+
+    if (!mounted || !identical(_openingPrayer, request)) return;
+    setState(() => _openingPrayer = null);
+    if (!_canAct() ||
+        !identical(_store, store) ||
+        !identical(_undo, update) ||
+        !_journalIsVisible) {
+      return;
+    }
+    if (readFailed) {
+      setState(() => _message = 'Could not open this prayer. Try again.');
+    } else if (current == null || !update.matchesMovedPrayer(current)) {
+      setState(() {
+        _undo = null;
+        _message = _changedPrayerMessage;
+      });
+    } else if (_watchHasMovedPrayer(update)) {
+      setState(() => _message = update.moveMessage);
+      widget.onOpenEntry(current.id);
     }
   }
 
@@ -138,9 +189,8 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       _retry = null;
       _undo = null;
     });
-    final change = update.change;
     final actions = ref.read(journalActionsProvider);
-    final result = await actions.applyPrayerChange(change);
+    final result = await actions.applyPrayerChange(update.change);
     if (!mounted ||
         !identical(_pending, update) ||
         !identical(store, ref.read(localStoreProvider))) {
@@ -150,9 +200,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       _pending = null;
       switch (result) {
         case EntrySave.saved:
-          _message = change.answeredOn == null
-              ? 'Prayer moved to Praying for.'
-              : 'Prayer moved to Answered.';
+          _message = update.moveMessage;
           // Undo uses the revision this event produced, even when a retry
           // learns about an earlier commit after someone else edited it.
           if (!update.isUndo) _undo = update;
@@ -160,8 +208,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
           _message = 'Could not confirm the prayer update. Try again.';
           _retry = update;
         case EntrySave.separate:
-          _message =
-              'This entry has changed or was removed. Check your journal.';
+          _message = _changedPrayerMessage;
       }
     });
   }
@@ -174,6 +221,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       _view = _JournalView.entries;
       _pending = null;
       _retry = _undo = null;
+      _openingPrayer = null;
       _message = null;
     }
     final colors = FsColors.of(context);
@@ -284,7 +332,9 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                       if (canOpenMovedPrayer)
                         FsButton.ghost(
                           label: 'Open prayer',
-                          onPressed: () => _openMovedPrayer(undo),
+                          onPressed: _openingPrayer == null
+                              ? () => _openMovedPrayer(store, undo)
+                              : null,
                         ),
                     ],
                   ),
@@ -347,6 +397,9 @@ class _JournalPageState extends ConsumerState<JournalPage> {
   }
 }
 
+const _changedPrayerMessage =
+    'This entry has changed or was removed. Check your journal.';
+
 /// The original operation and date needed to retry it or reverse it.
 class _PrayerUpdate {
   const _PrayerUpdate(this.change, this.previousDate, {this.isUndo = false});
@@ -354,6 +407,10 @@ class _PrayerUpdate {
   final JournalChange change;
   final LocalDate? previousDate;
   final bool isUndo;
+
+  String get moveMessage => change.answeredOn == null
+      ? 'Prayer moved to Praying for.'
+      : 'Prayer moved to Answered.';
 
   bool matchesMovedPrayer(JournalEntry entry) =>
       entry.ownerId == change.ownerId &&

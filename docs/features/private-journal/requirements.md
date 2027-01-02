@@ -147,4 +147,4 @@ The decision it rests on is the maintainer's Q8 answer on the [Decisions](../../
 
 **Failure and offline.** All local, as above. A tag or "Mark answered" that cannot be stored says "That did not save. Try again." and keeps the entry as it was; an export that cannot be written says so and leaves nothing half written behind.
 
-**Not verified:** nothing in this section is built or run, except item 8, whose own section says what was checked.
+Items 1 and 8 are built. Item 8's own section lists what was checked. **Not verified for item 1:** physical Android and iPhone behavior and spoken screen reader output.

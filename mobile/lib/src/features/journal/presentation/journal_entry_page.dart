@@ -27,6 +27,7 @@ abstract final class JournalEntryText {
       'faith. Only you can read your journal. It is never scored.';
   static const String hint = 'Write it down.';
   static const String empty = 'Write something first.';
+  static const String tooLong = 'Shorten your entry before saving.';
   static const String failed =
       'That did not save. Your entry is still here. Try again.';
   static const String deleteFailed =
@@ -201,7 +202,11 @@ class _EntryEditorState extends ConsumerState<_EntryEditor> {
     if (!_active || _busy) return;
     final text = JournalText.clean(_text.text);
     if (text == null) {
-      setState(() => _message = JournalEntryText.empty);
+      setState(() {
+        _message = _text.text.trim().isEmpty
+            ? JournalEntryText.empty
+            : JournalEntryText.tooLong;
+      });
       return;
     }
     final String entryId;
@@ -293,8 +298,8 @@ class _EntryEditorState extends ConsumerState<_EntryEditor> {
   /// Only independently edited words may become a new entry after a
   /// conflict. Changing tags alone does not make a copy of the old words.
   bool get _hasEditedWords {
-    final text = JournalText.clean(_text.text);
-    return text != null && text != _filledText?.trim();
+    final text = _text.text.trim();
+    return text.isNotEmpty && text != _filledText?.trim();
   }
 
   Future<void> _delete(JournalEntry entry) async {
