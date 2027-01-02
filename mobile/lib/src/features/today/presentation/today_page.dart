@@ -39,21 +39,25 @@ String streakLine(int days) => days > 0
     : 'Start today. Grace for yesterday.';
 
 /// Today: the date, the mission line, the progress ring and the day's
-/// boxes. Two boxes are live: the devotional, which opens the day's
-/// reading, and the workout, which opens Train and checks itself when a
-/// workout is finished there. On a day his plan holds no workout the
-/// workout box says so ("Rest day", "Plan starts Monday", "Plan complete")
-/// and is not a to-do.
+/// boxes. Three boxes are live: the devotional, which opens the day's
+/// reading; My Mission, which opens his creed; and the workout, which opens
+/// Train and checks itself when a workout is finished there. On a day his
+/// plan holds no workout the workout box says so ("Rest day", "Plan starts
+/// Monday", "Plan complete") and is not a to-do.
 class TodayPage extends ConsumerWidget {
   const TodayPage({
     super.key,
     required this.onOpenDevotional,
+    required this.onOpenCreed,
     required this.onOpenSettings,
     required this.onOpenTrain,
     required this.onNewJournalEntry,
   });
 
   final VoidCallback onOpenDevotional;
+
+  /// Opens his creed, from the My Mission box.
+  final VoidCallback onOpenCreed;
   final VoidCallback onOpenSettings;
 
   /// Opens the Train tab, where a workout is started and finished.
@@ -64,18 +68,19 @@ class TodayPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final date = ref.watch(todayDateProvider);
+    final today = ref.watch(todayDateProvider);
     final store = ref.watch(localStoreProvider);
     final state = ref.watch(todayViewModelProvider);
+    final dayFailed = !state.isLoading && state.hasError;
     final habitsModel = ref.watch(personalHabitsModelProvider);
     final habitState = ref.watch(personalHabitsProvider(habitsModel));
     final habits = habitState.hasError ? null : habitState.value;
-    // A same-store, same-day refresh can retain the last view while it loads.
     final retained = state.value;
     final view =
-        retained != null && retained.belongsTo(store) && retained.date == date
+        retained != null && retained.belongsTo(store) && retained.date == today
         ? retained
         : null;
+    final date = view?.date ?? today;
 
     void openBox(TodayView shown, VoidCallback open) {
       if (!context.mounted ||
@@ -88,7 +93,11 @@ class TodayPage extends ConsumerWidget {
     }
 
     void retry() {
-      if (context.mounted && identical(store, ref.read(localStoreProvider))) {
+      if (!context.mounted || !identical(store, ref.read(localStoreProvider))) {
+        return;
+      }
+      final current = ref.read(todayViewModelProvider);
+      if (!current.isLoading && current.hasError) {
         ref.read(todayViewModelProvider.notifier).retry();
       }
     }
@@ -142,9 +151,10 @@ class TodayPage extends ConsumerWidget {
               ? _BoxesCard(
                   view: view,
                   onOpenDevotional: () => openBox(view, onOpenDevotional),
+                  onOpenCreed: () => openBox(view, onOpenCreed),
                   onOpenTrain: () => openBox(view, onOpenTrain),
                 )
-              : !state.isLoading && state.hasError
+              : dayFailed
               ? _LoadFailedCard(onRetry: retry)
               : const _LoadingCard(),
         ),
@@ -262,11 +272,13 @@ class _BoxesCard extends ConsumerWidget {
   const _BoxesCard({
     required this.view,
     required this.onOpenDevotional,
+    required this.onOpenCreed,
     required this.onOpenTrain,
   });
 
   final TodayView view;
   final VoidCallback onOpenDevotional;
+  final VoidCallback onOpenCreed;
   final VoidCallback onOpenTrain;
 
   @override
@@ -360,6 +372,20 @@ class _BoxesCard extends ConsumerWidget {
         points: points,
         showChevron: true,
         onTap: onOpenTrain,
+      );
+    }
+    if (box.item == DayItems.creed) {
+      // The sentence itself is not shown here: Today can be seen by whoever
+      // stands beside him.
+      return FsBoxRow(
+        key: ValueKey<String>('fs-box-${box.id}'),
+        command: box.command,
+        title: box.title,
+        subtitle: boxView.done ? 'Said today' : 'Say it today',
+        checked: boxView.done,
+        points: points,
+        showChevron: true,
+        onTap: onOpenCreed,
       );
     }
     return FsBoxRow(

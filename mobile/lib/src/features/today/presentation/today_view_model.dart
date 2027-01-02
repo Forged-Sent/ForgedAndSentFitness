@@ -214,12 +214,57 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     return saved ? AmenOutcome.saved : AmenOutcome.failed;
   }
 
+  /// Keeps [creed] as his sentence, on the phone. Returns false if it could
+  /// not be saved.
+  Future<bool> saveCreed(String creed) async {
+    try {
+      await ref.read(localStoreProvider).settings.setCreed(creed);
+    } catch (_) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Records "Mark complete" under his creed. It belongs to the local day of
+  /// the tap (decision Q9). Unlike the reading, his creed is the same on
+  /// every day, so a tap just after midnight checks the new day's box.
+  Future<bool> completeCreed() {
+    final store = ref.read(localStoreProvider);
+    final now = ref.read(clockProvider).now();
+    final view = state.value;
+    final current =
+        view != null && view.belongsTo(store) && view.date == LocalDate.of(now)
+        ? view.record.items[DayItems.creed]
+        : null;
+    return _record(
+      store,
+      CompletionEvent.complete(
+        id: ref.read(eventIdProvider)(),
+        ownerId: store.ownerId,
+        item: DayItems.creed,
+        tappedAt: now,
+        replacesEventId: current?.latestEventId,
+      ),
+    );
+  }
+
+  /// Records an undo of the creed's completion in [shown], the day the
+  /// button he tapped was drawn from, by the same rule as [undoDevotional].
+  Future<bool> undoCreed(TodayView shown) async {
+    if (!identical(shown.store, ref.read(localStoreProvider))) return false;
+    return _undo(DayItems.creed, shown);
+  }
+
   /// Records an undo of the completion on screen. It clears the box on the
   /// day that completion was recorded, also when the clock has moved to
   /// another day since. Returns false if it could not be saved.
   Future<bool> undoDevotional(TodayView shown) async {
     if (!canActOnDevotional(shown)) return false;
-    final completion = shown.devotionalCompletion;
+    return _undo(DayItems.devotional, shown);
+  }
+
+  Future<bool> _undo(String item, TodayView shown) async {
+    final completion = shown.record.items[item];
     if (completion == null || !completion.done) return true;
     final store = shown.store;
     return _record(
@@ -227,7 +272,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
       CompletionEvent.undo(
         id: ref.read(eventIdProvider)(),
         ownerId: store.ownerId,
-        item: DayItems.devotional,
+        item: item,
         day: shown.record.day,
         completion: completion,
         tappedAt: ref.read(clockProvider).now(),

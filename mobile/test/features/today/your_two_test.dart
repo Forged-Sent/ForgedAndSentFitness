@@ -19,6 +19,7 @@ import 'package:forged_and_sent/src/features/today/data/personal_habits_reposito
 import 'package:forged_and_sent/src/features/today/domain/personal_habit.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/today/presentation/personal_habits_model.dart';
+import 'package:forged_and_sent/src/features/today/presentation/creed_page.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/storage/app_database.dart';
 
@@ -142,6 +143,61 @@ class _HeldNewDay extends TestDayRepository {
 }
 
 void main() {
+  testWidgets(
+    'creed and private habits count together only for their owner and day',
+    (tester) async {
+      final habits = MemoryPersonalHabitsRepository();
+      final store = _storeWith(habits);
+      await store.settings.setCreed('A private mission.');
+      final clock = TestClock(DateTime(2026, 11, 10, 8));
+      final app = await pumpApp(tester, store: store, clock: clock);
+      await _add(tester, _first, _name);
+      await _showAndTap(tester, _key('fs-habit-box-first'));
+      await scrollTodayToTop(tester);
+      expect(_ring(tester), (1, 8));
+      await showBox(tester, 't_motto');
+      await tapVisible(tester, box('t_motto'));
+      expect(find.text('“A private mission.”'), findsOneWidget);
+      await tapVisible(tester, _key('fs-creed-complete'));
+      await scrollTodayToTop(tester);
+      expect(_ring(tester), (2, 8));
+      expect((await app.savedDay(tester, _day)).isDone(DayItems.creed), isTrue);
+      await showBox(tester, 't_motto');
+      final oldCreed = tester.widget<FsBoxRow>(box('t_motto')).onTap!;
+      await _show(tester, _key('fs-habit-box-first'));
+      final oldHabit = tester
+          .widget<FsBoxRow>(_key('fs-habit-box-first'))
+          .onTap!;
+      clock.time = DateTime(2026, 11, 11, 8);
+      await tester.pump(const Duration(hours: 24));
+      await tester.pumpAndSettle();
+      oldHabit();
+      oldCreed();
+      await tester.pumpAndSettle();
+      expect(find.byType(CreedPage), findsNothing);
+      await scrollTodayToTop(tester);
+      expect(_ring(tester), (0, 8));
+      expect(
+        (await app.savedDay(tester, _nextDay)).isDone(DayItems.creed),
+        isFalse,
+      );
+      final nextHabits = MemoryPersonalHabitsRepository();
+      final replacement = _storeWith(nextHabits, owner: 'other');
+      await pumpApp(tester, store: replacement, clock: clock);
+      oldHabit();
+      oldCreed();
+      await tester.pumpAndSettle();
+      expect(find.byType(CreedPage), findsNothing);
+      expect(find.text(_name), findsNothing);
+      expect(
+        await tester.runAsync(() => replacement.settings.watchCreed().first),
+        isNull,
+      );
+      expect((await tester.runAsync(() => nextHabits.watch().first))!.count, 0);
+      expect(_ring(tester), (0, 7));
+    },
+  );
+
   for (final background in [false, true]) {
     test(
       'native store erases renamed and removed settings, background $background',

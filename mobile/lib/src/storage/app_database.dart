@@ -46,9 +46,9 @@ class CompletionEvents extends Table {
   IntColumn get chainLength => integer().withDefault(const Constant(1))();
 
   /// Where the event stands in the outbox (schema version 6, S4a slice 4):
-  /// `pending`, `uploaded`, `refused` or `blocked`. Written with the event.
-  /// Nothing is sent yet; every event is pending until the sync worker
-  /// (slice 6) sends it.
+  /// A local creed check or undo has `none` and stays on the phone.
+  /// Other local events start as `pending`. Arrived events are `uploaded`.
+  /// The sync worker can also mark events `refused` or `blocked`.
   TextColumn get sendState => text().withDefault(const Constant('pending'))();
 
   /// Why the server refused it, when [sendState] is `refused`.

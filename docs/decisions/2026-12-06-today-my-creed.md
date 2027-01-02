@@ -7,6 +7,7 @@ decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting Today's remaining cards and boxes as a proposed section of FNS-002
 affects: FNS-002
+updated: FNS-002, FNS-005, docs/knowledge/WORK.md
 supersedes: none
 atlas_item: c-today-creed
 code: Today-Q5

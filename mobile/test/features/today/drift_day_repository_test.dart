@@ -111,6 +111,57 @@ void main() {
     );
   });
 
+  test('a creed check and undo never wait to be sent; devotional and workout '
+      'ones do', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final days = DriftDayRepository(database);
+    const items = [DayItems.creed, DayItems.devotional, DayItems.workout];
+    var number = 0;
+    for (final item in items) {
+      for (final done in [true, false]) {
+        final outcome = await days.record(
+          CompletionEvent(
+            id: eid('e${++number}'),
+            ownerId: ownerA,
+            day: nov12,
+            item: item,
+            done: done,
+            tappedAtUtc: DateTime.utc(2026, 11, 12, 13),
+            utcOffset: Duration.zero,
+          ),
+        );
+        expect(outcome, RecordOutcome.applied);
+      }
+    }
+
+    final rows = await database.select(database.completionEvents).get();
+    expect(
+      [for (final row in rows) (row.item, row.done, row.sendState)],
+      unorderedEquals([
+        (DayItems.creed, true, 'none'),
+        (DayItems.creed, false, 'none'),
+        (DayItems.devotional, true, 'pending'),
+        (DayItems.devotional, false, 'pending'),
+        (DayItems.workout, true, 'pending'),
+        (DayItems.workout, false, 'pending'),
+      ]),
+    );
+
+    final pending = await (database.select(
+      database.completionEvents,
+    )..where((t) => t.sendState.equals('pending'))).get();
+    expect(
+      [for (final row in pending) (row.item, row.done)],
+      unorderedEquals([
+        (DayItems.devotional, true),
+        (DayItems.devotional, false),
+        (DayItems.workout, true),
+        (DayItems.workout, false),
+      ]),
+    );
+  });
+
   group('DriftDayRepository on a real SQLite file', () {
     test(
       'complete, close the database, reopen: still complete (P05 acceptance 1)',

@@ -3,7 +3,8 @@ import 'dart:async';
 import '../../../storage/app_database.dart';
 import '../domain/appearance.dart';
 
-/// Device-only settings: two choices of his, and one thing the app remembers.
+/// Device-only settings: two choices of his, one thing the app remembers, and
+/// his creed.
 abstract interface class SettingsRepository {
   /// Whether what is set here is still there after the app is closed.
   bool get durable;
@@ -27,6 +28,25 @@ abstract interface class SettingsRepository {
 
   /// Remembers that he has been asked. It is never set back.
   Future<void> markRestAlertAsked();
+
+  /// His creed: the one sentence he writes on the My Mission box, or null
+  /// until he has (record `2026-12-06-today-my-creed`, choice A). Private:
+  /// it is kept here on the phone and is never part of what is sent with his
+  /// days, shown to a group or put in a log.
+  Stream<String?> watchCreed();
+
+  /// Keeps [creed] in the place of the one before it. A failure says that it
+  /// failed and carries none of his words.
+  Future<void> setCreed(String creed);
+}
+
+/// His creed could not be stored. It holds nothing of the database's own
+/// error, which can quote his words.
+class CreedNotStored implements Exception {
+  const CreedNotStored();
+
+  @override
+  String toString() => 'His creed could not be stored';
 }
 
 class DriftSettingsRepository implements SettingsRepository {
@@ -34,6 +54,7 @@ class DriftSettingsRepository implements SettingsRepository {
 
   static const String _showPreviewPoints = 'show_preview_points';
   static const String _restAlertAsked = 'rest_alert_asked';
+  static const String _creed = 'creed';
   static const String _appearance = 'appearance';
 
   final AppDatabase _db;
@@ -85,6 +106,26 @@ class DriftSettingsRepository implements SettingsRepository {
       .insertOnConflictUpdate(
         AppSettingsCompanion.insert(key: _restAlertAsked, value: 'true'),
       );
+
+  @override
+  Stream<String?> watchCreed() {
+    final query = _db.select(_db.appSettings)
+      ..where((t) => t.key.equals(_creed));
+    return query.watchSingleOrNull().map((row) => row?.value);
+  }
+
+  @override
+  Future<void> setCreed(String creed) async {
+    try {
+      await _db
+          .into(_db.appSettings)
+          .insertOnConflictUpdate(
+            AppSettingsCompanion.insert(key: _creed, value: creed),
+          );
+    } catch (_) {
+      throw const CreedNotStored();
+    }
+  }
 }
 
 /// Settings held in memory only: the web preview and widget tests.
@@ -93,13 +134,16 @@ class MemorySettingsRepository implements SettingsRepository {
     bool showPreviewPoints = false,
     bool restAlertAsked = false,
     Appearance appearance = Appearance.phone,
+    String? creed,
   }) : _show = showPreviewPoints,
        _appearance = appearance,
-       _asked = restAlertAsked;
+       _asked = restAlertAsked,
+       _creed = creed;
 
   final StreamController<void> _changes = StreamController<void>.broadcast();
   bool _show;
   bool _asked;
+  String? _creed;
   Appearance _appearance;
 
   @override
@@ -142,4 +186,19 @@ class MemorySettingsRepository implements SettingsRepository {
 
   @override
   Future<void> markRestAlertAsked() async => _asked = true;
+
+  @override
+  Stream<String?> watchCreed() {
+    return Stream<String?>.multi((controller) {
+      controller.add(_creed);
+      final changes = _changes.stream.listen((_) => controller.add(_creed));
+      controller.onCancel = changes.cancel;
+    });
+  }
+
+  @override
+  Future<void> setCreed(String creed) async {
+    _creed = creed;
+    _changes.add(null);
+  }
 }

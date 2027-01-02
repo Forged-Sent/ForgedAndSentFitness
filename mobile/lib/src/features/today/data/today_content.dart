@@ -59,6 +59,7 @@ class TodayContent {
           item: switch (kind) {
             'devo' => DayItems.devotional,
             'workout' => DayItems.workout,
+            _ when entry.key == 't_motto' => DayItems.creed,
             _ => null,
           },
         ),

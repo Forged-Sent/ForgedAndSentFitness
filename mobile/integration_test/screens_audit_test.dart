@@ -8,12 +8,14 @@ import 'package:forged_and_sent/src/features/devotional/presentation/devotional_
 import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_page.dart';
 import 'package:forged_and_sent/src/features/settings/presentation/settings_page.dart';
+import 'package:forged_and_sent/src/features/today/presentation/creed_page.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_prayer_dialog.dart';
 import 'package:integration_test/integration_test.dart';
 
+import 'creed_restart_support.dart';
 import 'device_walk_support.dart';
 import 'journal_restart_support.dart';
 import 'restart_support.dart'
@@ -111,6 +113,25 @@ Future<void> _walk(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await backFrom(tester, SettingsPage);
   expect(find.byType(TodayPage), findsOneWidget);
+
+  // His creed: the box to write it, then the sentence. The box is left
+  // unchecked, so the counts below are the devotional's and the workout's.
+  await reachAndTap(missionBox, TodayPage);
+  expect(find.byType(CreedPage), findsOneWidget);
+  await auditPage(tester, 'creed-writing', scrollable: pageScroller(CreedPage));
+  await tester.enterText(fieldIn('fs-creed-box'), restartCreed);
+  await tester.pumpAndSettle();
+  await showForTap(tester, creedPart('save'));
+  await tester.tap(creedPart('save'));
+  await waitFor(
+    tester,
+    () => creedPart('words').evaluate().isNotEmpty,
+    what: 'the creed to be saved',
+  );
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  await auditPage(tester, 'creed', scrollable: pageScroller(CreedPage));
+  await backFrom(tester, CreedPage);
 
   // The reading: locked, in the BSB and in the ESV.
   await reachAndTap(devotionalBox, TodayPage);

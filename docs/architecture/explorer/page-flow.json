@@ -430,7 +430,7 @@
       "type": "decision",
       "label": "What the My Creed box is, and where his creed is kept",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: a sentence he writes on the box, kept on his phone; a plain check with no words kept; or the box stays faded for now.",
+      "detail": "Decided 2026-12-26: A, a sentence he writes on the box, kept on his phone and private. The others were a plain check with no words kept, and the box staying faded.",
       "prompts": [
         "p17"
       ],
@@ -566,7 +566,7 @@
       "type": "decision",
       "label": "Today's remaining cards and boxes: a proposed section of FNS-002, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed section of FNS-002 for the cards and boxes S1 left out. Eight questions in it are open records: the My Creed box, first orders, habits of his own, grace after a missed day, sitting out a week, the Sabbath weigh-in, the Sabbath photos box, and what a full day does and which boxes count. Proposed without a question: the Stand Firm creed card, from bundled scripture under Q7. Nothing in it reaches a group read or a sync; the phone's own backup copies it, as it copies the journal. Hydrate and Calories are FNS-011's, Rally Call FNS-012's, Steps c-steps'. Approve the section or change it once they are answered.",
+      "detail": "Proposed section of FNS-002 for the cards and boxes S1 left out. Eight records have answers covering the My Creed box, first orders, habits of his own, grace after a missed day, sitting out a week, the Sabbath weigh-in, the Sabbath photos box, and what a full day does and which boxes count. Proposed without a question: the Stand Firm creed card, from bundled scripture under Q7. Nothing in it reaches a group read or a sync; the phone's own backup copies it, as it copies the journal. Hydrate and Calories are FNS-011's, Rally Call FNS-012's, Steps c-steps'. Review the proposed section against those answers.",
       "prompts": [
         "p17",
         "p15"
@@ -2313,8 +2313,8 @@
       "group": "today",
       "availability": "implemented",
       "outcome": "See today's mission and what he has done today.",
-      "gap": "Two of the seven daily boxes work. Five are drawn faded and say 'Not active yet', and the cards around them are not built.",
-      "nextAction": "Answer the eight open records of the proposed Today section (My Creed, first orders, habits, grace, sitting out, weigh-in, photos, a full day), then approve the section or change it; the Hydrate, Calories, Rally Call and Steps boxes wait on their own contracts.",
+      "gap": "Three of the seven daily boxes work. Four are drawn faded and say 'Not active yet'. Your two works below them. The first steps, grace, sit-out and full-day messages remain planned.",
+      "nextAction": "My Creed and Your two are built. Check the remaining Today work against the eight answered records and review the proposed section as a whole. Hydrate, Calories, Rally Call and Steps have separate contracts.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -2479,10 +2479,16 @@
         },
         {
           "label": "My Creed box",
-          "state": "remaining",
-          "blockedBy": [
-            "c-today",
-            "c-today-creed"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/today/creed_test.dart",
+              "contains": "checks the box, the ring and Spirit count it, "
+            },
+            {
+              "path": "mobile/integration_test/creed_restart_2_verify_test.dart",
+              "contains": "after the app was killed and started again, his creed and the "
+            }
           ]
         },
         {
