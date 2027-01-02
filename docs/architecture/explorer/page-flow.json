@@ -2313,7 +2313,7 @@
       "group": "today",
       "availability": "implemented",
       "outcome": "See today's mission and what he has done today.",
-      "gap": "Three of the seven daily boxes work. Four are drawn faded and say 'Not active yet', and the cards around them are not built.",
+      "gap": "Three of the seven daily boxes work. Four are drawn faded and say 'Not active yet'. Your two works below them. The first steps, grace, sit-out and full-day messages remain planned.",
       "nextAction": "My Creed and Your two are built. Check the remaining Today work against the eight answered records and review the proposed section as a whole. Hydrate, Calories, Rally Call and Steps have separate contracts.",
       "waitingOn": "maintainer-decision",
       "items": [
