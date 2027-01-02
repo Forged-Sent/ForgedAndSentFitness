@@ -21,7 +21,7 @@ import 'package:forged_and_sent/src/features/workout/presentation/workout_view_m
 import 'package:go_router/go_router.dart';
 
 import '../../support/fs_test_support.dart';
-import 'workout_repository_contract.dart' show AskedOfAWeek;
+import 'workout_repository_contract.dart' show AskedOfAWeek, newSession;
 
 FsChevronRow _weekRow(WidgetTester tester, LocalDate day) => tester
     .widget<FsChevronRow>(find.byKey(ValueKey<String>('fs-week-${day.iso}')));
@@ -1191,6 +1191,127 @@ void main() {
       await tester.pumpAndSettle();
       expect(await app.savedSession(tester, wednesday), isNull);
       expect(find.text(trainDiscardFailedNotice), findsNothing);
+    });
+
+    for (final fails in [false, true]) {
+      testWidgets(
+        fails
+            ? 'discard failure is told when it answers before a Train refresh'
+            : 'discard releases the next carryover during a Train refresh',
+        (tester) async {
+          final store = testStore();
+          final workouts = store.workouts as TestWorkoutRepository;
+          final earlier = newSession(
+            'earlier',
+            DateTime(2026, 11, 9, 7),
+            owner: store.ownerId,
+          );
+          final recent = newSession(
+            'recent',
+            DateTime(2026, 11, 11, 7),
+            owner: store.ownerId,
+          );
+          await tester.runAsync(() async {
+            await workouts.seedSession(earlier);
+            await workouts.seedSession(recent);
+          });
+          final clock = TestClock(DateTime(2026, 11, 12, 7));
+          await pumpApp(tester, store: store, clock: clock);
+          await openTab(tester, 'Train');
+          final container = ProviderScope.containerOf(
+            tester.element(find.byType(TrainPage)),
+          );
+          final discard = find.byKey(
+            const ValueKey<String>('fs-train-discard'),
+          );
+          final confirm = find.byKey(
+            const ValueKey<String>('fs-discard-confirm'),
+          );
+          workouts.hold();
+          await tapVisible(tester, discard);
+          await tapVisible(tester, confirm);
+          expect(container.read(workoutBeingDiscardedProvider), recent.id);
+
+          clock.time = DateTime(2026, 11, 13, 7);
+          container.read(todayDateProvider.notifier).refresh();
+          workouts.failWrites = fails;
+          workouts.release();
+          // Let the store answer before Flutter draws the replacement Train view.
+          await tester.idle();
+          expect(
+            (await workouts.readSessionById(recent.id))?.id,
+            fails ? recent.id : null,
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            container.read(trainViewModelProvider).value?.carriedOver?.id,
+            fails ? recent.id : earlier.id,
+          );
+          expect(
+            find.text(trainDiscardFailedNotice),
+            fails ? findsOneWidget : findsNothing,
+          );
+          expect(tester.widget<FsButton>(discard).onPressed, isNotNull);
+          expect(container.read(workoutBeingDiscardedProvider), isNull);
+        },
+      );
+    }
+
+    testWidgets('an older store cannot clear a discard with the same ID', (
+      tester,
+    ) async {
+      final first = testStore();
+      final second = testStore();
+      await tester.runAsync(() async {
+        for (final store in [first, second]) {
+          await store.workouts.seedSession(
+            newSession('same', DateTime(2026, 11, 11, 7), owner: store.ownerId),
+          );
+        }
+      });
+      await pumpApp(
+        tester,
+        store: first,
+        clock: TestClock(DateTime(2026, 11, 12, 7)),
+      );
+      await openTab(tester, 'Train');
+      final scope = tester.widget<ProviderScope>(find.byType(ProviderScope));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TrainPage)),
+      );
+      final discard = find.byKey(const ValueKey('fs-train-discard'));
+      final confirm = find.byKey(const ValueKey('fs-discard-confirm'));
+      final firstWorkouts = first.workouts as TestWorkoutRepository;
+      final secondWorkouts = second.workouts as TestWorkoutRepository;
+      firstWorkouts.hold();
+      await tapVisible(tester, discard);
+      await tapVisible(tester, confirm);
+      expect(container.read(workoutBeingDiscardedProvider), 'same');
+
+      container.updateOverrides([
+        localStoreProvider.overrideWithValue(second),
+        ...scope.overrides.skip(1),
+      ]);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FsButton>(discard).onPressed, isNotNull);
+      secondWorkouts.hold();
+      await tapVisible(tester, discard);
+      await tapVisible(tester, confirm);
+
+      firstWorkouts.failWrites = true;
+      firstWorkouts.release();
+      await tester.pumpAndSettle();
+      expect(container.read(workoutBeingDiscardedProvider), 'same');
+      expect(container.read(discardProblemProvider), isNull);
+      expect(tester.widget<FsButton>(discard).onPressed, isNull);
+      expect(await secondWorkouts.readSessionById('same'), isNotNull);
+
+      secondWorkouts.release();
+      await tester.pumpAndSettle();
+      expect(container.read(workoutBeingDiscardedProvider), isNull);
+      expect(await secondWorkouts.readSessionById('same'), isNull);
+      expect(await firstWorkouts.readSessionById('same'), isNotNull);
     });
 
     testWidgets('a discard that fails after its card is gone is said on '

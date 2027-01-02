@@ -224,14 +224,55 @@ final workoutBeingDiscardedProvider =
     NotifierProvider<WorkoutBeingDiscarded, String?>(WorkoutBeingDiscarded.new);
 
 class WorkoutBeingDiscarded extends Notifier<String?> {
+  Object? _operation;
+
   @override
   String? build() {
     ref.watch(localStoreProvider);
+    _operation = null;
     return null;
   }
 
-  // ignore: use_setters_to_change_properties
-  void set(String? id) => state = id;
+  bool _owns(LocalStore store) =>
+      ref.mounted && identical(store, ref.read(localStoreProvider));
+
+  Object? _begin(LocalStore store, String id) {
+    if (!_owns(store) || state != null) return null;
+    ref.read(discardProblemProvider.notifier).set(null);
+    final operation = _operation = Object();
+    state = id;
+    return operation;
+  }
+
+  bool _isCurrent(LocalStore store, Object operation) =>
+      identical(_operation, operation) && _owns(store);
+
+  void _finish(
+    LocalStore store,
+    Object operation,
+    WorkoutSession session,
+    DiscardResult? result,
+  ) {
+    if (!_isCurrent(store, operation)) return;
+    try {
+      if (result == DiscardResult.discarded) {
+        unawaited(ref.read(restAlertKeeperProvider).sync());
+      } else if (result != null) {
+        // Let a pending date refresh clear the previous notice first.
+        ref.read(discardProblemProvider);
+        ref.read(discardProblemProvider.notifier).set((
+          sessionId: session.id,
+          day: session.day,
+          result: result,
+        ));
+      }
+    } finally {
+      if (_isCurrent(store, operation)) {
+        _operation = null;
+        state = null;
+      }
+    }
+  }
 }
 
 /// Presentation state for the Train tab: loading, an error, or the view.
@@ -591,24 +632,33 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     if (!_owns(store) || session.ownerId != store.ownerId) {
       return DiscardResult.failed;
     }
-    final problem = ref.read(discardProblemProvider.notifier)..set(null);
-    final result = await _discard(store, session, seen);
-    if (result != DiscardResult.discarded && _owns(store)) {
-      problem.set((sessionId: session.id, day: session.day, result: result));
+    // The discard belongs to the store even while Train rebuilds its week.
+    final discarding = ref.read(workoutBeingDiscardedProvider.notifier);
+    final operation = discarding._begin(store, session.id);
+    if (operation == null) return DiscardResult.failed;
+    DiscardResult? result;
+    try {
+      result = await _discard(
+        store,
+        session,
+        seen,
+        () => discarding._isCurrent(store, operation),
+      );
+      return result;
+    } finally {
+      discarding._finish(store, operation, session, result);
     }
-    return result;
   }
 
   Future<DiscardResult> _discard(
     LocalStore store,
     WorkoutSession session,
     WeekSeen? seen,
+    bool Function() isCurrent,
   ) async {
     // Taken from the ref before the first wait, as the workout page does.
     final workouts = store.workouts;
     final writes = ref.read(workoutWritesProvider);
-    final alerts = ref.read(restAlertKeeperProvider);
-    final discarding = ref.read(workoutBeingDiscardedProvider.notifier);
     final monday = mondayOf(session.day);
     final libraryLoading = ref.read(workoutLibraryProvider.future);
     final sessionsLoading = Future.wait(
@@ -617,61 +667,44 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
         monday,
       ),
     )..ignore();
-    discarding.set(session.id);
+    // The week's order may stand only on this workout: keep it before the
+    // workout goes. If it cannot be stored, the store is asked all the
+    // same, since the workout may already be finished or gone.
+    WeekSeen? from;
     try {
-      // The week's order may stand only on this workout: a trade that was
-      // lost is worked out again from the workout started under it. It is
-      // stored before the workout goes, or the days of that week, a past
-      // day among them, would go back to what the plan first gave them.
-      // If it cannot be stored nothing is deleted, but the store is asked
-      // all the same: the workout may be finished, or gone.
-      WeekSeen? from;
-      try {
-        final library = await libraryLoading;
-        final sessions = await sessionsLoading;
-        final plan = seen?.plan;
-        // As a trade is refused: not on a workout that was not there.
-        if (_owns(store) &&
-            seen != null &&
-            plan != null &&
-            mapEquals(startedDays(sessions), seen.started)) {
-          from = await keepWeekOrder(
-            store,
-            library,
-            plan,
-            seen,
-            weekOrderUnder(
-              library,
-              plan,
-              monday,
-              seen.order,
-              sessions: sessions,
-            ),
-          );
-        }
-      } catch (_) {
-        from = null;
+      final library = await libraryLoading;
+      final sessions = await sessionsLoading;
+      final plan = seen?.plan;
+      if (isCurrent() &&
+          seen != null &&
+          plan != null &&
+          mapEquals(startedDays(sessions), seen.started)) {
+        from = await keepWeekOrder(
+          store,
+          library,
+          plan,
+          seen,
+          weekOrderUnder(library, plan, monday, seen.order, sessions: sessions),
+        );
       }
-      if (!_owns(store)) return DiscardResult.failed;
-      var outcome = DiscardOutcome.weekChanged;
-      final saved = await writes.add(session.day, () async {
-        if (!_owns(store)) return;
-        outcome = await workouts.discardSession(session.id, seen: from);
-        // What of it could not be stored is gone with it.
-        if (outcome == DiscardOutcome.discarded) writes.discarded(session.id);
-      });
-      if (_owns(store)) unawaited(alerts.sync());
-      if (!saved) return DiscardResult.failed;
-      return switch (outcome) {
-        // Gone already is what he asked for.
-        DiscardOutcome.discarded ||
-        DiscardOutcome.gone => DiscardResult.discarded,
-        DiscardOutcome.finished => DiscardResult.finished,
-        DiscardOutcome.weekChanged => DiscardResult.failed,
-      };
-    } finally {
-      if (_owns(store)) discarding.set(null);
+    } catch (_) {
+      from = null;
     }
+    if (!isCurrent()) return DiscardResult.failed;
+    var outcome = DiscardOutcome.weekChanged;
+    final saved = await writes.add(session.day, () async {
+      if (!isCurrent()) return;
+      outcome = await workouts.discardSession(session.id, seen: from);
+      // What of it could not be stored is gone with it.
+      if (outcome == DiscardOutcome.discarded) writes.discarded(session.id);
+    });
+    if (!saved) return DiscardResult.failed;
+    return switch (outcome) {
+      DiscardOutcome.discarded ||
+      DiscardOutcome.gone => DiscardResult.discarded,
+      DiscardOutcome.finished => DiscardResult.finished,
+      DiscardOutcome.weekChanged => DiscardResult.failed,
+    };
   }
 
   /// Loads again after an error: everything [build] reads is read again,
