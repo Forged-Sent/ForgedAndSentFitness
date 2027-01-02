@@ -259,10 +259,12 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     required LocalDate shownDay,
     LocalDate? returningFrom,
   }) async {
-    if (!ref.mounted ||
-        !identical(owner, ref.read(localStoreProvider)) ||
-        shownDay != ref.read(todayDateProvider) ||
+    if (!ref.mounted || !identical(owner, ref.read(localStoreProvider))) {
+      return SitOutSave.stale;
+    }
+    if (shownDay != ref.read(todayDateProvider) ||
         LocalDate.of(ref.read(clockProvider).now()) != shownDay) {
+      ref.read(todayDateProvider.notifier).refresh();
       return SitOutSave.stale;
     }
     final scope = _sitOutScope;

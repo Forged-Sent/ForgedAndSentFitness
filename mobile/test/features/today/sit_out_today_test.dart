@@ -14,6 +14,7 @@ import 'package:forged_and_sent/src/features/today/domain/personal_habit.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/today/domain/sit_out.dart';
+import 'package:forged_and_sent/src/features/today/presentation/sit_out_control.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_view_model.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
@@ -377,6 +378,58 @@ void main() {
     );
   });
 
+  for (final alreadyOpen in [false, true]) {
+    testWidgets(
+      'a clock jump refreshes Today with confirmation open: $alreadyOpen',
+      (tester) async {
+        final clock = TestClock(_morning(_date));
+        final app = await pumpApp(tester, clock: clock);
+        if (alreadyOpen) {
+          await _tapControl(tester, _start);
+        } else {
+          await _showControl(tester, _start);
+        }
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(TodayPage)),
+        );
+        clock.time = _morning(_date.addDays(1));
+        expect(container.read(todayDateProvider), _date);
+        await tapVisible(tester, alreadyOpen ? _startConfirm : _start);
+        expect(container.read(todayDateProvider), _date.addDays(1));
+        expect(find.byType(FsDialog), findsNothing);
+        expect((await _history(tester, app.store)).spans, isEmpty);
+        if (alreadyOpen) {
+          expect(
+            find.text(
+              'The day or sit-out changed. Check the dates and try again.',
+            ),
+            findsOneWidget,
+          );
+        }
+      },
+    );
+  }
+
+  testWidgets('resizing Today while confirmation is open keeps the start', (
+    tester,
+  ) async {
+    final app = await pumpApp(tester, clock: TestClock(_morning(_date)));
+    await _tapControl(tester, _start);
+    final opener = tester.state(find.byType(SitOutControl));
+    tester.view.physicalSize = const Size(375, 667);
+    tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+    await tester.pumpAndSettle();
+    expect(opener.mounted, isTrue);
+
+    await tapVisible(tester, _startConfirm);
+    expect(
+      (await _history(tester, app.store)).spans.map((span) => span.start),
+      [_date],
+    );
+    expect(find.byType(FsDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'a queued write checks the day again before applying the change',
     (tester) async {
@@ -600,6 +653,34 @@ void main() {
       findsOneWidget,
     );
     expect(failure, findsNothing);
+    expect((await _history(tester, store)).spans.single.returnedOn, isNull);
+  });
+
+  testWidgets('a queued return does not hide the next day’s start block', (
+    tester,
+  ) async {
+    final settings = _SitOutSettings();
+    final store = testStore(settings: settings);
+    final clock = TestClock(_morning(_date));
+    await pumpApp(tester, store: store, clock: clock);
+    await _startSitOut(tester);
+    await _advance(tester, clock, _date.addDays(6));
+    settings.saveGate = Completer<void>();
+    await _returnEarly(tester);
+    await _advance(tester, clock, _date.addDays(7));
+    settings.saveGate!.complete();
+    await tester.pumpAndSettle();
+
+    await _showControl(tester, _start);
+    expect(tester.widget<FsButton>(_start).onPressed, isNull);
+    expect(
+      find.text('Take at least one ordinary day between sit-outs.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('The day or sit-out changed. Check the dates and try again.'),
+      findsNothing,
+    );
     expect((await _history(tester, store)).spans.single.returnedOn, isNull);
   });
 

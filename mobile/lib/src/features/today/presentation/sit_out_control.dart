@@ -25,9 +25,15 @@ class SitOutControl extends ConsumerStatefulWidget {
   ConsumerState<SitOutControl> createState() => _SitOutControlState();
 }
 
-class _SitOutControlState extends ConsumerState<SitOutControl> {
+class _SitOutControlState extends ConsumerState<SitOutControl>
+    with AutomaticKeepAliveClientMixin<SitOutControl> {
   bool _busy = false;
   String? _error;
+
+  // The Today list can scroll this control out of view during its dialog
+  // and the ensuing save, for example when the text size changes.
+  @override
+  bool get wantKeepAlive => _busy;
 
   void _clearError() {
     if (_error != null) setState(() => _error = null);
@@ -46,9 +52,9 @@ class _SitOutControlState extends ConsumerState<SitOutControl> {
   }
 
   Future<void> _confirmChange(TodayView shown, {SitOutSpan? active}) async {
-    if (!_isCurrent(shown) ||
-        _busy ||
-        shown.date != LocalDate.of(ref.read(clockProvider).now())) {
+    if (!_isCurrent(shown) || _busy) return;
+    if (shown.date != LocalDate.of(ref.read(clockProvider).now())) {
+      ref.read(todayDateProvider.notifier).refresh();
       return;
     }
 
@@ -57,6 +63,7 @@ class _SitOutControlState extends ConsumerState<SitOutControl> {
       _busy = true;
       _error = null;
     });
+    updateKeepAlive();
     try {
       final confirmed = await showFsDialog<bool>(
         context,
@@ -90,12 +97,16 @@ class _SitOutControlState extends ConsumerState<SitOutControl> {
         };
       });
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+        updateKeepAlive();
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final colors = FsColors.of(context);
     final view = widget.view;
     // Clear a previous result at the source change. A save that finishes
@@ -111,17 +122,16 @@ class _SitOutControlState extends ConsumerState<SitOutControl> {
     final history = view.sitOut;
     final active = history?.activeOn(view.date);
     final blocked = history?.blockOn(view.date);
-    final message =
-        _error ??
-        switch (blocked) {
-          SitOutBlock.backToBack =>
-            'Take at least one ordinary day between sit-outs.',
-          SitOutBlock.limit =>
-            'You have already started two sit-outs in the last 90 days.',
-          SitOutBlock.earlierDate =>
-            'The phone’s date is earlier than your last sit-out change.',
-          _ => null,
-        };
+    final blockMessage = switch (blocked) {
+      SitOutBlock.backToBack =>
+        'Take at least one ordinary day between sit-outs.',
+      SitOutBlock.limit =>
+        'You have already started two sit-outs in the last 90 days.',
+      SitOutBlock.earlierDate =>
+        'The phone’s date is earlier than your last sit-out change.',
+      _ => null,
+    };
+    final message = blockMessage ?? _error;
     if (history == null && !view.sitOutReadFailed) {
       return const SizedBox.shrink();
     }
@@ -185,7 +195,7 @@ class _SitOutControlState extends ConsumerState<SitOutControl> {
             child: Text(
               message,
               style: FsText.body.copyWith(
-                color: _error == null ? colors.textMuted : colors.danger,
+                color: blockMessage != null ? colors.textMuted : colors.danger,
               ),
             ),
           ),
