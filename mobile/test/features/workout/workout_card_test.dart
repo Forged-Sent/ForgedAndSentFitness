@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -193,8 +194,9 @@ void main() {
                   find.ancestor(of: next, matching: find.byType(IconButton)),
                 )
                 .onPressed ==
-            null)
+            null) {
           break;
+        }
         await tester.tap(next);
         await tester.pumpAndSettle();
       }
@@ -400,6 +402,166 @@ void main() {
       expect(controller.value, Matrix4.identity());
     },
   );
+
+  for (final size in [const Size(800, 280), const Size(390, 844)]) {
+    testWidgets(
+      'card touch bounds keep a drag and fling on the image at $size',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.reset);
+        await openMultiLiftCard(tester, () async => catalog);
+        final viewer = find.byType(InteractiveViewer);
+        final image = find.byKey(const ValueKey('fs-card-image'));
+        final slider = find.byType(Slider);
+        final bounds = tester.getRect(viewer);
+        final original = tester.getRect(image);
+        tester.widget<Slider>(slider).onChanged!(4);
+        await tester.pumpAndSettle();
+
+        void expectVisible() {
+          final painted = tester.getRect(image);
+          expect(
+            painted.overlaps(bounds),
+            isTrue,
+            reason: '$painted vs $bounds',
+          );
+          if (painted.width < bounds.width) {
+            expect(painted.center.dx, closeTo(bounds.center.dx, 0.01));
+          } else {
+            expect(painted.left, lessThanOrEqualTo(bounds.left + 0.01));
+            expect(painted.right, greaterThanOrEqualTo(bounds.right - 0.01));
+          }
+          if (painted.height < bounds.height) {
+            expect(painted.center.dy, closeTo(bounds.center.dy, 0.01));
+          } else {
+            expect(painted.top, lessThanOrEqualTo(bounds.top + 0.01));
+            expect(painted.bottom, greaterThanOrEqualTo(bounds.bottom - 0.01));
+          }
+        }
+
+        // Swipe repeatedly toward the letterbox margin.
+        final swipe = size.width > size.height
+            ? const Offset(310, 0)
+            : const Offset(0, 290);
+        for (var i = 0; i < 4; i++) {
+          await tester.timedDrag(
+            viewer,
+            swipe,
+            const Duration(milliseconds: 750),
+          );
+          await tester.pumpAndSettle();
+        }
+        expectVisible();
+        for (final delta in [-swipe, swipe]) {
+          await tester.fling(viewer, delta, 7000);
+          await tester.pump(const Duration(milliseconds: 150));
+          expectVisible();
+          await tester.pumpAndSettle();
+          expectVisible();
+        }
+        expect(tester.widget<Slider>(slider).value, 4);
+        await tester.tap(find.byTooltip('Reset zoom'));
+        await tester.pumpAndSettle();
+        expect(tester.widget<Slider>(slider).value, 1);
+        expect(tester.getRect(image), original);
+      },
+    );
+  }
+
+  testWidgets('card touch bounds keep a pinch on the card and zoom back out', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 280);
+    addTearDown(tester.view.reset);
+    await openMultiLiftCard(tester, () async => catalog);
+    final viewer = find.byType(InteractiveViewer);
+    final image = find.byKey(const ValueKey('fs-card-image'));
+    final slider = find.byType(Slider);
+    final center = tester.getCenter(viewer);
+    final original = tester.getRect(image);
+    Future<void> pinch(double start, double end) async {
+      final a = await tester.startGesture(center - Offset(start, 0));
+      final b = await tester.startGesture(center + Offset(start, 0));
+      for (var i = 1; i <= 8; i++) {
+        final distance = Offset(start + (end - start) * i / 8, 0);
+        await a.moveTo(center - distance);
+        await b.moveTo(center + distance);
+        await tester.pump(const Duration(milliseconds: 80));
+        expect(tester.getCenter(image).dx, closeTo(center.dx, 0.01));
+      }
+      await a.up();
+      await b.up();
+      await tester.pumpAndSettle();
+    }
+
+    await pinch(12, 180);
+    expect(tester.widget<Slider>(slider).value, closeTo(4, 0.01));
+    await pinch(180, 12);
+    expect(tester.widget<Slider>(slider).value, closeTo(1, 0.01));
+    expect(tester.getRect(image), original);
+  });
+
+  for (final (adjustment, signal) in [
+    ('keyboard', null),
+    (null, PointerDeviceKind.mouse),
+    ('keyboard', PointerDeviceKind.mouse),
+    ('slider', PointerDeviceKind.mouse),
+    (null, PointerDeviceKind.trackpad),
+  ]) {
+    final controls = [
+      adjustment,
+      signal?.name,
+    ].whereType<String>().join(' then ');
+    testWidgets('card touch bounds stop inertia on $controls input', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      await openMultiLiftCard(tester, () async => catalog);
+      final viewer = find.byType(InteractiveViewer);
+      final image = find.byKey(const ValueKey('fs-card-image'));
+      final slider = find.byType(Slider);
+      tester.widget<Slider>(slider).onChanged!(4);
+      await tester.pumpAndSettle();
+      await tester.fling(viewer, const Offset(-140, 0), 3400);
+      await tester.pump(const Duration(milliseconds: 16));
+      if (adjustment == 'keyboard') {
+        await tester.sendKeyEvent(LogicalKeyboardKey.minus);
+      } else if (adjustment == 'slider') {
+        tester.widget<Slider>(slider).onChanged!(3.5);
+      }
+      await tester.pump();
+      final initial = adjustment == null ? 4.0 : 3.5;
+      expect(tester.widget<Slider>(slider).value, initial);
+      if (signal != null) {
+        final before = tester.getCenter(image);
+        await tester.sendEventToBinding(
+          PointerScrollEvent(
+            kind: signal,
+            position: tester.getCenter(viewer),
+            scrollDelta: const Offset(0, 25),
+          ),
+        );
+        await tester.pump();
+        if (signal == PointerDeviceKind.mouse) {
+          expect(tester.widget<Slider>(slider).value, lessThan(initial));
+        } else {
+          expect(tester.getCenter(image).dy, lessThan(before.dy));
+        }
+      }
+      final adjusted = tester.getCenter(image);
+      final zoom = tester.widget<Slider>(slider).value;
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(image), offsetMoreOrLessEquals(adjusted));
+      expect(tester.widget<Slider>(slider).value, zoom);
+      await tester.drag(viewer, const Offset(110, 0));
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(image).dx, greaterThan(adjusted.dx));
+    });
+  }
 
   Future<void> pan(
     WidgetTester tester,
@@ -979,14 +1141,16 @@ void main() {
         workouts.failHistoryReads = source == 'history';
         final assets = [
           workoutLibraryProvider.overrideWith((ref) async {
-            if (failed && source == 'plan')
+            if (failed && source == 'plan') {
               throw StateError('synthetic private details');
+            }
             return library;
           }),
           workoutCardCatalogProvider.overrideWith((ref) async {
             catalogReads++;
-            if (failed && source == 'catalog')
+            if (failed && source == 'catalog') {
               throw StateError('synthetic private details');
+            }
             return catalog;
           }),
         ];

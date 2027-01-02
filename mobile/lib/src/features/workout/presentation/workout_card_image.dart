@@ -170,14 +170,70 @@ class _CardPainter extends CustomPainter {
       old.page != page || colors != old.colors;
 }
 
+/// InteractiveViewer includes the empty margins around the fitted card.
+/// Bound every transform, including each tick of a fling, to the paint.
+class _CardController extends TransformationController {
+  _CardController(this.viewport, this.fitted);
+
+  final Size viewport;
+  final Size fitted;
+  bool _acceptGesture = false;
+
+  void beginGesture(ScaleStartDetails _) => _acceptGesture = true;
+
+  void endGesture(ScaleEndDetails details) {
+    // Wheel and trackpad signals finish synchronously, with no velocity.
+    // InteractiveViewer may still tick an older fling after that signal.
+    if (details.velocity.pixelsPerSecond == Offset.zero &&
+        details.scaleVelocity == 0) {
+      _acceptGesture = false;
+    }
+  }
+
+  @override
+  set value(Matrix4 next) {
+    if (_acceptGesture) super.value = _bounded(next);
+  }
+
+  Matrix4 _bounded(Matrix4 next) {
+    final scale = next.getMaxScaleOnAxis();
+    double bound(double view, double extent, double translation) {
+      final center = view * (1 - scale) / 2;
+      final room = (extent * scale - view).clamp(0.0, double.infinity) / 2;
+      return translation.clamp(center - room, center + room);
+    }
+
+    final dx = next.entry(0, 3);
+    final dy = next.entry(1, 3);
+    final x = bound(viewport.width, fitted.width, dx);
+    final y = bound(viewport.height, fitted.height, dy);
+    return x == dx && y == dy
+        ? next
+        : (next.clone()
+            ..setEntry(0, 3, x)
+            ..setEntry(1, 3, y));
+  }
+
+  void move(double scale, [Offset shift = Offset.zero]) {
+    // A key, slider or page change supersedes any outstanding fling.
+    _acceptGesture = false;
+    final translation = viewport.center(Offset.zero) * (1 - scale) + shift;
+    super.value = _bounded(
+      Matrix4.identity()
+        ..setEntry(0, 0, scale)
+        ..setEntry(1, 1, scale)
+        ..setEntry(0, 3, translation.dx)
+        ..setEntry(1, 3, translation.dy),
+    );
+  }
+}
+
 class _WorkoutCardImageState extends State<WorkoutCardImage> {
   final _zoom = ValueNotifier(1.0);
-  late TransformationController _tc = TransformationController()
+  late _CardController _tc = _CardController(Size.zero, Size.zero)
     ..addListener(_syncZoom);
   late List<_Page> _pagesOfCard;
   int _index = 0;
-  Size _size = Size.zero;
-  Size _fitted = Size.zero;
   bool _picking = false;
   int _generation = 0;
   final _focus = FocusNode();
@@ -216,7 +272,7 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
         _generation++;
         _index = 0;
         _picking = false;
-        _tc.value = Matrix4.identity();
+        _tc.move(1);
       }
     }
   }
@@ -241,7 +297,7 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
     if (!_canUse(generation) || _picking) return;
     final next = _index + delta;
     if (next < 0 || next >= _pagesOfCard.length) return;
-    _tc.value = Matrix4.identity();
+    _tc.move(1);
     setState(() => _index = next);
   }
 
@@ -258,7 +314,7 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
 
   void _closePicker(int generation, {int? page}) {
     if (!_canUse(generation) || !_picking) return;
-    if (page != null) _tc.value = Matrix4.identity();
+    if (page != null) _tc.move(1);
     setState(() {
       _picking = false;
       if (page != null) _index = page;
@@ -317,24 +373,22 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
   void _resize(Size viewport, Size card) {
     if (viewport.isEmpty) return;
     final fitted = applyBoxFit(BoxFit.contain, card, viewport).destination;
-    if (_size == viewport && _fitted == fitted) return;
-    final oldCenter = _size.center(Offset.zero);
-    final oldFitted = _fitted;
-    _size = viewport;
-    _fitted = fitted;
-    if (oldFitted.isEmpty || _tc.value.isIdentity()) return;
+    if (_tc.viewport == viewport && _tc.fitted == fitted) return;
 
     // Preserve the point on the painted image, not on its outer margins.
     // Give the resized viewer its own transform before its first paint. The
     // previous viewer may still have a running fling until it is unmounted.
     final previous = _tc..removeListener(_syncZoom);
-    final shift = (oldCenter - previous.toScene(oldCenter)).scale(
-      fitted.width / oldFitted.width,
-      fitted.height / oldFitted.height,
-    );
-    final scale = _zoom.value;
-    _tc = TransformationController(_transform(scale, shift * scale))
-      ..addListener(_syncZoom);
+    _tc = _CardController(viewport, fitted);
+    if (!previous.fitted.isEmpty && !previous.value.isIdentity()) {
+      final oldCenter = previous.viewport.center(Offset.zero);
+      final shift = (oldCenter - previous.toScene(oldCenter)).scale(
+        fitted.width / previous.fitted.width,
+        fitted.height / previous.fitted.height,
+      );
+      _tc.move(_zoom.value, shift * _zoom.value);
+    }
+    _tc.addListener(_syncZoom);
     WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
   }
 
@@ -346,24 +400,10 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
   }) {
     if (!_canUse(generation) || _picking) return;
     final s = (zoom ?? _zoom.value + zoomBy).clamp(1.0, 4.0);
-    final c = _size.center(Offset.zero);
+    final c = _tc.viewport.center(Offset.zero);
     // Keep the scene point under the centre, including after a touch pan.
     final shift = (c - _tc.toScene(c)) * s + pan.scale(c.dx, c.dy);
-    _tc.value = _transform(s, shift);
-  }
-
-  Matrix4 _transform(double s, Offset shift) {
-    // FittedBox can leave margins. Stop at the painted card's edges.
-    double translation(double viewport, double extent, double delta) {
-      final room = (extent * s - viewport).clamp(0.0, double.infinity) / 2;
-      return viewport * (1 - s) / 2 + delta.clamp(-room, room);
-    }
-
-    return Matrix4.identity()
-      ..setEntry(0, 0, s)
-      ..setEntry(1, 1, s)
-      ..setEntry(0, 3, translation(_size.width, _fitted.width, shift.dx))
-      ..setEntry(1, 3, translation(_size.height, _fitted.height, shift.dy));
+    _tc.move(s, shift);
   }
 
   @override
@@ -436,6 +476,8 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
                           child: InteractiveViewer(
                             key: ValueKey((_index, _tc)),
                             transformationController: _tc,
+                            onInteractionStart: _tc.beginGesture,
+                            onInteractionEnd: _tc.endGesture,
                             maxScale: 4,
                             child: SizedBox.expand(
                               child: FittedBox(
