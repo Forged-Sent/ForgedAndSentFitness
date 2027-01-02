@@ -14,6 +14,7 @@ import 'package:forged_and_sent/src/features/today/domain/completion_event.dart'
 import 'package:forged_and_sent/src/features/today/domain/first_orders.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
+import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
@@ -55,6 +56,67 @@ class _SummaryStore extends TestWorkoutRepository {
   }
 }
 
+enum _TrainingRead { plan, weekOrder, session }
+
+class _TrainingReadStore extends TestWorkoutRepository {
+  _TrainingReadStore(super.days, this.source);
+
+  final _TrainingRead source;
+  final owners = <String>[];
+  bool fail = true;
+
+  Stream<T> _read<T>(
+    _TrainingRead reading,
+    String ownerId,
+    Stream<T> Function() read,
+  ) {
+    if (source != reading) return read();
+    owners.add(ownerId);
+    return fail
+        ? Stream<T>.error(StateError('Temporary read failure'))
+        : read();
+  }
+
+  @override
+  Stream<WorkoutPlan?> watchPlan(String ownerId) =>
+      _read(_TrainingRead.plan, ownerId, () => super.watchPlan(ownerId));
+
+  @override
+  Stream<WeekOrder?> watchWeekOrder(String ownerId, LocalDate monday) => _read(
+    _TrainingRead.weekOrder,
+    ownerId,
+    () => super.watchWeekOrder(ownerId, monday),
+  );
+
+  @override
+  Stream<WorkoutSession?> watchSession(String ownerId, LocalDate day) => _read(
+    _TrainingRead.session,
+    ownerId,
+    () => super.watchSession(ownerId, day),
+  );
+}
+
+({LocalStore store, _TrainingReadStore workouts}) _withTrainingRead(
+  String owner,
+  _TrainingRead source,
+) {
+  final base = testStore(
+    settings: MemorySettingsRepository(firstOrdersGone: false),
+  );
+  final workouts = _TrainingReadStore(base.days, source);
+  return (
+    store: LocalStore(
+      ownerId: owner,
+      days: base.days,
+      journal: base.journal,
+      settings: base.settings,
+      workouts: workouts,
+      close: base.close,
+    ),
+    workouts: workouts,
+  );
+}
+
 LocalStore _withSummaries(
   String owner, {
   WorkoutSummary? summary,
@@ -75,6 +137,65 @@ LocalStore _withSummaries(
 
 void main() {
   setUpAll(loadAppFonts);
+
+  for (final source in _TrainingRead.values) {
+    testWidgets(
+      'an open First orders retries a failed ${source.name} read on return',
+      (tester) async {
+        final (:store, :workouts) = _withTrainingRead('local-test', source);
+        await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+        expect(_checked(tester, FirstOrder.devotional), isFalse);
+        expect(_step(FirstOrder.workout), findsNothing);
+        expect(workouts.owners, isNotEmpty);
+
+        final failedReads = workouts.owners.length;
+        await tester.pump();
+        await tester.pump();
+        expect(workouts.owners, hasLength(failedReads));
+
+        await openTab(tester, 'Walk');
+        workouts.fail = false;
+        await openTab(tester, 'Today');
+        expect(_checked(tester, FirstOrder.workout), isFalse);
+        expect(workouts.owners.length, greaterThan(failedReads));
+        expect(workouts.owners.toSet(), {store.ownerId});
+        expect(
+          await tester.runAsync(
+            () => store.settings.watchFirstOrdersGone().first,
+          ),
+          isFalse,
+        );
+
+        // He still has no plan. Its default training day is a settled answer.
+        final recoveredReads = workouts.owners.length;
+        await openTab(tester, 'Walk');
+        await openTab(tester, 'Today');
+        expect(workouts.owners, hasLength(recoveredReads));
+        expect(_checked(tester, FirstOrder.workout), isFalse);
+      },
+    );
+  }
+
+  testWidgets('a failed training read does not follow a store switch', (
+    tester,
+  ) async {
+    final first = _withTrainingRead('store-a', _TrainingRead.plan);
+    final second = _withTrainingRead('store-b', _TrainingRead.plan);
+    second.workouts.fail = false;
+    final clock = TestClock(liftingEvening);
+    await pumpApp(tester, store: first.store, clock: clock);
+    expect(_step(FirstOrder.workout), findsNothing);
+    await openTab(tester, 'Walk');
+
+    await pumpApp(tester, store: second.store, clock: clock);
+    final firstReads = first.workouts.owners.length;
+    await openTab(tester, 'Today');
+
+    expect(_checked(tester, FirstOrder.workout), isFalse);
+    expect(first.workouts.owners, hasLength(firstReads));
+    expect(first.workouts.owners.toSet(), {first.store.ownerId});
+    expect(second.workouts.owners, [second.store.ownerId]);
+  });
 
   for (final sameOwner in [false, true]) {
     testWidgets(

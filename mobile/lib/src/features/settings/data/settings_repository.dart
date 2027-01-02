@@ -8,7 +8,7 @@ import '../../../storage/app_database.dart';
 import '../../today/domain/sit_out.dart';
 import '../domain/appearance.dart';
 
-/// Device-only settings and things the app remembers.
+/// Choices and remembered state kept on this device.
 abstract interface class SettingsRepository {
   /// Whether what is set here is still there after the app is closed.
   bool get durable;

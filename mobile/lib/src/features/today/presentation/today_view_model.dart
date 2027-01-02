@@ -374,6 +374,11 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     // another day's.
     final training = ref.watch(canTrainTodayProvider);
     final canTrain = training.isLoading ? null : training.value;
+    if (today == ref.read(todayDateProvider)) {
+      _trainingUnreadOn = !training.isLoading && canTrain == null
+          ? today
+          : null;
+    }
     // Every workout he finished, on any day, also one that checked no box.
     // Null while that is still being read or cannot be read: Today does not
     // wait for it, and is worked out again when it arrives.
@@ -641,6 +646,9 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
   /// again when he is back on Today.
   bool _askAgain = false;
 
+  /// The day whose training availability could not be read.
+  LocalDate? _trainingUnreadOn;
+
   /// Asks for his plan before Today waits for anything else. Train makes him
   /// one as soon as he opens it, and a new man may open it before the app has
   /// worked out that he is new: that plan must not make him an old hand.
@@ -650,6 +658,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
       _newMan = null;
       _planUnreadOn = null;
       _askAgain = false;
+      _trainingUnreadOn = null;
       _ordersDone = false;
     }
     if (_firstPlan != null) return;
@@ -689,8 +698,22 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
         (unreadOn != null && plan == WorkoutPlan.startingFor(unreadOn));
   }
 
-  /// Asks again for what [_askAgain] says could not be read or kept.
+  /// Retries First orders reads or writes when Today is visible again.
   void askAgainForFirstOrders() {
+    if (!identical(_firstPlanFrom, ref.read(localStoreProvider))) return;
+    final unreadOn = _trainingUnreadOn;
+    if (unreadOn != null && unreadOn == ref.read(todayDateProvider)) {
+      _trainingUnreadOn = null;
+      // Reading availability again would reuse any failed dependency.
+      final monday = mondayOf(unreadOn);
+      ref.invalidate(storedPlanProvider);
+      ref.invalidate(workoutLibraryProvider);
+      ref.invalidate(storedWeekOrderProvider(monday));
+      for (var offset = 0; offset < 7; offset++) {
+        ref.invalidate(sessionForDayProvider(monday.addDays(offset)));
+      }
+      ref.invalidate(canTrainTodayProvider);
+    }
     if (!_askAgain) return;
     _askAgain = false;
     if (_planUnreadOn != null && _newMan == null) {

@@ -583,7 +583,7 @@
       "type": "decision",
       "label": "Today's remaining cards and boxes: a proposed section of FNS-002, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed section of FNS-002 for the cards and boxes S1 left out. First orders, grace after a missed day and what a full day does are decided and built. The My Creed box, habits of his own and sitting out a week are decided and not built. Choice B applies to both the Sabbath weigh-in box and the local photo card. Both await implementation. Proposed without a question: the Stand Firm creed card, from bundled scripture under Q7. Nothing in it reaches a group read or a sync; the phone's own backup copies it, as it copies the journal. Hydrate and Calories are FNS-011's, Rally Call FNS-012's, Steps c-steps'. The proposed section still needs approval.",
+      "detail": "Proposed section of FNS-002 for the cards and boxes S1 left out. First orders, two private habits, grace after a missed day and what a full day does are decided and built. The My Creed box and sitting out a week are decided and not built. Choice B applies to both the Sabbath weigh-in box and the local photo card. Both await implementation. Proposed without a question: the Stand Firm creed card, from bundled scripture under Q7. Nothing in it reaches a group read or a sync; the phone's own backup copies it, as it copies the journal. Hydrate and Calories are FNS-011's, Rally Call FNS-012's, Steps c-steps'. The proposed section still needs approval.",
       "prompts": [
         "p17",
         "p15"
@@ -1409,7 +1409,7 @@
       "type": "decision",
       "label": "Whether a deleted entry's words leave the app's files at once",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: overwrite freed space and empty the write-ahead file after a delete, finished at the next start if held up; leave it and say so; or encrypt the journal now and rewrite the file. Flash storage below the files is beyond any choice.",
+      "detail": "Decided 2026-12-26, choice A: overwrite the space a delete frees. The app keeps no write-ahead file, so there is none to empty. Flash storage below the files is beyond any choice.",
       "prompts": [
         "p17"
       ],
@@ -2558,10 +2558,19 @@
         },
         {
           "label": "'Your two' habits",
-          "state": "remaining",
+          "state": "built",
           "blockedBy": [
-            "c-today",
             "c-today-habits"
+          ],
+          "note": "Choice A of the record, decided on 2026-12-26. The two optional habits count only in his personal ring.",
+          "work": [
+            "Today's remaining cards and boxes: proposed section of FNS-002"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/today/your_two_test.dart",
+              "contains": "personal habits change only the ring and survive a SQLite reopen"
+            }
           ]
         },
         {
@@ -5150,8 +5159,8 @@
       "group": "walk",
       "availability": "implemented",
       "outcome": "Read his private journal entries and open or start one.",
-      "gap": "The Walk tab opens on the journal. Tags, the prayer tabs, search, 'On this day', the saved card and export are not built, and the journal stays on the phone, unencrypted (Q8). They are a proposed section of FNS-003 with seven open records.",
-      "nextAction": "Answer the seven open records of the proposed journal section (tags and prayers, export, deleted words, the Sabbath self-check, 'On this day', the landing after a save, 'Write about this workout'), then approve the section or change it.",
+      "gap": "The Walk tab opens on the journal. Tags, the prayer tabs, search, 'On this day', the saved card and export are not built, and the app does not send the private journal to a server. It is unencrypted (Q8) and may appear in phone backups. FNS-003 describes the proposed features. Deletion overwrites newly freed database space. Cleanup of older copies can require a retry.",
+      "nextAction": "Build the remaining decided journal features, including the preview before sharing the Sabbath self-check, and review the proposed section for approval.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -5484,11 +5493,13 @@
           ]
         },
         {
-          "label": "What stays on disk after a delete",
-          "state": "remaining",
-          "blockedBy": [
-            "c-journal",
-            "c-journal-deleted"
+          "label": "Deleted words are overwritten in the app's files",
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/deleted_words_test.dart",
+              "contains": "the words of a deleted entry, its question, and what it said before "
+            }
           ]
         },
         {
