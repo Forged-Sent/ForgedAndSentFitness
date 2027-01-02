@@ -123,7 +123,7 @@ void main() {
       await _open(tester);
 
       final launcher = _button(_jumpLabel);
-      expect(tester.getSemantics(launcher).label, 'Jump to season');
+      expect(tester.getSemantics(launcher).label, 'Seasons, jump to season');
       expect(
         tester
             .getSemantics(launcher)
@@ -131,8 +131,11 @@ void main() {
             .hasAction(SemanticsAction.tap),
         isTrue,
       );
-      _buttonFocus(tester, launcher).requestFocus();
-      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(_buttonFocus(tester, launcher).hasPrimaryFocus, isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
 
@@ -165,6 +168,49 @@ void main() {
     } finally {
       semantics.dispose();
     }
+  });
+
+  testWidgets('Tab order stays stable while the week grid scrolls', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _open(tester, current: 23);
+    expect(_week(1).hitTestable(), findsNothing);
+    expect(_week(23).hitTestable(), findsOneWidget);
+
+    final controls = {
+      for (var week = 1; week <= 52; week++) 'Week $week': _week(week),
+      'Cancel': _button('Cancel'),
+      _jumpLabel: _button(_jumpLabel),
+    };
+    final focusNodes = controls.map(
+      (label, button) => MapEntry(label, _buttonFocus(tester, button)),
+    );
+
+    Future<void> expectTabOrder(
+      Iterable<String> order, {
+      bool reverse = false,
+    }) async {
+      if (reverse) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      try {
+        for (final label in order) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pumpAndSettle();
+          final focused = focusNodes.entries
+              .where((control) => control.value.hasPrimaryFocus)
+              .map((control) => control.key);
+          expect(focused, [label]);
+          expect(controls[label]!.hitTestable(), findsOneWidget);
+        }
+      } finally {
+        if (reverse) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      }
+    }
+
+    await expectTabOrder(controls.keys);
+    await expectTabOrder(['Week 1']);
+    await expectTabOrder(controls.keys.toList().reversed, reverse: true);
   });
 
   testWidgets('covered and closed pickers ignore stale controls', (

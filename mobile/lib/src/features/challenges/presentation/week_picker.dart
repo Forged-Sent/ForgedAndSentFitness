@@ -27,6 +27,24 @@ class _WeekPicker extends StatefulWidget {
 }
 
 class _WeekPickerState extends State<_WeekPicker> {
+  final _traversal = WidgetOrderTraversalPolicy(
+    requestFocusCallback:
+        (node, {alignmentPolicy, alignment, duration, curve}) {
+          final target = node.context;
+          if (target == null) return;
+          node.requestFocus();
+          // The next control can be above or below the viewport after a jump,
+          // manual scroll, or wrap to the other end of the tab order.
+          Scrollable.ensureVisible(
+            target,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+          );
+          Scrollable.ensureVisible(
+            target,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          );
+        },
+  );
   final _selected = GlobalKey();
   final _seasons = <String, List<ChallengeWeek>>{};
   final _headings = <String, GlobalKey>{};
@@ -97,83 +115,94 @@ class _WeekPickerState extends State<_WeekPicker> {
   Widget build(BuildContext context) {
     // Build all 52 choices to reveal a week or season without estimating
     // the height of scaled text. Keep the jump action outside that scroll.
-    return SafeArea(
-      top: false,
-      left: false,
-      right: false,
-      child: Column(
-        children: [
-          Expanded(
-            child: FsDialog(
-              title: 'Choose a week',
-              children: [
-                for (final season in _seasons.entries) ...[
-                  const SizedBox(height: 16),
-                  Focus(
-                    skipTraversal: true,
-                    child: Semantics(
-                      key: _headings[season.key],
-                      header: true,
-                      child: FsLabelCaps(
-                        season.key,
-                        color: FsColors.of(context).accent,
+    return FocusTraversalGroup(
+      policy: _traversal,
+      child: Focus(
+        // Start traversal inside the group without moving the selected week.
+        autofocus: true,
+        skipTraversal: true,
+        includeSemantics: false,
+        child: SafeArea(
+          top: false,
+          left: false,
+          right: false,
+          child: Column(
+            children: [
+              Expanded(
+                child: FsDialog(
+                  title: 'Choose a week',
+                  children: [
+                    for (final season in _seasons.entries) ...[
+                      const SizedBox(height: 16),
+                      Focus(
+                        skipTraversal: true,
+                        child: Semantics(
+                          key: _headings[season.key],
+                          header: true,
+                          child: FsLabelCaps(
+                            season.key,
+                            color: FsColors.of(context).accent,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final week in season.value)
+                            ConstrainedBox(
+                              key: week.number == widget.current
+                                  ? _selected
+                                  : null,
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              child: FsButton.mini(
+                                key: ValueKey<String>(
+                                  'fs-guide-week-${week.number}',
+                                ),
+                                label: '${week.number}',
+                                selected: week.number == widget.current,
+                                semanticLabel:
+                                    'Week ${week.number}, ${week.seasonName}',
+                                onPressed: () => _close(week.number),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                  actions: [FsButton.ghost(label: 'Cancel', onPressed: _close)],
+                ),
+              ),
+              if (_seasons.length > 1)
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      FsSpacing.page,
+                      0,
+                      FsSpacing.page,
+                      FsSpacing.page,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 360),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: FsButton(
+                          label: 'Seasons',
+                          semanticLabel: 'Seasons, jump to season',
+                          onPressed: _jumpToSeason,
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final week in season.value)
-                        ConstrainedBox(
-                          key: week.number == widget.current ? _selected : null,
-                          constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
-                          ),
-                          child: FsButton.mini(
-                            key: ValueKey<String>(
-                              'fs-guide-week-${week.number}',
-                            ),
-                            label: '${week.number}',
-                            selected: week.number == widget.current,
-                            semanticLabel:
-                                'Week ${week.number}, ${week.seasonName}',
-                            onPressed: () => _close(week.number),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ],
-              actions: [FsButton.ghost(label: 'Cancel', onPressed: _close)],
-            ),
+                ),
+            ],
           ),
-          if (_seasons.length > 1)
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  FsSpacing.page,
-                  0,
-                  FsSpacing.page,
-                  FsSpacing.page,
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 360),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FsButton(
-                      label: 'Seasons',
-                      semanticLabel: 'Jump to season',
-                      onPressed: _jumpToSeason,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }
