@@ -70,6 +70,18 @@ class _Page {
     lines.add((text: text, style: style, top: y));
     y += heightOf(text, style);
   }
+
+  bool sameLayoutAs(_Page other) =>
+      height == other.height &&
+      listEquals(starts, other.starts) &&
+      lines.length == other.lines.length &&
+      lines.indexed.every((item) {
+        final (index, line) = item;
+        final previous = other.lines[index];
+        return line.text == previous.text &&
+            line.top == previous.top &&
+            line.style.compareTo(previous.style) != RenderComparison.layout;
+      });
 }
 
 List<_Page> _pages(WorkoutCard card, FsColors colors) {
@@ -195,11 +207,7 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
       }
       final same =
           next.length == _pagesOfCard.length &&
-          next.asMap().entries.every(
-            (p) =>
-                listEquals(p.value.lines, _pagesOfCard[p.key].lines) &&
-                listEquals(p.value.starts, _pagesOfCard[p.key].starts),
-          );
+          next.indexed.every((p) => p.$2.sameLayoutAs(_pagesOfCard[p.$1]));
       _pagesOfCard = next;
       if (!same) {
         _generation++;
@@ -315,7 +323,7 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
     final n = _pagesOfCard.length;
     final generation = _generation;
     final colors = FsColors.of(context);
-    return CallbackShortcuts(
+    final controls = CallbackShortcuts(
       bindings: {
         if (_picking)
           const SingleActivator(LogicalKeyboardKey.escape): () =>
@@ -446,6 +454,13 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
                 ],
               ),
       ),
+    );
+    return PopScope<void>(
+      canPop: !_picking,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closePicker(generation);
+      },
+      child: controls,
     );
   }
 }

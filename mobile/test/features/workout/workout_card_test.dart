@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/app/shell_destinations.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
+import 'package:forged_and_sent/src/design/fs_theme.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_card_catalog_provider.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_card_sheet.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
@@ -300,10 +301,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(second, findsOneWidget);
       expect(tester.widget<Slider>(find.byType(Slider)).value, 2);
-      // An open list of lifts must not outlive the store it was read from.
       await tester.tap(find.byTooltip('Jump to lift'));
       await tester.pumpAndSettle();
       expect(find.textContaining('7. Barbell Back Squat'), findsOneWidget);
+      final close = find.byType(CloseButton);
+      final oldClose = tester.widget<CloseButton>(close).onPressed!;
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('fs-view-workout-card')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Jump to lift'));
+      oldClose();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('7. Barbell Back Squat'), findsOneWidget);
+
+      // An open list of lifts must not outlive the store it was read from.
       container.updateOverrides([
         localStoreProvider.overrideWithValue(testStore()),
         workoutLibraryProvider.overrideWith((ref) async => library),
@@ -419,6 +433,96 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
     expect(second, findsOneWidget);
+  });
+
+  testWidgets('recoloring a refreshed card keeps its page, zoom and picker', (
+    tester,
+  ) async {
+    WorkoutCard card() => project(
+      _session([
+        _exercise('l1', 'Back Squat', [
+          for (var s = 0; s < 30; s++) _set(s, amount: s + 1, weight: 85),
+        ]),
+      ]),
+    )!;
+    Future<void> show(ThemeMode mode) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: FsTheme.light,
+          darkTheme: FsTheme.dark,
+          themeMode: mode,
+          themeAnimationDuration: Duration.zero,
+          home: Scaffold(body: WorkoutCardImage(card: card())),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final second = find.bySemanticsLabel(RegExp('Page 2 of'));
+    final slider = find.byType(Slider);
+    await show(ThemeMode.dark);
+    await tester.tap(find.byTooltip('Next page'));
+    await tester.pumpAndSettle();
+    tester.widget<Slider>(slider).onChanged!(2);
+    await tester.pumpAndSettle();
+
+    await show(ThemeMode.light);
+    expect(second, findsOneWidget);
+    expect(tester.widget<Slider>(slider).value, 2);
+    await tester.tap(find.byTooltip('Jump to lift'));
+    await tester.pumpAndSettle();
+
+    await show(ThemeMode.dark);
+    expect(find.text('Jump to lift'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(second, findsOneWidget);
+    expect(tester.widget<Slider>(slider).value, 2);
+  });
+
+  testWidgets('system Back closes the lift picker before the card route', (
+    tester,
+  ) async {
+    final card = project(
+      _session([
+        _exercise('l1', 'Back Squat', [
+          for (var s = 0; s < 30; s++) _set(s, amount: s + 1, weight: 85),
+        ]),
+      ]),
+    )!;
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigator,
+        home: const Scaffold(body: Text('Workout summary')),
+      ),
+    );
+    unawaited(
+      navigator.currentState!.push<void>(
+        MaterialPageRoute(
+          builder: (_) => Scaffold(body: WorkoutCardImage(card: card)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Next page'));
+    await tester.pumpAndSettle();
+    tester.widget<Slider>(find.byType(Slider)).onChanged!(2);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Jump to lift'));
+    await tester.pumpAndSettle();
+    expect(find.text('Jump to lift'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Jump to lift'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('Page 2 of')), findsOneWidget);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 2);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(WorkoutCardImage), findsNothing);
+    expect(find.text('Workout summary'), findsOneWidget);
   });
 
   testWidgets('an old list of lifts retires when its card does', (

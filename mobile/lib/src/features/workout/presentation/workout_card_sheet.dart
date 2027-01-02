@@ -83,7 +83,9 @@ class WorkoutCardButton extends ConsumerWidget {
                           CloseButton(
                             onPressed: () {
                               if (_isTopCardRoute(context)) {
-                                Navigator.of(context).maybePop();
+                                // Header Close dismisses the preview even
+                                // when system Back would close its picker.
+                                Navigator.of(context).pop();
                               }
                             },
                           ),
