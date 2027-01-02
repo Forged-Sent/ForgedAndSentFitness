@@ -4553,6 +4553,35 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('a replacement store with the same workout never borrows '
+        'the first store’s records during a slow read', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await lastWeek(tester, app);
+      await squat(tester, '140');
+      await showOnWorkoutPage(tester, mark);
+      expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+      expect(find.text('Day total 700 lb, was 675 lb'), findsOneWidget);
+
+      // Same local owner and selected workout, but no earlier history.
+      final finished = (await app.savedSession(tester, _monday))!;
+      final replacement = testStore();
+      final workouts = replacement.workouts as TestWorkoutRepository;
+      await tester.runAsync(() => workouts.storeOtherWorkout(finished));
+      final gate = workouts.historyGate = Completer<void>();
+      await pumpApp(tester, store: replacement, clock: app.clock);
+      expect(lockedSummary, findsOneWidget);
+      expect(mark, findsNothing);
+      expect(find.text('Volume PR'), findsNothing);
+      expect(find.text('Heaviest set 140 lb, was 135 lb'), findsNothing);
+      expect(find.text('Day total 700 lb, was 675 lb'), findsNothing);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(lockedSummary, findsOneWidget);
+      expect(mark, findsNothing);
+      expect(find.text('Volume PR'), findsNothing);
+    });
+
     testWidgets(
       'a second workout on the day does not move the record to another summary',
       (tester) async {
@@ -4582,8 +4611,10 @@ void main() {
             ]),
           ],
         );
+        final workouts = app.store.workouts as TestWorkoutRepository;
+        final gate = workouts.historyGate = Completer<void>();
         await tester.runAsync(
-          () => app.store.workouts.storeOtherWorkout(
+          () => workouts.storeOtherWorkout(
             WorkoutSession(
               id: other.id,
               ownerId: app.ownerId,
@@ -4605,6 +4636,10 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect((await app.savedSession(tester, _monday))!.id, other.id);
+        expect(lockedSummary, findsOneWidget);
+        expect(find.text('Day total 700 lb, was 675 lb'), findsNothing);
+        gate.complete();
+        await tester.pumpAndSettle();
         expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
         final volume = find.byKey(
           const ValueKey<String>('fs-volume-pr-line-0'),

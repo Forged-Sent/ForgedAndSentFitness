@@ -8,6 +8,7 @@ import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/today/data/drift_day_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/workout/data/drift_workout_repository.dart';
+import 'package:forged_and_sent/src/features/workout/domain/personal_record.dart';
 import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
@@ -169,6 +170,48 @@ void main() {
         expect(s.totals.volumeLb, 360);
       },
     );
+
+    test('after reopening, both records use only this owner’s finished '
+        'working sets', () async {
+      final folder = await temporaryFolder();
+      final first = await openLocalStoreIn(folder, background: false);
+      final workouts = first.workouts;
+      try {
+        for (final (id, owner, day, load) in [
+          ('a9', ownerA, 9, 135.0),
+          ('a12', ownerA, 12, 140.0),
+          ('b9', ownerB, 9, 215.0),
+          ('b12', ownerB, 12, 225.0),
+        ]) {
+          final at = DateTime(2026, 11, day, 15);
+          await workouts.seedSession(newSession(id, at, owner: owner));
+          await workouts.addSet('$id-squat', setId: '$id-w', warmUp: true);
+          await workouts.setReps('$id-w', 10);
+          await workouts.setWeight('$id-w', 300);
+          await workouts.setReps('$id-squat-s0', 5);
+          await workouts.setWeight('$id-squat-s0', load);
+          await workouts.finishSession(id, at.add(const Duration(minutes: 20)));
+        }
+      } finally {
+        await first.close();
+      }
+
+      final reopened = await openLocalStoreIn(folder, background: false);
+      addTearDown(reopened.close);
+      final selected = (await reopened.workouts.readSession(ownerA, nov12))!;
+      expect(selected.totals.volumeLb, 3700);
+      final history = await reopened.workouts.recordHistory(
+        ownerA,
+        day: nov12,
+        movementIds: ['Back Squat'],
+      );
+      expect(personalRecords(selected, history), {
+        'a12-squat': (
+          weight: (now: 140.0, before: 135.0),
+          volume: (now: 700.0, before: 675.0),
+        ),
+      });
+    });
 
     test('trade two days, close the database, reopen: the week is still as '
         'he traded it', () async {
