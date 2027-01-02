@@ -13,6 +13,7 @@ import 'package:forged_and_sent/src/design/fs_theme.dart';
 import 'package:forged_and_sent/src/features/challenges/application/challenge_guide_provider.dart';
 import 'package:forged_and_sent/src/features/challenges/data/challenge_guide_loader.dart';
 import 'package:forged_and_sent/src/features/challenges/presentation/challenge_guide_sheet.dart';
+import 'package:forged_and_sent/src/features/challenges/presentation/challenge_filters.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 
 import '../../support/fs_test_support.dart';
@@ -351,11 +352,36 @@ void main() {
     },
   );
 
-  for (final action in ['filter', 'option', 'close']) {
+  testWidgets('disposed filters do not forward a retained Reset', (
+    tester,
+  ) async {
+    var changes = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: FsTheme.light,
+        home: Scaffold(
+          body: ChallengeFilters(
+            type: 'Family',
+            gear: null,
+            equipment: const [],
+            onChanged: (_, _) => changes++,
+          ),
+        ),
+      ),
+    );
+    final retained = tester.widget<FsButton>(reset).onPressed!;
+    await tester.pumpWidget(const SizedBox.shrink());
+    retained();
+    expect(changes, 0);
+  });
+
+  for (final action in ['filter', 'option', 'close', 'reset']) {
     testWidgets('a disposed $action action keeps the guide intact', (
       tester,
     ) async {
       await _open(tester);
+      await choose(tester, type, 'Family');
+      final resetFilters = tester.widget<FsButton>(reset).onPressed!;
       final pick = tester.widget<FsButton>(type).onPressed!;
       await tapVisible(tester, type);
       final option = tester
@@ -371,6 +397,7 @@ void main() {
       final retained = switch (action) {
         'filter' => pick,
         'option' => option,
+        'reset' => resetFilters,
         _ => close,
       };
       close();

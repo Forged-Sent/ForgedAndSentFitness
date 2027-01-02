@@ -70,6 +70,11 @@ class _ChallengeFiltersState extends State<ChallengeFilters> {
     }
   }
 
+  void _reset() {
+    if (!mounted || _open || ModalRoute.of(context)?.isCurrent != true) return;
+    widget.onChanged(null, null);
+  }
+
   @override
   Widget build(BuildContext context) {
     final type = widget.type;
@@ -99,7 +104,7 @@ class _ChallengeFiltersState extends State<ChallengeFilters> {
             FsButton.mini(
               key: const ValueKey('fs-guide-reset'),
               label: 'Reset filters',
-              onPressed: () => widget.onChanged(null, null),
+              onPressed: _reset,
             ),
         ],
       ),
