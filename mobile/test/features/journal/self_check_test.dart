@@ -158,6 +158,58 @@ void main() {
       return app;
     }
 
+    testWidgets('a retained Start cannot navigate after its card is inactive', (
+      tester,
+    ) async {
+      final app = await open(tester, _sunday);
+      final start = tester.widget<FsButton>(_start).onPressed!;
+
+      await openTab(tester, 'Train');
+      start();
+      await tester.pumpAndSettle();
+      expect(find.byType(SelfCheckPage), findsNothing);
+
+      await openTab(tester, 'Walk');
+      await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Praying for'));
+      start();
+      await tester.pumpAndSettle();
+      expect(find.byType(SelfCheckPage), findsNothing);
+
+      await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Entries'));
+      app.clock.time = DateTime(2026, 11, 16, 0, 1);
+      start();
+      await tester.pumpAndSettle();
+      expect(find.byType(SelfCheckPage), findsNothing);
+    });
+
+    testWidgets('a tag filter leaves the saved Sabbath check accessible', (
+      tester,
+    ) async {
+      final app = await open(tester, _sunday);
+      await tapVisible(tester, _start);
+      const answer = 'A private reflection.';
+      await typeInto(tester, _box(0), answer);
+      await tapVisible(tester, _save);
+      final saved = (await app.savedJournal(tester)).single;
+      expect(saved.tags, isEmpty);
+
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-journal-new')),
+      );
+      await typeInto(tester, entryBox, 'Tagged family entry.');
+      await tapVisible(tester, find.widgetWithText(FilterChip, 'Family'));
+      await saveNewEntry(tester);
+      await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Family'));
+      expect(find.text(saved.text), findsNothing);
+      expect(find.text('Tagged family entry.'), findsOneWidget);
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-self-check-read')),
+      );
+      expect(tester.widget<TextField>(entryBox).controller!.text, saved.text);
+    });
+
     testWidgets('a retained Cancel after closing the journal is harmless', (
       tester,
     ) async {
@@ -532,10 +584,12 @@ void main() {
             () => WorkoutPlan.startingFor(const LocalDate(2026, 11, 9)),
           ),
         );
-        await pumpApp(tester, store: first, clock: TestClock(_sunday));
+        final clock = TestClock(_sunday);
+        await pumpApp(tester, store: first, clock: clock);
         await openTab(tester, 'Walk');
         await tapVisible(tester, _start);
         await typeInto(tester, _box(1), 'Private test answer.');
+        final savedAt = clock.time = _sunday.add(const Duration(minutes: 23));
         await tapVisible(tester, _save);
         expect(find.byType(JournalPage), findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
@@ -554,6 +608,9 @@ void main() {
         expect(entry.source, JournalSource.watch);
         expect(entry.tags, isEmpty);
         expect(entry.ownerId, restored.ownerId);
+        expect(entry.day, LocalDate.of(savedAt));
+        expect(entry.createdAtUtc, savedAt.toUtc());
+        expect(entry.utcOffset, savedAt.timeZoneOffset);
         expect(_start, findsNothing);
         await tapVisible(
           tester,

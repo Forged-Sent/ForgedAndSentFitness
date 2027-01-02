@@ -261,7 +261,7 @@ class DevotionalDraftNotifier extends Notifier<DevotionalDraft> {
     // Recorded before the answer comes: a save can be stored and its
     // answer lost.
     final sent = <String>{...draft.sent, attempt.changeId};
-    state = DevotionalDraft(
+    final pending = DevotionalDraft(
       text: draft.text,
       status: DraftStatus.saving,
       prompt: answered,
@@ -271,6 +271,8 @@ class DevotionalDraftNotifier extends Notifier<DevotionalDraft> {
       sent: sent,
       clears: draft.clears,
     );
+
+    state = pending;
 
     JournalOutcome? outcome;
     try {
@@ -292,7 +294,13 @@ class DevotionalDraftNotifier extends Notifier<DevotionalDraft> {
       // Nothing about the failure is logged: the message could carry text.
       outcome = null;
     }
-    if (!ref.mounted) return;
+    // The notifier can survive a store replacement. Only the draft that
+    // started this write can receive its answer.
+    if (!ref.mounted ||
+        !identical(store, ref.read(localStoreProvider)) ||
+        !identical(state, pending)) {
+      return;
+    }
 
     if (outcome == JournalOutcome.applied ||
         outcome == JournalOutcome.duplicate) {
@@ -344,6 +352,8 @@ enum EntrySave {
 }
 
 enum SelfCheckSave { saved, failed, separate, confirmAnother }
+
+enum EntryDelete { deleted, changed, failed }
 
 /// Saves and deletes from the entry page.
 class JournalActions {
@@ -531,22 +541,31 @@ class JournalActions {
     return result;
   }
 
-  /// Deletes the entry. True only when the transaction committed.
-  Future<bool> delete(String entryId) async {
+  /// Deletes the entry only if it still matches the editor's version.
+  Future<EntryDelete> delete({
+    required String changeId,
+    required String entryId,
+    required int baseRevision,
+    required Set<String> knownChanges,
+  }) async {
     final store = _ref.read(localStoreProvider);
     try {
-      await store.journal.apply(
+      final outcome = await store.journal.apply(
         JournalChange.delete(
-          id: _ref.read(eventIdProvider)(),
+          id: changeId,
           ownerId: store.ownerId,
           entryId: entryId,
           at: _ref.read(clockProvider).now(),
+          baseRevision: baseRevision,
+          knownChanges: knownChanges,
         ),
       );
       // Already gone is as good as deleted.
-      return true;
+      return outcome == JournalOutcome.changedElsewhere
+          ? EntryDelete.changed
+          : EntryDelete.deleted;
     } catch (_) {
-      return false;
+      return EntryDelete.failed;
     }
   }
 }

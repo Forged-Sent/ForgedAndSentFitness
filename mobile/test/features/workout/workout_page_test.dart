@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:forged_and_sent/src/app/local_store.dart'
+    show localStoreProvider;
 import 'package:forged_and_sent/src/core/clock.dart' show clockCheckInterval;
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
@@ -244,6 +247,27 @@ Finder _orderBlock(int place) =>
 /// The handle he drags a row of that list by.
 Finder _orderHandle(int place) =>
     find.byKey(ValueKey<String>('fs-order-handle-$place'));
+
+Finder _moveButton(int place) => find.descendant(
+  of: _orderBlock(place),
+  matching: find.widgetWithText(FsButton, 'MOVE'),
+);
+
+final Finder _moveDialog = find.byKey(const ValueKey<String>('fs-order-move'));
+
+Finder _moveChoice(String label) => find.descendant(
+  of: _moveDialog,
+  matching: find.widgetWithText(FsButton, label.toUpperCase()),
+);
+
+Future<void> _chooseMove(WidgetTester tester, int place, String label) async {
+  await _tapOnPage(tester, _moveButton(place));
+  final choice = _moveChoice(label);
+  await tester.ensureVisible(choice);
+  await tester.pumpAndSettle();
+  await tester.tap(choice);
+  await tester.pumpAndSettle();
+}
 
 /// The card of the exercise that [field] is in, on a workout in progress.
 Finder _cardOf(Finder field) => find.ancestor(
@@ -1726,6 +1750,396 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('the Move picker keeps the current session, whole superset, '
+        'sets and rest timer through relaunch', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _tapOnPage(tester, _rest('go', 6));
+      await typeNumber(tester, repsField(0, 0), '5');
+      await typeNumber(tester, weightField(0, 0), '135');
+      final before = (await app.savedSession(tester, _monday))!;
+      expect(before.exercises.last.restEndsAtUtc, isNotNull);
+      await _openReorder(tester);
+      expect(tester.testTextInput.isVisible, isFalse);
+
+      await _chooseMove(tester, 0, 'Move down');
+      await _chooseMove(tester, 1, 'Move to end');
+      await _chooseMove(tester, 4, 'Move to start');
+      await _chooseMove(tester, 2, 'Move up');
+      const placements = <int>[5, 6, 2, 1, 3, 4, 0];
+      expect(await _storedOrder(tester, app), <String>[
+        for (final place in placements) _mondayOrder[place],
+      ]);
+      await _tapOnPage(tester, _reorderDone);
+
+      app.clock.time = liftingEvening.add(const Duration(seconds: 10));
+      await relaunchApp(tester, app);
+      await openTodaysWorkout(tester);
+      final after = (await app.savedSession(tester, _monday))!;
+      expect(after.id, before.id);
+      expect(after.superset, <int>[0, 1]);
+      expect(after.exercises.map((e) => e.id), <String>[
+        for (final place in placements) before.exercises[place].id,
+      ]);
+      expect(
+        after.exercises.last.sets.first.id,
+        before.exercises.first.sets.first.id,
+      );
+      expect(after.exercises.last.sets.first.reps, 5);
+      expect(after.exercises.last.sets.first.weightLb, 135);
+      expect(
+        after.exercises[1].restEndsAtUtc,
+        before.exercises.last.restEndsAtUtc,
+      );
+      await showOnWorkoutPage(tester, repsField(6, 0));
+      _expectCard(repsField(6, 0), 'Barbell Back Squat');
+      expect(_typed(tester, repsField(6, 0)), '5');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the Move picker offers only valid directions and Cancel '
+        'makes no change even after two requests', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _openReorder(tester);
+      await showOnWorkoutPage(tester, _moveButton(0));
+      final open = tester.widget<FsButton>(_moveButton(0)).onPressed!;
+      open();
+      open();
+      await tester.pumpAndSettle();
+      expect(_moveDialog, findsOneWidget);
+      expect(_moveChoice('Move up'), findsNothing);
+      expect(_moveChoice('Move to start'), findsNothing);
+      expect(_moveChoice('Move down'), findsOneWidget);
+      expect(_moveChoice('Move to end'), findsOneWidget);
+      await tester.tap(_moveChoice('Cancel'));
+      await tester.pumpAndSettle();
+      expect(_moveDialog, findsNothing);
+      expect(await _storedOrder(tester, app), _mondayOrder);
+      expect(_reorderDone, findsOneWidget);
+    });
+
+    testWidgets('the Move picker uses the new position if an earlier move '
+        'fails while the picker is open', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _openReorder(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.hold();
+      await _screenReader(tester, _orderBlock(2), 'Move up');
+      await _tapOnPage(tester, _moveButton(1));
+      expect(
+        find.descendant(of: _moveDialog, matching: find.text(_mondayOrder[2])),
+        findsOneWidget,
+      );
+
+      workouts.failNextWrite = true;
+      workouts.release();
+      await tester.pumpAndSettle();
+      expect(await _storedOrder(tester, app), _mondayOrder);
+      await tester.tap(_moveChoice('Move down'));
+      await tester.pumpAndSettle();
+      expect(await _storedOrder(tester, app), <String>[
+        ..._mondayOrder.take(2),
+        _mondayOrder[3],
+        _mondayOrder[2],
+        ..._mondayOrder.skip(4),
+      ]);
+    });
+
+    testWidgets('the Move picker updates valid directions after a rollback '
+        'takes a lift away from the start', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _openReorder(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.hold();
+      await _screenReader(tester, _orderBlock(1), 'Move up');
+      await _tapOnPage(tester, _moveButton(0));
+      expect(_moveChoice('Move up'), findsNothing);
+      expect(_moveChoice('Move to start'), findsNothing);
+
+      workouts.failNextWrite = true;
+      workouts.release();
+      await tester.pumpAndSettle();
+      expect(await _storedOrder(tester, app), _mondayOrder);
+      expect(_moveChoice('Move up'), findsOneWidget);
+      expect(_moveChoice('Move to start'), findsOneWidget);
+      await tester.tap(_moveChoice('Move up'));
+      await tester.pumpAndSettle();
+      expect(await _storedOrder(tester, app), <String>[
+        _mondayOrder[1],
+        _mondayOrder[0],
+        ..._mondayOrder.skip(2),
+      ]);
+    });
+
+    testWidgets('a refused Move choice uses the save notice and can be '
+        'retried', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _openReorder(tester);
+      (app.store.workouts as TestWorkoutRepository).failNextWrite = true;
+      await _chooseMove(tester, 0, 'Move down');
+      expect(await _storedOrder(tester, app), _mondayOrder);
+      await showOnWorkoutPage(tester, _saveFailedNotice);
+      expect(_saveFailedNotice, findsOneWidget);
+
+      await _chooseMove(tester, 0, 'Move down');
+      expect(await _storedOrder(tester, app), <String>[
+        _mondayOrder[1],
+        _mondayOrder[0],
+        ..._mondayOrder.skip(2),
+      ]);
+      expect(_saveFailedNotice, findsNothing);
+    });
+
+    testWidgets('the Move picker on a 320 by 568 screen at 3.12 times text '
+        'size opens and chooses a destination with the keyboard', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+      await tester.pumpAndSettle();
+      await _openReorder(tester);
+      final move = _moveButton(0);
+      await showOnWorkoutPage(tester, move);
+      Focus.of(
+        tester.element(find.descendant(of: move, matching: find.text('MOVE'))),
+      ).requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(_moveDialog, findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(
+        Focus.of(tester.element(find.text('MOVE DOWN'))).hasPrimaryFocus,
+        isTrue,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      final end = find.text('MOVE TO END');
+      expect(Focus.of(tester.element(end)).hasPrimaryFocus, isTrue);
+      expect(end.hitTestable(), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(_moveDialog, findsNothing);
+      expect(await _storedOrder(tester, app), <String>[
+        ..._mondayOrder.skip(1),
+        _mondayOrder[0],
+      ]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a covered workout or Move picker cannot act through the '
+        'covering dialog', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _openReorder(tester);
+      await showOnWorkoutPage(tester, _moveButton(0));
+      final openMove = tester.widget<FsButton>(_moveButton(0)).onPressed!;
+      final page = tester.element(find.byType(WorkoutPage));
+      Future<void> cover() => showFsDialog<void>(
+        page,
+        builder: (context) => FsDialog(
+          title: 'Covering dialog',
+          children: const <Widget>[],
+          actions: <Widget>[
+            FsButton.ghost(
+              label: 'Close cover',
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
+      );
+
+      final overPage = cover();
+      await tester.pumpAndSettle();
+      openMove();
+      await tester.pumpAndSettle();
+      expect(_moveDialog, findsNothing);
+      await tester.tap(find.text('CLOSE COVER'));
+      await tester.pumpAndSettle();
+      await overPage;
+
+      await _tapOnPage(tester, _moveButton(0));
+      final chooseMove = tester
+          .widget<FsButton>(_moveChoice('Move down'))
+          .onPressed!;
+      final overPicker = cover();
+      await tester.pumpAndSettle();
+      chooseMove();
+      await tester.pumpAndSettle();
+      expect(find.text('CLOSE COVER'), findsOneWidget);
+      await tester.tap(find.text('CLOSE COVER'));
+      await tester.pumpAndSettle();
+      await overPicker;
+      await tester.tap(_moveChoice('Cancel'));
+      await tester.pumpAndSettle();
+      expect(await _storedOrder(tester, app), _mondayOrder);
+    });
+
+    testWidgets('a Move picker left open through a finish cannot reorder '
+        'the locked workout', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _openReorder(tester);
+      await _tapOnPage(tester, _moveButton(0));
+      final active = (await app.savedSession(tester, _monday))!;
+      final workouts = app.store.workouts as TestWorkoutRepository;
+
+      await tester.runAsync(
+        () => workouts.finishAheadOfHeld(
+          active.exercises.first.sets.first.id,
+          active.id,
+          app.clock.now(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect((await app.savedSession(tester, _monday))!.finished, isTrue);
+      expect(await _storedOrder(tester, app), _mondayOrder);
+      expect(_moveDialog, findsNothing);
+      expect(_reorderDone, findsNothing);
+      expect(_saveFailedNotice, findsNothing);
+    });
+
+    testWidgets('a Move picker left open when the workout is replaced '
+        'changes neither session', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _openReorder(tester);
+      await _tapOnPage(tester, _moveButton(0));
+      final active = (await app.savedSession(tester, _monday))!;
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final replacement = newSession(
+        'w-replacement',
+        liftingEvening,
+        owner: app.ownerId,
+        exercises: <SessionExercise>[
+          exercise('new-1', position: 0, movementId: 'Back Squat'),
+          exercise('new-2', position: 1, movementId: 'Bench Press'),
+        ],
+      );
+      await tester.runAsync(() async {
+        await workouts.discardAheadOfHeld(
+          active,
+          await workouts.seen(active.ownerId, active.day),
+        );
+        await workouts.seedSession(replacement);
+      });
+      await tester.pumpAndSettle();
+      expect(_moveDialog, findsNothing);
+      expect(
+        await tester.runAsync(() => workouts.readSessionById(active.id)),
+        isNull,
+      );
+      final current = (await app.savedSession(tester, _monday))!;
+      expect(current.id, replacement.id);
+      expect(
+        current.exercises.map((e) => e.id),
+        replacement.exercises.map((e) => e.id),
+      );
+      expect(_saveFailedNotice, findsNothing);
+    });
+
+    testWidgets('a Move picker opened under an earlier store closes by '
+        'itself beneath another dialog even when the new store has matching '
+        'session and exercise IDs', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _openReorder(tester);
+      await _tapOnPage(tester, _moveButton(0));
+      final active = (await app.savedSession(tester, _monday))!;
+      final choose = tester
+          .widget<FsButton>(_moveChoice('Move down'))
+          .onPressed!;
+      final overPicker = showFsDialog<void>(
+        tester.element(find.byType(WorkoutPage)),
+        builder: (context) => FsDialog(
+          title: 'Over the picker',
+          children: const <Widget>[],
+          actions: <Widget>[
+            FsButton.ghost(
+              label: 'Close cover',
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      final newStore = testStore();
+      final workouts = newStore.workouts as TestWorkoutRepository;
+      await tester.runAsync(
+        () => workouts.seedSession(
+          newSession(
+            active.id,
+            liftingEvening,
+            owner: active.ownerId,
+            superset: active.superset,
+            exercises: <SessionExercise>[
+              for (final e in active.exercises)
+                exercise(
+                  e.id,
+                  position: e.position,
+                  movementId: e.movementId,
+                  name: 'Other store ${e.name}',
+                  prescription: e.prescription,
+                ),
+            ],
+          ),
+        ),
+      );
+      final scope = tester.widget<ProviderScope>(find.byType(ProviderScope));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            localStoreProvider.overrideWithValue(newStore),
+            ...scope.overrides.skip(1),
+          ],
+          child: scope.child,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(
+          const ValueKey<String>('fs-order-move'),
+          skipOffstage: false,
+        ),
+        findsNothing,
+      );
+      expect(find.text('CLOSE COVER'), findsOneWidget);
+      choose();
+      await tester.pumpAndSettle();
+      expect(find.text('CLOSE COVER'), findsOneWidget);
+      await tester.tap(find.text('CLOSE COVER'));
+      await tester.pumpAndSettle();
+      await overPicker;
+      expect(_moveDialog, findsNothing);
+      final current = (await tester.runAsync(
+        () => workouts.readSessionById(active.id),
+      ))!;
+      expect(
+        current.exercises.map((e) => e.id),
+        active.exercises.map((e) => e.id),
+      );
+      expect(await _storedOrder(tester, app), _mondayOrder);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('the superset moves as one block, and keeps its group, its '
         'labels and its rest timer rule', (tester) async {
       final app = await pumpApp(tester, clock: TestClock(liftingEvening));
@@ -1833,15 +2247,11 @@ void main() {
       expect(tester.takeException(), isNull);
 
       await showOnWorkoutPage(tester, _orderBlock(1));
-      final step = tester.getSize(_orderBlock(1)).height * 0.75;
-      // The whole row at the top of the list's window, so the drag does
-      // not start against its edge, where the list scrolls back.
       await showOnWorkoutPage(tester, _orderBlock(0));
-      await tester.timedDrag(
-        _orderHandle(0),
-        Offset(0, step),
-        const Duration(milliseconds: 800),
-      );
+      // Drag the bottom of the first row just past the next row's middle
+      // and release before the list scrolls at the edge of the tall rows.
+      final step = tester.getSize(_orderBlock(1)).height * 0.6;
+      await tester.drag(_orderHandle(0), Offset(0, step));
       await tester.pumpAndSettle();
       expect(await _storedOrder(tester, app), <String>[
         'Dumbbell Bench Press',
@@ -1895,6 +2305,46 @@ void main() {
         await showOnWorkoutPage(tester, repsField(place, 0));
         _expectCard(repsField(place, 0), name);
       }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('holding a tall reorder row at the lower viewport edge '
+        'scrolls the list and drops the exercise farther down', (tester) async {
+      final app = await pumpApp(
+        tester,
+        size: const Size(375, 667),
+        textScale: 3.12,
+        clock: TestClock(liftingEvening),
+      );
+      await openTodaysWorkout(tester);
+      await showOnWorkoutPage(tester, startWorkoutButton);
+      await startWorkout(tester);
+      await _openReorder(tester);
+      await showOnWorkoutPage(tester, _orderBlock(0));
+
+      final position = tester
+          .state<ScrollableState>(workoutScrollable)
+          .position;
+      final before = position.pixels;
+      final start = tester.getCenter(_orderHandle(0));
+      final edge = tester.getBottomLeft(workoutScrollable).dy - 12;
+      final drag = await tester.startGesture(start);
+      await drag.moveBy(Offset(0, edge - start.dy));
+      for (var i = 0; i < 25; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(position.pixels, greaterThan(before));
+      final midway = position.pixels;
+      for (var i = 0; i < 25; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(position.pixels, greaterThan(midway));
+      await drag.up();
+      await tester.pumpAndSettle();
+
+      final moved = await _storedOrder(tester, app);
+      expect(moved.indexOf(_mondayOrder.first), greaterThan(0));
+      expect(moved, unorderedEquals(_mondayOrder));
       expect(tester.takeException(), isNull);
     });
 

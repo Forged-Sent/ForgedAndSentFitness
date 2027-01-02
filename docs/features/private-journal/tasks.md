@@ -51,6 +51,7 @@ Part of [FNS-003](requirements.md). Approved by the maintainer on 2026-11-19; th
 - An entry deleted on the other tab while it is open here with words of his typed over it: the box and his words stay, the page says so, and the next save writes them as a new entry. With nothing of his in the box the page says the entry is gone. Tested on screen; the tests fail without the rule.
 - A tap on the tab he is already on, while a save is on its way, does not close the entry page, on Today and on Walk: when the save then fails his words and the line that says so are still there. Once nothing is on its way the same tap returns the tab to its first page. Tested on screen; the tests fail without the rule.
 - A change that is already stored is admitted only to its own owner and for its own entry.
+- [Journal editor tests](../../../mobile/test/features/journal/journal_page_test.dart) verify read-only retry at 2× on a 320×568 viewport, including the accessible button label, original revision recovery, concurrent edits, tombstones and an old owner’s retry callback. The retry tests and the focused editor and Saved card suite passed on Windows. No device run is recorded for this change.
 - The web preview does not say "Saved" after a save.
 - The check on what the journal may import knows `cloud_functions` as a Firebase package.
 - The Walk tab shows the same entries as the Journal page under Today; an entry can be written, changed and deleted there, and Walk stays the tab he is on.
@@ -64,22 +65,24 @@ Part of [FNS-003](requirements.md). Approved by the maintainer on 2026-11-19; th
 | Run on a phone | Not run on a phone. On an Android emulator: `integration_test/journal_restart_1_write_test.dart` and `journal_restart_2_verify_test.dart` write an entry under the reading, stop the app's process, start it again and find the entry in the journal with every word. Both passed on 2026-11-19 on `FS_S1_Restart_API_36` (Android 16, API 36) on the maintainer's Windows workstation, after the S1 restart pair passed on the same build. On one iPhone 17 simulator (iOS 27.2) the same was done once by hand on 2026-11-19; the committed pair has not been run on iOS. No CI lane has an emulator |
 | Text scaling at 1.3x | Covered by widget tests at 1.3 and 2.0, not by eye |
 | Keyboard over the box, safe areas | Not checked on a device |
-| Phone backups, sign-out, secure delete, export | Open decisions; see [requirements.md](requirements.md) |
+| Phone backups, sign-out, export | Decided since, or open; see [requirements.md](requirements.md) |
 
 ## Rollback
 
 The step adds two tables and changes none. Removing the feature's screens leaves the tables unused. A build older than this one was written for a version 1 database and has no rule for a version 2 file: it cannot open one, and it leaves the file as it was, so this build opens it again with everything in it (`schema_migration_test.dart`). On a phone that older build would start without storage and say nothing is saved. Do not ship an older build over this one.
 
-## Proposed addition, written after the approval: the rest of the journal
+**Rollback restriction:** A single saved v2 entry, even without tags, can make the entire journal stream unreadable to an older app. Never release an older reader over this change. The data remains intact and is readable again with the current app.
 
-**Tasks 2, 2a, 3 and 7 are implemented under their individual decisions.** The proposed section in [requirements.md](requirements.md) remains separate from the original approval of 2026-11-19.
+## Journal additions after the original approval
+
+**Tasks 2, 2a, 3, 5 and 7 are implemented under their individual decisions.** Task 6 implements the private save. Search remains proposed. Export and the self-check’s share step have decided designs and still need implementation. See [requirements.md](requirements.md).
 
 1. Search: the Journal page reading what it holds; widget tests with deleted entries left out; screen reader and text scale 1.3.
 2. **Implemented.** Check the date and “Read it” on the Journal page under `2026-12-06-journal-on-this-day`. Include leap dates, month ends, restart, deleting the entry and what a screen reader can hear.
 2a. **Implemented.** For `2026-12-06-journal-after-a-save` check the three saved-card actions from the pen and New entry, back navigation, unanswered prayers, failure, deletion and owner changes. Verify that the reading and workout retain their own confirmations.
 3. **Implemented.** Tags and prayer lists under `2026-12-06-journal-tags-and-prayers` use the existing body format column. Check both stores, legacy rows, owner isolation, SQLite reopen, retries and the S2 privacy boundary. Hardware and spoken output remain unverified.
 4. Export, as record `2026-12-06-journal-export` says.
-5. Deleted words, as record `2026-12-06-journal-deleted-words` says.
+5. **Implemented.** Native deleted-word cleanup under `2026-12-06-journal-deleted-words`. `deleted_words_test.dart` covers real SQLite bytes after an edit and delete, legacy free space, a blocked rewrite, failed marking, retry on a committed delete or replay, a failed delete and the DELETE journal-mode guard.
 6. **Private save implemented.** Under `2026-12-06-journal-sabbath-self-check`, check the weekly Sabbath gate, two tabs, first Save after midnight, competing drafts saved on different dates, deletion and a new Sabbath, timestamp retention across retries and timezone changes, and SQLite reopen. The rest of choice B still needs platform approval and tests for the exact preview, confirmation, cancellation and failure. There is no clipboard fallback.
 7. "Write about this workout", as record `2026-12-06-journal-write-about-a-workout` says. **Built**: see [requirements.md](requirements.md).
 8. Each task updates the parity row, this contract's status fields and the Atlas items in the same pull request.

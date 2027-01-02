@@ -1,0 +1,2032 @@
+{
+  "weeks": [
+    {
+      "number": 1,
+      "seasonName": "Be Watchful",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Watch and Pray",
+          "description": "Pray out loud with your wife or kids on 5 days this week. Keep it short and sincere.",
+          "equipment": "None",
+          "scripture": "1 Corinthians 16:13",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 5,
+          "unit": "days"
+        },
+        {
+          "slot": "iron",
+          "name": "Foundation 50",
+          "description": "Complete 50 push-ups.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "25 reps on knees or incline",
+          "alternate": "Incline push-ups with hands on a counter or bench; or push-ups on fists or dumbbell handles.",
+          "target": 50,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Mile Time Trial",
+          "description": "Cover one mile on foot.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "Brisk 1 mile walk",
+          "alternate": "Bike 3 miles.",
+          "target": 1,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "seasonName": "Be Watchful",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Pray By Name",
+          "description": "Ask each family member how you can pray for them this week; then pray for each one by name.",
+          "equipment": "None",
+          "scripture": "Philippians 4:6",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Pull-Up 10",
+          "description": "Complete 10 pull-ups.",
+          "equipment": "Pull-up bar",
+          "scripture": null,
+          "scaleDown": "10 band-assisted pull-ups or inverted rows",
+          "alternate": "Inverted rows or seated band pull-downs.",
+          "target": 10,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Burpee 50",
+          "description": "Complete 50 burpees.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "25 reps",
+          "alternate": "Squat with a full overhead reach at the top; no jumping.",
+          "target": 50,
+          "unit": "reps"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "seasonName": "Be Watchful",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Honor a Veteran",
+          "description": "Veterans Day week (Nov 11). Thank a veteran in person with your family; ask to hear part of their story and give them a hand-written card.",
+          "equipment": "None",
+          "scripture": "John 15:13",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Eleven-Eleven",
+          "description": "Veterans Day week. Complete 5 rounds of 11 squats; 11 push-ups and 11 sit-ups (165 reps) in honor of those who served.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "99 reps (3 rounds)",
+          "alternate": "5 rounds of 11 box squats; 11 incline push-ups and 11 dead bugs (165 reps).",
+          "target": 165,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Ruck for a Vet",
+          "description": "Veterans Day week. Cover 3 miles carrying a 10 lb pack and dedicate it to a veteran you know by name; text him afterward.",
+          "equipment": "Backpack",
+          "scripture": null,
+          "scaleDown": "2 miles with no pack",
+          "alternate": "Cover 3 miles on flat ground with no pack.",
+          "target": 3,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "seasonName": "Be Watchful",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Words for Her",
+          "description": "Hand-write a note to your wife naming three specific things you admire in her and give it to her in person.",
+          "equipment": "None",
+          "scripture": "Proverbs 31:28-29",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Squat 100",
+          "description": "Complete 100 bodyweight squats.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "50 reps",
+          "alternate": "Box squats to a bench or chair.",
+          "target": 100,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "First 5K",
+          "description": "Cover 5 kilometers (3.1 miles) on foot.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "Walk the distance",
+          "alternate": "Bike 8 miles.",
+          "target": 3.1,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "seasonName": "Be Watchful",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "The Family Table",
+          "description": "Host 4 sit-down family meals that include a prayer and a short Scripture reading.",
+          "equipment": "None",
+          "scripture": "Acts 2:46",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 4,
+          "unit": "meals"
+        },
+        {
+          "slot": "iron",
+          "name": "Dip 25",
+          "description": "Complete 25 dips.",
+          "equipment": "Bars or bench",
+          "scripture": null,
+          "scaleDown": "12 reps",
+          "alternate": "Close-grip incline push-ups or band triceps pushdowns.",
+          "target": 25,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Jump Rope 500",
+          "description": "Complete 500 jump rope skips.",
+          "equipment": "Jump rope",
+          "scripture": null,
+          "scaleDown": "250 skips or 250 jumping jacks",
+          "alternate": "Step-jacks with no jumping.",
+          "target": 500,
+          "unit": "reps"
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "seasonName": "Be Watchful",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "One-on-One",
+          "description": "Give 30 undistracted minutes to one child or your wife doing whatever they choose.",
+          "equipment": "None",
+          "scripture": "Ephesians 6:4",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Lunge 50",
+          "description": "Complete 50 alternating lunges (25 per leg).",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "30 reps",
+          "alternate": "Supported split squats holding a wall or chair.",
+          "target": 50,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Hill Repeats 5",
+          "description": "Complete 5 uphill repeats of 100 yards.",
+          "equipment": "Hill or stairs",
+          "scripture": null,
+          "scaleDown": "3 reps",
+          "alternate": "5 repeats of a 100-yard incline walk.",
+          "target": 5,
+          "unit": "reps"
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "seasonName": "Be Watchful",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Read It Aloud",
+          "description": "Read a chapter of Scripture aloud with your family on 4 days.",
+          "equipment": "Bible",
+          "scripture": "Deuteronomy 6:6-7",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 4,
+          "unit": "days"
+        },
+        {
+          "slot": "iron",
+          "name": "Farmer Carry",
+          "description": "Carry two 25 lb weights for 200 yards total.",
+          "equipment": "Heavy weights",
+          "scripture": null,
+          "scaleDown": "100 yd with lighter loads",
+          "alternate": "Carry a backpack with about 20 lb (or one dumbbell in a suitcase carry) for 200 yards.",
+          "target": 200,
+          "unit": "yd"
+        },
+        {
+          "slot": "endure",
+          "name": "15-Min AMRAP",
+          "description": "Complete as many rounds as possible in 15 minutes of: 3 pull-ups; 6 push-ups; 9 squats.",
+          "equipment": "Pull-up bar",
+          "scripture": null,
+          "scaleDown": "10 minutes and rows in place of pull-ups",
+          "alternate": "Most rounds in 15 minutes of: 3 inverted rows; 6 incline push-ups; 9 box squats.",
+          "target": 15,
+          "unit": "min"
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "seasonName": "Be Watchful",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Guard the Home",
+          "description": "Walk through your home with your family and remove one influence that does not belong (media; habit; clutter).",
+          "equipment": "None",
+          "scripture": "Joshua 24:15",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Dead Hang",
+          "description": "Hold a dead hang from a bar.",
+          "equipment": "Pull-up bar",
+          "scripture": null,
+          "scaleDown": "15 sec",
+          "alternate": "Longest feet-assisted hang from a bar with your feet on the floor or a box.",
+          "target": 30,
+          "unit": "sec"
+        },
+        {
+          "slot": "endure",
+          "name": "Two-Mile Run",
+          "description": "Cover 2 miles on foot.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "1 mile or walk the distance",
+          "alternate": "Walk 2 miles.",
+          "target": 2,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "seasonName": "Be Watchful",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Call a Man You Respect",
+          "description": "Call your father or a mentor; thank him and ask for one piece of advice on being a husband and dad.",
+          "equipment": "None",
+          "scripture": "Proverbs 13:20",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Hinge 50",
+          "description": "Complete 50 kettlebell swings or dumbbell Romanian deadlifts with a 35 lb weight.",
+          "equipment": "Kettlebell or dumbbells",
+          "scripture": null,
+          "scaleDown": "30 reps with lighter weight",
+          "alternate": "Glute bridges.",
+          "target": 50,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Burpee 75",
+          "description": "Complete 75 burpees.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "40 reps",
+          "alternate": "Squat with a full overhead reach at the top; no jumping.",
+          "target": 75,
+          "unit": "reps"
+        }
+      ]
+    },
+    {
+      "number": 10,
+      "seasonName": "Be Watchful",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Pray for Their Future",
+          "description": "Pray daily for your kids' future; character and future spouses (or for your wife's heart if no kids are at home).",
+          "equipment": "None",
+          "scripture": "Psalm 127:3",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 7,
+          "unit": "days"
+        },
+        {
+          "slot": "iron",
+          "name": "Push-Up 75",
+          "description": "Complete 75 push-ups.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "40 reps",
+          "alternate": "Incline push-ups.",
+          "target": 75,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "20-Minute Distance",
+          "description": "Cover as much distance as possible on foot in 20 minutes.",
+          "equipment": "Any",
+          "scripture": null,
+          "scaleDown": "15 minutes of walking",
+          "alternate": "Cover as much distance as possible in 20 minutes by stationary bike or swim.",
+          "target": 20,
+          "unit": "min"
+        }
+      ]
+    },
+    {
+      "number": 11,
+      "seasonName": "Be Watchful",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Ready for Worship",
+          "description": "Lead your family to worship: get everyone ready on time; sit together and talk about the message on the way home.",
+          "equipment": "None",
+          "scripture": "Hebrews 10:24-25",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Leg Raise 50",
+          "description": "Complete 50 leg raises.",
+          "equipment": "None or bar",
+          "scripture": null,
+          "scaleDown": "25 lying leg raises",
+          "alternate": "Dead bugs.",
+          "target": 50,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Sprint 6x100",
+          "description": "Complete 6 sprints of 100 yards.",
+          "equipment": "Open space",
+          "scripture": null,
+          "scaleDown": "3 sprints",
+          "alternate": "Complete 6 bike sprints of 20 seconds each.",
+          "target": 6,
+          "unit": "reps"
+        }
+      ]
+    },
+    {
+      "number": 12,
+      "seasonName": "Be Watchful",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Make It Right",
+          "description": "Ask forgiveness from a family member you have wronged. No excuses and no 'but'.",
+          "equipment": "None",
+          "scripture": "James 5:16",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Goblet Squat 50",
+          "description": "Complete 50 goblet squats holding a 35 lb weight.",
+          "equipment": "Dumbbell or kettlebell",
+          "scripture": null,
+          "scaleDown": "30 reps",
+          "alternate": "Box goblet squats to a bench holding a 20 lb weight.",
+          "target": 50,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Ruck 3",
+          "description": "Cover 3 miles carrying a 10 lb pack.",
+          "equipment": "Backpack",
+          "scripture": null,
+          "scaleDown": "2 miles with no pack",
+          "alternate": "Walk 3 miles with no pack.",
+          "target": 3,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 13,
+      "seasonName": "Be Watchful",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Gauntlet: Family Watch Night",
+          "description": "Host a family night: worship; share what God did over the past 13 weeks and have each person name one thing they are grateful for.",
+          "equipment": "None",
+          "scripture": "Psalm 78:4",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Gauntlet: Triple 50",
+          "description": "Complete 50 push-ups; 50 squats and 50 sit-ups.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "75 total reps (25 of each)",
+          "alternate": "50 incline push-ups; 50 box squats and 50 dead bugs.",
+          "target": 150,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Gauntlet: 5K",
+          "description": "Cover 5 kilometers (3.1 miles) on foot.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "Walk the distance",
+          "alternate": "Bike 8 miles.",
+          "target": 3.1,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 14,
+      "seasonName": "Stand Firm",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Family Mission",
+          "description": "Write a one to three sentence mission statement with your family and post it where everyone can see it.",
+          "equipment": "None",
+          "scripture": "Ephesians 6:13",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Push-Up Test",
+          "description": "Complete as many strict push-ups as possible in one unbroken set.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "10 reps",
+          "alternate": "Most incline push-ups in one unbroken set.",
+          "target": 20,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "5K Time Trial",
+          "description": "Cover 5 kilometers (3.1 miles) on foot.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "Run-walk intervals",
+          "alternate": "Bike 8 miles.",
+          "target": 3.1,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 15,
+      "seasonName": "Stand Firm",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Where Do You Need Me",
+          "description": "Ask your wife where she needs you to stand firm. Listen without defending and then act on one thing she says.",
+          "equipment": "None",
+          "scripture": "Ephesians 5:25",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Pull-Up Test",
+          "description": "Complete as many strict pull-ups as possible in one unbroken set.",
+          "equipment": "Pull-up bar",
+          "scripture": null,
+          "scaleDown": "3 reps or band-assisted",
+          "alternate": "Most inverted rows in one unbroken set.",
+          "target": 5,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Burpee 100",
+          "description": "Complete 100 burpees.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "50 reps",
+          "alternate": "Squat with a full overhead reach at the top; no jumping.",
+          "target": 100,
+          "unit": "reps"
+        }
+      ]
+    },
+    {
+      "number": 16,
+      "seasonName": "Stand Firm",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Seven Days of Prayer",
+          "description": "Pray with your family every day this week.",
+          "equipment": "None",
+          "scripture": "1 Thessalonians 5:17",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 7,
+          "unit": "days"
+        },
+        {
+          "slot": "iron",
+          "name": "Wall Sit",
+          "description": "Hold a wall sit with thighs parallel to the floor.",
+          "equipment": "Wall",
+          "scripture": null,
+          "scaleDown": "45 sec",
+          "alternate": "Longest shallow wall sit with thighs above parallel.",
+          "target": 90,
+          "unit": "sec"
+        },
+        {
+          "slot": "endure",
+          "name": "Ruck 3",
+          "description": "Cover 3 miles carrying a 15 lb pack.",
+          "equipment": "Backpack",
+          "scripture": null,
+          "scaleDown": "2 miles with no pack",
+          "alternate": "Walk 3 miles with no pack.",
+          "target": 3,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 17,
+      "seasonName": "Stand Firm",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Hide It in the Heart",
+          "description": "Memorize one verse with your family and recite it together by Sunday.",
+          "equipment": "Bible",
+          "scripture": "Psalm 119:11",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Split Squat 50",
+          "description": "Complete 50 rear-foot elevated split squats (25 per leg).",
+          "equipment": "Bench or chair",
+          "scripture": null,
+          "scaleDown": "30 reps",
+          "alternate": "Step-ups to a very low step with rail support (25 per leg).",
+          "target": 50,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Tabata Double",
+          "description": "Complete two 4-minute Tabata intervals (8 rounds of 20 seconds work and 10 seconds rest each) with 1 minute between them: squat jumps in the first and push-ups in the second.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "4 minutes (1 block)",
+          "alternate": "Two 4-minute Tabata intervals (8 rounds of 20 seconds work and 10 seconds rest each): fast marching in the first and incline push-ups in the second.",
+          "target": 8,
+          "unit": "min"
+        }
+      ]
+    },
+    {
+      "number": 18,
+      "seasonName": "Stand Firm",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Draw the Line",
+          "description": "Pick one worldly influence in your home (show; app; habit) and have the conversation to set a boundary.",
+          "equipment": "None",
+          "scripture": "Psalm 101:3",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Press 50",
+          "description": "Complete 50 strict overhead presses with a 20 lb dumbbell in each hand.",
+          "equipment": "Dumbbells or none",
+          "scripture": null,
+          "scaleDown": "25 reps",
+          "alternate": "Landmine press or neutral-grip dumbbell press on a 45-degree incline bench with 15 lb dumbbells.",
+          "target": 50,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Jump Rope 1000",
+          "description": "Complete 1000 jump rope skips.",
+          "equipment": "Jump rope",
+          "scripture": null,
+          "scaleDown": "500 skips",
+          "alternate": "Step-jacks with no jumping.",
+          "target": 1000,
+          "unit": "reps"
+        }
+      ]
+    },
+    {
+      "number": 19,
+      "seasonName": "Stand Firm",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Serve Together",
+          "description": "Serve at church or in the community with your family; or host another family for dinner.",
+          "equipment": "None",
+          "scripture": "Galatians 5:13",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Row 50",
+          "description": "Complete 50 dumbbell rows with a 30 lb dumbbell (reps split between arms).",
+          "equipment": "Dumbbells or bar",
+          "scripture": null,
+          "scaleDown": "25 reps",
+          "alternate": "Chest-supported dumbbell rows on an incline bench with a 25 lb dumbbell (reps split between arms).",
+          "target": 50,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Hill Repeats 8",
+          "description": "Complete 8 uphill repeats of 100 yards.",
+          "equipment": "Hill or stairs",
+          "scripture": null,
+          "scaleDown": "4 reps",
+          "alternate": "8 repeats of a 100-yard incline walk.",
+          "target": 8,
+          "unit": "reps"
+        }
+      ]
+    },
+    {
+      "number": 20,
+      "seasonName": "Stand Firm",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Fast With Purpose",
+          "description": "Fast from one meal or one screen habit and spend that time praying for your family. Choose the screen fast if a meal fast is not wise for you.",
+          "equipment": "None",
+          "scripture": "Matthew 6:16-18",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Heavy Carry 300",
+          "description": "Carry two 35 lb weights for 300 yards total.",
+          "equipment": "Heavy weights",
+          "scripture": null,
+          "scaleDown": "150 yd",
+          "alternate": "Carry a backpack with about 20 lb for 300 yards.",
+          "target": 300,
+          "unit": "yd"
+        },
+        {
+          "slot": "endure",
+          "name": "Three-Mile Run",
+          "description": "Cover 3 miles on foot.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "2 miles or walk the distance",
+          "alternate": "Bike 6 miles.",
+          "target": 3,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 21,
+      "seasonName": "Stand Firm",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Lead the Date",
+          "description": "Plan and pay for a date with your wife: no kids; no phones and one faith-centered conversation.",
+          "equipment": "None",
+          "scripture": "Ephesians 5:25-26",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Push-Up 100",
+          "description": "Complete 100 push-ups.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "50 reps",
+          "alternate": "Incline push-ups.",
+          "target": 100,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "20-Min AMRAP",
+          "description": "Complete as many rounds as possible in 20 minutes of: 5 burpees; 10 squats; 15 sit-ups.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "12 minutes",
+          "alternate": "Most rounds in 20 minutes of: 5 squats with an overhead reach; 10 box squats; 15 dead bugs.",
+          "target": 20,
+          "unit": "min"
+        }
+      ]
+    },
+    {
+      "number": 22,
+      "seasonName": "Stand Firm",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Pass It On",
+          "description": "Teach a child a practical skill (tools; cooking; fixing something) and tie it to a truth from Scripture.",
+          "equipment": "None",
+          "scripture": "Proverbs 22:6",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Hollow Hold",
+          "description": "Hold a hollow body position.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "20 sec",
+          "alternate": "Longest bird-dog hold with opposite arm and leg lifted.",
+          "target": 45,
+          "unit": "sec"
+        },
+        {
+          "slot": "endure",
+          "name": "Sprint 10x100",
+          "description": "Complete 10 sprints of 100 yards.",
+          "equipment": "Open space",
+          "scripture": null,
+          "scaleDown": "5 sprints",
+          "alternate": "Complete 10 bike sprints of 20 seconds each.",
+          "target": 10,
+          "unit": "reps"
+        }
+      ]
+    },
+    {
+      "number": 23,
+      "seasonName": "Stand Firm",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Gratitude Round",
+          "description": "At dinner each night everyone shares one thing God did that day.",
+          "equipment": "None",
+          "scripture": "1 Thessalonians 5:18",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 5,
+          "unit": "nights"
+        },
+        {
+          "slot": "iron",
+          "name": "Step-Up 80",
+          "description": "Complete 80 step-ups to a 16-inch step (40 per leg).",
+          "equipment": "Bench or step",
+          "scripture": null,
+          "scaleDown": "40 reps",
+          "alternate": "Glute bridge marches.",
+          "target": 80,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "30-Minute Distance",
+          "description": "Cover as much distance as possible on foot in 30 minutes.",
+          "equipment": "Any",
+          "scripture": null,
+          "scaleDown": "20 minutes",
+          "alternate": "Cover as much distance as possible in 30 minutes by stationary bike or swim.",
+          "target": 30,
+          "unit": "min"
+        }
+      ]
+    },
+    {
+      "number": 24,
+      "seasonName": "Stand Firm",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Stand in the Gap",
+          "description": "Pray for three other men or families by name and text each one to let them know.",
+          "equipment": "None",
+          "scripture": "Ezekiel 22:30",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 3,
+          "unit": "people"
+        },
+        {
+          "slot": "iron",
+          "name": "Chin-Up 20",
+          "description": "Complete 20 chin-ups.",
+          "equipment": "Pull-up bar",
+          "scripture": null,
+          "scaleDown": "10 reps band-assisted",
+          "alternate": "Seated band pull-downs.",
+          "target": 20,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Ruck 4",
+          "description": "Cover 4 miles carrying a 15 lb pack.",
+          "equipment": "Backpack",
+          "scripture": null,
+          "scaleDown": "2 miles",
+          "alternate": "Walk 4 miles with no pack.",
+          "target": 4,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 25,
+      "seasonName": "Stand Firm",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Hard Questions",
+          "description": "Invite your kids to ask hard questions about faith and answer honestly with Scripture. Say 'I will find out' when you do not know.",
+          "equipment": "Bible",
+          "scripture": "1 Peter 3:15",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Squat 150",
+          "description": "Complete 150 bodyweight squats.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "75 reps",
+          "alternate": "Box squats to a bench.",
+          "target": 150,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Cardio Choice",
+          "description": "Cover as much distance as possible in 25 minutes by rowing; biking or swimming.",
+          "equipment": "Rower or bike or pool",
+          "scripture": null,
+          "scaleDown": "15 minutes",
+          "alternate": "Cover as much distance as possible in 25 minutes by arm bike or swim.",
+          "target": 25,
+          "unit": "min"
+        }
+      ]
+    },
+    {
+      "number": 26,
+      "seasonName": "Stand Firm",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Gauntlet: Covenant Night",
+          "description": "Take your wife out for a night of covenant: pray together; speak your commitment and ask where you can grow.",
+          "equipment": "None",
+          "scripture": "Ecclesiastes 4:12",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Gauntlet: Iron 50s",
+          "description": "Complete 50 push-ups; 25 pull-ups; 50 squats and 50 sit-ups.",
+          "equipment": "Pull-up bar",
+          "scripture": null,
+          "scaleDown": "Half the reps",
+          "alternate": "50 incline push-ups; 25 inverted rows; 50 box squats and 50 dead bugs.",
+          "target": 175,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Gauntlet: Ruck 5",
+          "description": "Cover 5 miles carrying a 20 lb pack.",
+          "equipment": "Backpack",
+          "scripture": null,
+          "scaleDown": "3 miles with a lighter pack",
+          "alternate": "Walk 5 miles with no pack.",
+          "target": 5,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 27,
+      "seasonName": "Act Like Men",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Lead at the Table",
+          "description": "Lead the prayer at every meal you share with your family this week.",
+          "equipment": "None",
+          "scripture": "1 Timothy 4:4-5",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 7,
+          "unit": "meals"
+        },
+        {
+          "slot": "iron",
+          "name": "Single-Leg Squat 30",
+          "description": "Complete 30 single-leg squats to a bench (15 per leg).",
+          "equipment": "Bench",
+          "scripture": null,
+          "scaleDown": "16 reps",
+          "alternate": "Box squats to a bench (two legs).",
+          "target": 30,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Mile Repeats",
+          "description": "Complete three 1-mile efforts on foot.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "2 x 1 mile",
+          "alternate": "Bike 9 miles as three 3-mile efforts.",
+          "target": 3,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 28,
+      "seasonName": "Act Like Men",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Take the Initiative",
+          "description": "Do a household task without being asked on 5 days (dishes; laundry; trash; bedtime routine).",
+          "equipment": "None",
+          "scripture": "Mark 10:45",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 5,
+          "unit": "days"
+        },
+        {
+          "slot": "iron",
+          "name": "Push-Up 125",
+          "description": "Complete 125 push-ups.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "60 reps",
+          "alternate": "Incline push-ups.",
+          "target": 125,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Burpee 125",
+          "description": "Complete 125 burpees.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "60 reps",
+          "alternate": "Squat with a full overhead reach at the top; no jumping.",
+          "target": 125,
+          "unit": "reps"
+        }
+      ]
+    },
+    {
+      "number": 29,
+      "seasonName": "Act Like Men",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Man the Calendar",
+          "description": "Plan the family week with your wife and put faith time and one-on-one time on the calendar.",
+          "equipment": "None",
+          "scripture": "Psalm 90:12",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Loaded Squat 50",
+          "description": "Complete 50 squats wearing a 20 lb backpack.",
+          "equipment": "Backpack",
+          "scripture": null,
+          "scaleDown": "30 reps with a lighter pack",
+          "alternate": "Box squats holding a 10 lb backpack at your chest.",
+          "target": 50,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Ruck 5",
+          "description": "Cover 5 miles carrying a 20 lb pack.",
+          "equipment": "Backpack",
+          "scripture": null,
+          "scaleDown": "3 miles with a lighter pack",
+          "alternate": "Walk 5 miles with no pack.",
+          "target": 5,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 30,
+      "seasonName": "Act Like Men",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Speak a Blessing",
+          "description": "Lay hands on each child (or your wife) and speak a blessing over them. Tell them what you see God doing in their life.",
+          "equipment": "None",
+          "scripture": "Numbers 6:24-26",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Pull-Up 25",
+          "description": "Complete 25 pull-ups.",
+          "equipment": "Pull-up bar",
+          "scripture": null,
+          "scaleDown": "12 reps",
+          "alternate": "Inverted rows.",
+          "target": 25,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Four-Mile Run",
+          "description": "Cover 4 miles on foot.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "2 miles",
+          "alternate": "Bike 8 miles.",
+          "target": 4,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 31,
+      "seasonName": "Act Like Men",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Open Books",
+          "description": "Review your finances with your wife and choose one family gift or act of generosity together.",
+          "equipment": "None",
+          "scripture": "2 Corinthians 9:7",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Heavy Carry 400",
+          "description": "Carry two 35 lb weights for 400 yards total.",
+          "equipment": "Heavy weights",
+          "scripture": null,
+          "scaleDown": "200 yd",
+          "alternate": "Carry a backpack with about 20 lb for 400 yards.",
+          "target": 400,
+          "unit": "yd"
+        },
+        {
+          "slot": "endure",
+          "name": "Stair Climb 50",
+          "description": "Climb 50 flights of stairs.",
+          "equipment": "Stairs",
+          "scripture": null,
+          "scaleDown": "25 flights",
+          "alternate": "Cover as much distance as possible in 30 minutes walking on flat ground.",
+          "target": 50,
+          "unit": "flights"
+        }
+      ]
+    },
+    {
+      "number": 32,
+      "seasonName": "Act Like Men",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Remember the Fallen",
+          "description": "Memorial Day week (May 31). Visit a cemetery or memorial with your family; talk about those who gave their lives serving and pray for Gold Star families.",
+          "equipment": "None",
+          "scripture": "Psalm 112:6",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Remember Reps",
+          "description": "Memorial Day week. Complete 3 rounds of 10 push-ups; 15 squats and 20 sit-ups (135 reps) in memory of the fallen.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "90 reps (2 rounds)",
+          "alternate": "3 rounds of 10 incline push-ups; 15 box squats and 20 dead bugs.",
+          "target": 135,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Memorial Day Murph Tribute",
+          "description": "Memorial Day week. Quarter Murph: 0.5-mile run; 25 pull-ups; 50 push-ups; 75 squats; 0.5-mile run. Murph honors Navy Lt. Michael P. Murphy.",
+          "equipment": "Pull-up bar",
+          "scripture": null,
+          "scaleDown": "Walk the miles; 75 reps and rows for pull-ups",
+          "alternate": "Walk 0.5 mile; 25 inverted rows; 50 incline push-ups; 75 box squats; walk 0.5 mile.",
+          "target": 150,
+          "unit": "reps"
+        }
+      ]
+    },
+    {
+      "number": 33,
+      "seasonName": "Act Like Men",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Integrity Check",
+          "description": "Share one area where you want to grow in integrity and ask your wife to hold you accountable.",
+          "equipment": "None",
+          "scripture": "Proverbs 11:3",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Move 5000",
+          "description": "Deadlift a total of 5000 lb (reps x weight).",
+          "equipment": "Barbell or kettlebell",
+          "scripture": null,
+          "scaleDown": "2500 lb or 50 swings",
+          "alternate": "Hip thrusts totaling 5000 lb (reps x weight).",
+          "target": 5000,
+          "unit": "lb"
+        },
+        {
+          "slot": "endure",
+          "name": "Pack Run",
+          "description": "Cover 2 miles on foot carrying a 10 lb pack.",
+          "equipment": "Backpack",
+          "scripture": null,
+          "scaleDown": "2 miles with no pack",
+          "alternate": "Walk 2 miles with no pack.",
+          "target": 2,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 34,
+      "seasonName": "Act Like Men",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Iron Sharpens Iron",
+          "description": "Meet with another man for 30 minutes or more to read Scripture and pray together.",
+          "equipment": "Bible",
+          "scripture": "Proverbs 27:17",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Plank 1:30",
+          "description": "Hold a forearm plank.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "45 sec",
+          "alternate": "Longest incline forearm plank on a bench.",
+          "target": 90,
+          "unit": "sec"
+        },
+        {
+          "slot": "endure",
+          "name": "Sprint 15x100",
+          "description": "Complete 15 sprints of 100 yards.",
+          "equipment": "Open space",
+          "scripture": null,
+          "scaleDown": "8 sprints",
+          "alternate": "Complete 15 bike sprints of 20 seconds each.",
+          "target": 15,
+          "unit": "reps"
+        }
+      ]
+    },
+    {
+      "number": 35,
+      "seasonName": "Act Like Men",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Family Workday",
+          "description": "Complete a family work project together and pray before and after.",
+          "equipment": "None",
+          "scripture": "Colossians 3:23",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Dip 50",
+          "description": "Complete 50 dips.",
+          "equipment": "Bars or bench",
+          "scripture": null,
+          "scaleDown": "25 reps",
+          "alternate": "Band triceps pushdowns or close-grip incline push-ups.",
+          "target": 50,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "40-Minute Distance",
+          "description": "Cover as much distance as possible on foot in 40 minutes.",
+          "equipment": "Any",
+          "scripture": null,
+          "scaleDown": "25 minutes",
+          "alternate": "Cover as much distance as possible in 40 minutes by stationary bike or swim.",
+          "target": 40,
+          "unit": "min"
+        }
+      ]
+    },
+    {
+      "number": 36,
+      "seasonName": "Act Like Men",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Tell Your Story",
+          "description": "Share your testimony of how you came to Christ with your family and invite each person to share theirs.",
+          "equipment": "None",
+          "scripture": "Psalm 66:16",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Lunge 100",
+          "description": "Complete 100 alternating lunges (50 per leg).",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "50 reps",
+          "alternate": "Sit-to-stand from a chair.",
+          "target": 100,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Hill Repeats 10",
+          "description": "Complete 10 uphill repeats of 100 yards.",
+          "equipment": "Hill or stairs",
+          "scripture": null,
+          "scaleDown": "5 reps",
+          "alternate": "10 repeats of a 100-yard incline walk.",
+          "target": 10,
+          "unit": "reps"
+        }
+      ]
+    },
+    {
+      "number": 37,
+      "seasonName": "Act Like Men",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Honor Your Parents",
+          "description": "Call or visit your parents or in-laws and ask if you can pray with them.",
+          "equipment": "None",
+          "scripture": "Ephesians 6:2",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Press 75",
+          "description": "Complete 75 strict overhead presses with a 20 lb dumbbell in each hand.",
+          "equipment": "Dumbbells or none",
+          "scripture": null,
+          "scaleDown": "40 reps",
+          "alternate": "Landmine press or neutral-grip incline dumbbell press with 15 lb dumbbells.",
+          "target": 75,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Long Haul 5",
+          "description": "Cover 5 miles on foot.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "3 miles",
+          "alternate": "Walk 5 miles.",
+          "target": 5,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 38,
+      "seasonName": "Act Like Men",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Face the Fear",
+          "description": "Do the thing you have been avoiding for your family (a hard talk; a doctor visit; a home repair).",
+          "equipment": "None",
+          "scripture": "Joshua 1:9",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Row 75",
+          "description": "Complete 75 dumbbell rows with a 30 lb dumbbell (reps split between arms).",
+          "equipment": "Dumbbells or bar",
+          "scripture": null,
+          "scaleDown": "40 reps",
+          "alternate": "Chest-supported dumbbell rows with a 25 lb dumbbell (reps split between arms).",
+          "target": 75,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Burpee 150",
+          "description": "Complete 150 burpees.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "75 reps",
+          "alternate": "Squat with a full overhead reach at the top; no jumping.",
+          "target": 150,
+          "unit": "reps"
+        }
+      ]
+    },
+    {
+      "number": 39,
+      "seasonName": "Act Like Men",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Gauntlet: Service Day",
+          "description": "Spend half a day serving others with your family and then talk about what you learned.",
+          "equipment": "None",
+          "scripture": "Matthew 25:40",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Gauntlet: Warrior 250",
+          "description": "Complete 250 total reps in any mix of push-ups; pull-ups; squats and sit-ups.",
+          "equipment": "Pull-up bar",
+          "scripture": null,
+          "scaleDown": "125 reps",
+          "alternate": "250 reps in any mix of incline push-ups; inverted rows; box squats and dead bugs.",
+          "target": 250,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Gauntlet: 10K",
+          "description": "Cover 10 kilometers (6.2 miles) on foot.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "3.1 miles",
+          "alternate": "Bike 15 miles.",
+          "target": 6.2,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 40,
+      "seasonName": "Be Strong",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Love Their Way",
+          "description": "Ask your wife what love looks like to her and do it every day this week.",
+          "equipment": "None",
+          "scripture": "1 Corinthians 16:14",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 7,
+          "unit": "days"
+        },
+        {
+          "slot": "iron",
+          "name": "Push-Up Retest",
+          "description": "Complete as many strict push-ups as possible in one unbroken set.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "Beat your Week 14 best by one rep",
+          "alternate": "Most incline push-ups in one unbroken set.",
+          "target": 25,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Mile Retest",
+          "description": "Cover one mile on foot.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "Beat your Week 1 time by one second",
+          "alternate": "Bike 3 miles.",
+          "target": 1,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 41,
+      "seasonName": "Be Strong",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Speak Life",
+          "description": "For 7 days no sarcasm or criticism toward your family. Give one specific compliment each day.",
+          "equipment": "None",
+          "scripture": "Ephesians 4:29",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 7,
+          "unit": "days"
+        },
+        {
+          "slot": "iron",
+          "name": "Pull-Up Retest",
+          "description": "Complete as many strict pull-ups as possible in one unbroken set.",
+          "equipment": "Pull-up bar",
+          "scripture": null,
+          "scaleDown": "Add one rep to your best or slow negatives",
+          "alternate": "Most inverted rows in one unbroken set.",
+          "target": 8,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "5K Retest",
+          "description": "Cover 5 kilometers (3.1 miles) on foot.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "Run-walk intervals",
+          "alternate": "Bike 8 miles.",
+          "target": 3.1,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 42,
+      "seasonName": "Be Strong",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "First Light",
+          "description": "Spend 15 minutes with God before anyone else wakes up on 5 days.",
+          "equipment": "Bible",
+          "scripture": "Mark 1:35",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 5,
+          "unit": "days"
+        },
+        {
+          "slot": "iron",
+          "name": "Squat 250",
+          "description": "Complete 250 bodyweight squats.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "125 reps",
+          "alternate": "Box squats to a bench.",
+          "target": 250,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Burpee 200",
+          "description": "Complete 200 burpees.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "100 reps",
+          "alternate": "Squat with a full overhead reach at the top; no jumping.",
+          "target": 200,
+          "unit": "reps"
+        }
+      ]
+    },
+    {
+      "number": 43,
+      "seasonName": "Be Strong",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Go and Invite",
+          "description": "Invite a friend; coworker or neighbor to church; Forged in Faith or a meal and share why your faith matters to you.",
+          "equipment": "None",
+          "scripture": "Matthew 28:19-20",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Dip Test",
+          "description": "Complete as many strict dips as possible in one unbroken set.",
+          "equipment": "Bars",
+          "scripture": null,
+          "scaleDown": "8 reps",
+          "alternate": "Most close-grip incline push-ups in one unbroken set.",
+          "target": 15,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Ruck 6",
+          "description": "Cover 6 miles carrying a 20 lb pack.",
+          "equipment": "Backpack",
+          "scripture": null,
+          "scaleDown": "3 miles",
+          "alternate": "Walk 6 miles with no pack.",
+          "target": 6,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 44,
+      "seasonName": "Be Strong",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Prayer Walk",
+          "description": "Walk your neighborhood with your family and pray for each home you pass.",
+          "equipment": "None",
+          "scripture": "Jeremiah 29:7",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Plank 2:00",
+          "description": "Hold a forearm plank.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "1:00",
+          "alternate": "Longest incline forearm plank on a bench.",
+          "target": 120,
+          "unit": "sec"
+        },
+        {
+          "slot": "endure",
+          "name": "Five-Mile Run",
+          "description": "Cover 5 miles on foot.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "3 miles",
+          "alternate": "Bike 10 miles.",
+          "target": 5,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 45,
+      "seasonName": "Be Strong",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Heritage Night",
+          "description": "Tell your family stories of faith from your parents and grandparents and record one of them.",
+          "equipment": "None",
+          "scripture": "Deuteronomy 4:9",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Push-Up 150",
+          "description": "Complete 150 push-ups.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "75 reps",
+          "alternate": "Incline push-ups.",
+          "target": 150,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Jump Rope 1500",
+          "description": "Complete 1500 jump rope skips.",
+          "equipment": "Jump rope",
+          "scripture": null,
+          "scaleDown": "750 skips",
+          "alternate": "Step-jacks with no jumping.",
+          "target": 1500,
+          "unit": "reps"
+        }
+      ]
+    },
+    {
+      "number": 46,
+      "seasonName": "Be Strong",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Written Blessing",
+          "description": "Hand-write a letter to each child about who they are and what you pray for them.",
+          "equipment": "None",
+          "scripture": "3 John 1:4",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Carry 800",
+          "description": "Carry two 35 lb weights for 800 yards total.",
+          "equipment": "Heavy weights",
+          "scripture": null,
+          "scaleDown": "400 yd",
+          "alternate": "Carry a backpack with about 20 lb for 800 yards.",
+          "target": 800,
+          "unit": "yd"
+        },
+        {
+          "slot": "endure",
+          "name": "Hill Repeats 12",
+          "description": "Complete 12 uphill repeats of 100 yards.",
+          "equipment": "Hill or stairs",
+          "scripture": null,
+          "scaleDown": "6 reps",
+          "alternate": "12 repeats of a 100-yard incline walk.",
+          "target": 12,
+          "unit": "reps"
+        }
+      ]
+    },
+    {
+      "number": 47,
+      "seasonName": "Be Strong",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "True Sabbath",
+          "description": "Take one full day of rest with your family: no work; chores or shopping. Worship; rest and play.",
+          "equipment": "None",
+          "scripture": "Exodus 20:8-10",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Dead Hang",
+          "description": "Hold a dead hang from a bar.",
+          "equipment": "Pull-up bar",
+          "scripture": null,
+          "scaleDown": "25 sec",
+          "alternate": "Longest feet-assisted hang.",
+          "target": 45,
+          "unit": "sec"
+        },
+        {
+          "slot": "endure",
+          "name": "Shuttle Runs 20",
+          "description": "Complete 20 shuttle runs of 50 yards (out and back counts as one).",
+          "equipment": "Open space",
+          "scripture": null,
+          "scaleDown": "10 reps",
+          "alternate": "Complete 20 shuttle walks of 50 yards.",
+          "target": 20,
+          "unit": "reps"
+        }
+      ]
+    },
+    {
+      "number": 48,
+      "seasonName": "Be Strong",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Pray the House",
+          "description": "Pray with your family in every room of your home.",
+          "equipment": "None",
+          "scripture": "Psalm 127:1",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Lunge 150",
+          "description": "Complete 150 alternating lunges (75 per leg).",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "75 reps",
+          "alternate": "Sit-to-stand from a chair.",
+          "target": 150,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "45-Minute Distance",
+          "description": "Cover as much distance as possible on foot in 45 minutes.",
+          "equipment": "Any",
+          "scripture": null,
+          "scaleDown": "30 minutes",
+          "alternate": "Cover as much distance as possible in 45 minutes by stationary bike or swim.",
+          "target": 45,
+          "unit": "min"
+        }
+      ]
+    },
+    {
+      "number": 49,
+      "seasonName": "Be Strong",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Honor Her Publicly",
+          "description": "Tell your wife in front of your children what you admire in her.",
+          "equipment": "None",
+          "scripture": "1 Peter 3:7",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Pull-Up 35",
+          "description": "Complete 35 pull-ups.",
+          "equipment": "Pull-up bar",
+          "scripture": null,
+          "scaleDown": "18 reps",
+          "alternate": "Inverted rows.",
+          "target": 35,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Stair Climb 75",
+          "description": "Climb 75 flights of stairs.",
+          "equipment": "Stairs",
+          "scripture": null,
+          "scaleDown": "40 flights",
+          "alternate": "Cover as much distance as possible in 40 minutes walking on flat ground.",
+          "target": 75,
+          "unit": "flights"
+        }
+      ]
+    },
+    {
+      "number": 50,
+      "seasonName": "Be Strong",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Quiet Giving",
+          "description": "Choose someone in need as a family and give to them anonymously.",
+          "equipment": "None",
+          "scripture": "Matthew 6:3-4",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Hinge 150",
+          "description": "Complete 150 kettlebell swings or dumbbell Romanian deadlifts with a 35 lb weight.",
+          "equipment": "Kettlebell or dumbbells",
+          "scripture": null,
+          "scaleDown": "75 reps",
+          "alternate": "Glute bridges.",
+          "target": 150,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Long Haul 7",
+          "description": "Cover 7 miles on foot.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "4 miles",
+          "alternate": "Bike 16 miles.",
+          "target": 7,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 51,
+      "seasonName": "Be Strong",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Remember Answered Prayer",
+          "description": "Review the year with your family and write down the prayers God answered.",
+          "equipment": "None",
+          "scripture": "Psalm 103:2",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Core 250",
+          "description": "Complete 250 core reps in any mix of sit-ups; leg raises and Russian twists.",
+          "equipment": "None",
+          "scripture": null,
+          "scaleDown": "125 reps",
+          "alternate": "Dead bugs; bird-dogs and glute bridges in any mix.",
+          "target": 250,
+          "unit": "reps"
+        },
+        {
+          "slot": "endure",
+          "name": "Pack Run 5K",
+          "description": "Cover 5 kilometers (3.1 miles) on foot carrying a 10 lb pack.",
+          "equipment": "Backpack",
+          "scripture": null,
+          "scaleDown": "5K with no pack",
+          "alternate": "Walk 3.1 miles with no pack.",
+          "target": 3.1,
+          "unit": "mi"
+        }
+      ]
+    },
+    {
+      "number": 52,
+      "seasonName": "Be Strong",
+      "challenges": [
+        {
+          "slot": "family",
+          "name": "Gauntlet: Commissioned",
+          "description": "Choose one mission for your family for the coming year; pray over it together and write it down.",
+          "equipment": "Bible",
+          "scripture": "Matthew 28:18-20",
+          "scaleDown": null,
+          "alternate": null,
+          "target": 1,
+          "unit": "done"
+        },
+        {
+          "slot": "iron",
+          "name": "Gauntlet: Forged Test",
+          "description": "Four 1-minute stations with 2 minutes rest between: push-ups; pull-ups; squats and plank.",
+          "equipment": "Pull-up bar",
+          "scripture": null,
+          "scaleDown": "30-second stations (2 minutes of work)",
+          "alternate": "Four 1-minute stations: incline push-ups; inverted rows; box squats and incline plank.",
+          "target": 4,
+          "unit": "min"
+        },
+        {
+          "slot": "endure",
+          "name": "Gauntlet: Year-End Ruck",
+          "description": "Cover 8 miles carrying a 20 lb pack.",
+          "equipment": "Backpack",
+          "scripture": null,
+          "scaleDown": "5 miles with a lighter pack",
+          "alternate": "Walk 8 miles on flat ground.",
+          "target": 8,
+          "unit": "mi"
+        }
+      ]
+    }
+  ]
+}

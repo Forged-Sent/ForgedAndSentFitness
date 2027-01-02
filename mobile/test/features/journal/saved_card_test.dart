@@ -61,7 +61,7 @@ void main() {
       expect((await app.savedJournal(tester)).single.text, long);
     });
 
-    testWidgets('the saved prayer line follows the stored answer status', (
+    testWidgets('the saved card follows a prayer move and Undo on Walk', (
       tester,
     ) async {
       final app = await pumpApp(tester);
@@ -73,18 +73,23 @@ void main() {
       await tapVisible(tester, entrySave);
       expect(find.text('This prayer is under Praying for.'), findsOneWidget);
       final prayer = (await app.savedJournal(tester)).single;
-      await app.store.journal.apply(
-        JournalChange.markAnswered(
-          id: 'answered-elsewhere',
-          ownerId: app.store.ownerId,
-          entryId: prayer.id,
-          at: referenceTime,
-          baseRevision: prayer.revision,
-        ),
-      );
-      await tester.pumpAndSettle();
+      await openTab(tester, 'Walk');
+      await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Praying for'));
+      await tapVisible(tester, find.text('MARK ANSWERED'));
+      expect((await app.savedJournal(tester)).single.isAnswered, isTrue);
+
+      await openTab(tester, 'Today');
+      expect(_card, findsOneWidget);
       expect(find.text('This prayer is under Praying for.'), findsNothing);
       expect(find.text('For my family.'), findsOneWidget);
+
+      await openTab(tester, 'Walk');
+      await tapVisible(tester, find.text('UNDO'));
+      final reopened = (await app.savedJournal(tester)).single;
+      expect(reopened.id, prayer.id);
+      expect(reopened.isAnswered, isFalse);
+      await openTab(tester, 'Today');
+      expect(find.text('This prayer is under Praying for.'), findsOneWidget);
       await tapVisible(tester, _another);
       expect(
         tester
