@@ -214,8 +214,9 @@ void main() {
     for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.space]) {
       await tester.sendKeyEvent(key);
       await tester.pumpAndSettle();
-      if (_choice('Work').evaluate().isEmpty)
+      if (_choice('Work').evaluate().isEmpty) {
         await tapVisible(tester, _entries);
+      }
       expect(tester.widget<ChoiceChip>(_choice('Work')).selected, isFalse);
     }
 

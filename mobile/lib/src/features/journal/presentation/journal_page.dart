@@ -437,8 +437,9 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                     label: 'Try again',
                     onPressed: () {
                       if (!mounted ||
-                          !identical(store, ref.read(localStoreProvider)))
+                          !identical(store, ref.read(localStoreProvider))) {
                         return;
+                      }
                       final current = ref.read(journalEntriesProvider);
                       if (current.hasError && !current.isLoading) {
                         ref.invalidate(journalEntriesProvider);
