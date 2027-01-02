@@ -599,15 +599,18 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     FocusManager.instance.primaryFocus?.unfocus();
     final target = _WorkoutTarget(failure.id, failure: failure);
     final store = widget.store;
+    // Take over motion at the tap. If he scrolls while the keyboard
+    // closes, keep the place he chose instead.
+    final position = _scroll.position;
+    position.jumpTo(position.pixels);
+    final selectedAt = _scrollRevision;
     void reveal() {
       if (!identical(_target, target) ||
           !_canJump(drawn) ||
           !_scroll.hasClients) {
         return;
       }
-      final position = _scroll.position;
-      position.jumpTo(position.pixels);
-      _revealTarget(target, session.id, store, selectedAt: _scrollRevision);
+      _revealTarget(target, session.id, store, selectedAt: selectedAt);
     }
 
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;

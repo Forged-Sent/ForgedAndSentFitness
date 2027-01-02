@@ -5420,50 +5420,78 @@ void main() {
       });
     });
 
-    testWidgets(
-      'Find set leaves the current field before revealing a failed weight',
-      (tester) async {
-        final app = await pumpApp(tester, clock: TestClock(liftingEvening));
-        await openTodaysWorkout(tester);
-        await startWorkout(tester);
-        final workouts = app.store.workouts as TestWorkoutRepository;
-        workouts.failWrites = true;
-        await typeNumber(tester, weightField(5, 0), '20');
-        workouts.failWrites = false;
-        await typeNumber(tester, repsField(0, 0), '6');
+    for (final manualScroll in [false, true]) {
+      testWidgets(
+        manualScroll
+            ? 'Find set yields to a scroll while the keyboard closes'
+            : 'Find set leaves the current field before revealing a failed weight',
+        (tester) async {
+          final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+          await openTodaysWorkout(tester);
+          await startWorkout(tester);
+          final workouts = app.store.workouts as TestWorkoutRepository;
+          workouts.failWrites = true;
+          await typeNumber(tester, weightField(5, 0), '20');
+          workouts.failWrites = false;
+          await typeNumber(tester, repsField(0, 0), '6');
 
-        addTearDown(tester.view.resetViewInsets);
-        tester.view.viewInsets = const FakeViewPadding(bottom: 240);
-        await tester.pumpAndSettle();
-        final locate = find.byKey(const ValueKey('fs-workout-find-failed-set'));
-        await showOnWorkoutPage(tester, locate);
-        expect(tester.testTextInput.isVisible, isTrue);
-        await tester.tap(locate);
-        await tester.pumpAndSettle();
-        expect(tester.testTextInput.isVisible, isFalse);
+          addTearDown(tester.view.resetViewInsets);
+          tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+          await tester.pumpAndSettle();
+          final locate = find.byKey(
+            const ValueKey('fs-workout-find-failed-set'),
+          );
+          await showOnWorkoutPage(tester, locate);
+          expect(tester.testTextInput.isVisible, isTrue);
+          await tester.tap(locate);
+          await tester.pumpAndSettle();
+          expect(tester.testTextInput.isVisible, isFalse);
 
-        tester.view.resetViewInsets();
-        await tester.pumpAndSettle();
-        final weight = weightField(5, 0);
-        expect(weight.hitTestable(), findsOneWidget);
-        expect(tester.widget<FsNumberField>(weight).invalid, isTrue);
-        expect(tester.widget<FsNumberField>(repsField(5, 0)).invalid, isFalse);
-        final focused = FocusManager.instance.primaryFocus;
-        expect(focused?.debugLabel, 'Failed set field');
-        expect(
-          find.byWidgetPredicate(
-            (widget) =>
-                widget is Semantics &&
-                (widget.properties.label?.endsWith('weight did not save') ??
-                    false),
-          ),
-          findsOneWidget,
-        );
-        final saved = (await app.savedSession(tester, _monday))!;
-        expect(saved.exercises[0].sets[0].reps, 6);
-        expect(saved.exercises[5].sets[0].weightLb, isNull);
-      },
-    );
+          if (manualScroll) {
+            final position = tester
+                .state<ScrollableState>(workoutScrollable)
+                .position;
+            final before = position.pixels;
+            await tester.drag(workoutScrollable, const Offset(0, -160));
+            await tester.pumpAndSettle();
+            final chosen = position.pixels;
+            expect(chosen, greaterThan(before));
+            tester.view.resetViewInsets();
+            await tester.pumpAndSettle();
+            expect(position.pixels, closeTo(chosen, 1));
+            expect(
+              FocusManager.instance.primaryFocus?.debugLabel,
+              isNot('Failed set field'),
+            );
+            return;
+          }
+
+          tester.view.resetViewInsets();
+          await tester.pumpAndSettle();
+          final weight = weightField(5, 0);
+          expect(weight.hitTestable(), findsOneWidget);
+          expect(tester.widget<FsNumberField>(weight).invalid, isTrue);
+          expect(
+            tester.widget<FsNumberField>(repsField(5, 0)).invalid,
+            isFalse,
+          );
+          final focused = FocusManager.instance.primaryFocus;
+          expect(focused?.debugLabel, 'Failed set field');
+          expect(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is Semantics &&
+                  (widget.properties.label?.endsWith('weight did not save') ??
+                      false),
+            ),
+            findsOneWidget,
+          );
+          final saved = (await app.savedSession(tester, _monday))!;
+          expect(saved.exercises[0].sets[0].reps, 6);
+          expect(saved.exercises[5].sets[0].weightLb, isNull);
+        },
+      );
+    }
 
     testWidgets('Find set clears the cue when a held retry succeeds', (
       tester,
