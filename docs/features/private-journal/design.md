@@ -59,6 +59,8 @@ The shared box is `FsTextArea` in the design system. Its length limit and the sa
 
 **An entry deleted somewhere else while it is open.** The entry page remembers the words its box was filled with. If the entry disappears from the list while the box holds other words, those are his and unsaved: the page keeps the box, shows the sentence for a refused save and goes on as a new entry. Otherwise it shows that the entry is gone.
 
+**Retrying a read in an open editor.** `journal_entry_page.dart` invalidates the owner’s Journal stream from the error state. Loading and errors show a status without the entry’s contents. The current draft and base revision stay in the editor’s state, and a recovered read never rebases a draft onto newer words. The save and tombstone rules still apply. A store change expires the editor and blocks any retry callback held by the old screen.
+
 **Which question an entry answers.** The draft takes the reflection question on screen when he begins to write and keeps it. If midnight passes and the page moves to the next day's reading before he saves, the box still shows, and the entry still records, the question he was answering. The entry is filed under the date of the save (decision Q9).
 
 **The reading's scroll.** A text box scrolls inside itself. The reading unlocks Amen when its own scroll reaches the end, so it now ignores scroll events that come from a box inside it. Without that, the empty journal box (which has nothing to scroll) unlocked Amen at once; the existing Amen tests caught it.

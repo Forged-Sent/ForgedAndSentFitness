@@ -3,15 +3,20 @@ import 'dart:async';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/core/clock.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
 import 'package:forged_and_sent/src/design/fs_page_bar.dart';
 import 'package:forged_and_sent/src/design/fs_shell.dart';
+import 'package:forged_and_sent/src/design/fs_theme.dart';
 import 'package:forged_and_sent/src/features/journal/data/drift_journal_repository.dart';
 import 'package:forged_and_sent/src/features/journal/domain/journal_entry.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_page.dart';
+import 'package:forged_and_sent/src/features/journal/presentation/journal_view_model.dart'
+    show journalEntriesProvider;
 import 'package:forged_and_sent/src/features/settings/presentation/settings_page.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/storage/app_database.dart';
@@ -1102,6 +1107,155 @@ void main() {
       expect(find.text(JournalEntryText.gone), findsOneWidget);
       expect(entryBox, findsNothing);
     });
+  });
+
+  for (final recovery in ['same revision', 'deleted', 'changed revision']) {
+    testWidgets('journal read retry keeps the draft private ($recovery)', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final journal = TestJournalRepository();
+      final store = testStore(journal: journal);
+      await _seed(tester, store, 'j1', 'The original text.', at: referenceTime);
+      await pumpApp(
+        tester,
+        store: store,
+        size: const Size(320, 568),
+        textScale: 2,
+      );
+      await openTab(tester, 'Walk');
+      await tapVisible(tester, _row('j1'));
+      final deleted = recovery == 'deleted';
+      final changed = recovery == 'changed revision';
+      if (!deleted) {
+        await typeInto(tester, entryBox, 'A private edit.');
+      }
+      final family = find.widgetWithText(FilterChip, 'Family');
+      await tapVisible(tester, family);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(JournalEntryPage)),
+      );
+      journal.failReads = true;
+      container.invalidate(journalEntriesProvider);
+      await tester.pumpAndSettle();
+      expect(find.text('Your journal could not be read.'), findsOneWidget);
+      expect(find.bySemanticsLabel('Try again'), findsOneWidget);
+      semantics.dispose();
+      expect(entryBox, findsNothing);
+
+      if (deleted) {
+        await journal.apply(
+          JournalChange.delete(
+            id: 'gone',
+            ownerId: store.ownerId,
+            entryId: 'j1',
+            at: referenceTime,
+          ),
+        );
+      }
+      if (changed) {
+        await journal.apply(
+          JournalChange.save(
+            id: 'new-version',
+            ownerId: store.ownerId,
+            entryId: 'j1',
+            source: JournalSource.pen,
+            text: 'Newer stored text.',
+            at: referenceTime,
+          ),
+        );
+      }
+      journal.failReads = false;
+      final gate = journal.readGate = Completer<void>();
+      final attempts = journal.attempts;
+      await tapVisible(tester, find.text('TRY AGAIN'));
+      expect(entryBox, findsNothing);
+      expect(find.text(JournalEntryText.loading), findsOneWidget);
+      expect(find.text('TRY AGAIN'), findsNothing);
+      journal.readGate = null;
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(journal.attempts, attempts);
+      if (deleted) {
+        expect(find.text(JournalEntryText.gone), findsOneWidget);
+        expect(entryBox, findsNothing);
+      } else {
+        expect(_typed(tester), 'A private edit.');
+        expect(tester.widget<FilterChip>(family).selected, isTrue);
+        if (changed) {
+          await tapVisible(tester, entrySave);
+          expect(_message(tester), JournalEntryText.separate);
+          expect(_typed(tester), 'A private edit.');
+          expect(
+            (await journal.entry(store.ownerId, 'j1'))?.text,
+            'Newer stored text.',
+          );
+        }
+      }
+    });
+  }
+
+  testWidgets('an editor retry from the prior owner cannot restore its draft', (
+    tester,
+  ) async {
+    final journal = TestJournalRepository();
+    final original = testStore(journal: journal);
+    final replacement = LocalStore.inMemory(ownerId: 'replacement');
+    await _seed(
+      tester,
+      original,
+      'j1',
+      'First owner entry.',
+      at: referenceTime,
+    );
+    await _seed(
+      tester,
+      replacement,
+      'j1',
+      'Second owner entry.',
+      at: referenceTime,
+    );
+    final clock = TestClock();
+    Widget page(LocalStore store) => ProviderScope(
+      overrides: [
+        localStoreProvider.overrideWithValue(store),
+        clockProvider.overrideWithValue(clock),
+      ],
+      child: MaterialApp(
+        theme: FsTheme.dark,
+        home: Scaffold(
+          body: JournalEntryPage(entryId: 'j1', onDone: () {}),
+        ),
+      ),
+    );
+    await tester.pumpWidget(page(original));
+    await tester.pumpAndSettle();
+    await typeInto(tester, entryBox, 'Unsaved private edit.');
+    journal.failReads = true;
+    ProviderScope.containerOf(
+      tester.element(find.byType(JournalEntryPage)),
+    ).invalidate(journalEntriesProvider);
+    await tester.pumpAndSettle();
+    final retry = tester
+        .widget<FsButton>(find.widgetWithText(FsButton, 'TRY AGAIN'))
+        .onPressed!;
+    await tester.pumpWidget(page(replacement));
+    await tester.pumpAndSettle();
+    journal.failReads = false;
+    retry();
+    await tester.pumpAndSettle();
+    expect(find.text(JournalEntryText.gone), findsOneWidget);
+    expect(entryBox, findsNothing);
+    expect(find.text('TRY AGAIN'), findsNothing);
+
+    await tester.pumpWidget(page(original));
+    await tester.pumpAndSettle();
+    expect(entryBox, findsNothing);
+    expect(journal.attempts, 1);
+    expect(
+      (await replacement.journal.entry(replacement.ownerId, 'j1'))?.text,
+      'Second owner entry.',
+    );
   });
 
   for (final scale in <double>[1.3, 2.0]) {
