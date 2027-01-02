@@ -1,6 +1,6 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter/foundation.dart' show setEquals;
 
 import '../../../app/local_store.dart';
 import '../../../core/clock.dart';
@@ -31,6 +31,8 @@ abstract final class JournalEntryText {
       'That did not save. Your entry is still here. Try again.';
   static const String deleteFailed =
       'That did not delete. Your entry is still here. Try again.';
+  static const String deleteChanged =
+      'This entry changed. Reopen it before deleting.';
   static const String delete = 'Delete this entry';
   static const String deleteSure = 'Tap again to delete this entry';
   static const String gone = 'This entry is no longer in your journal.';
@@ -96,6 +98,39 @@ class JournalEntryPage extends ConsumerStatefulWidget {
 }
 
 class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
+  late final LocalStore _openedWith = ref.read(localStoreProvider);
+  bool _storeChanged = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = ref.watch(localStoreProvider);
+    _storeChanged |= !identical(store, _openedWith);
+    if (_storeChanged) {
+      // Drop the controller, pending confirmation and route hold together.
+      // A matching owner or entry id does not identify a local store.
+      return _EntryNotice(
+        message: 'Your journal changed. Go back to open it again.',
+        onBack: widget.onDone,
+      );
+    }
+    return _EntryEditor(page: widget, store: store);
+  }
+}
+
+class _EntryEditor extends ConsumerStatefulWidget {
+  const _EntryEditor({required this.page, required this.store});
+
+  final JournalEntryPage page;
+  final LocalStore store;
+
+  @override
+  ConsumerState<_EntryEditor> createState() => _EntryEditorState();
+}
+
+class _EntryEditorState extends ConsumerState<_EntryEditor> {
+  bool get _active =>
+      mounted && identical(widget.store, ref.read(localStoreProvider));
+
   final TextEditingController _text = TextEditingController();
 
   /// The entry's text has been put in the box. Done once, so what he types
@@ -111,8 +146,6 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   String? _filledText;
   Set<JournalTag> _tags = const <JournalTag>{};
   bool _requiresReopen = false;
-  LocalStore? _store;
-  bool _storeExpired = false;
 
   /// The id of every change this page has sent for its entry, stored or
   /// not: a save of its own that was stored without an answer is not
@@ -148,6 +181,8 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   VoidCallback? _leaving;
   String? _message;
   bool _deleteArmed = false;
+  bool _deleteConflict = false;
+  String? _deleteChangeId;
 
   @override
   void didChangeDependencies() {
@@ -163,8 +198,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   }
 
   Future<void> _save(JournalEntry? editing) async {
-    final store = ref.read(localStoreProvider);
-    if (_busy || _storeExpired || !identical(store, _store)) return;
+    if (!_active || _busy) return;
     final text = JournalText.clean(_text.text);
     if (text == null) {
       setState(() => _message = JournalEntryText.empty);
@@ -192,7 +226,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
         : (changeId: ref.read(eventIdProvider)(), text: text, tags: _tags);
     final knownChanges = Set<String>.of(_sent);
     _attempt = attempt;
-    final about = widget.about;
+    final about = widget.page.about;
     // Recorded before the answer comes: a save can be stored and its
     // answer lost.
     _sent.add(attempt.changeId);
@@ -209,17 +243,13 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
           source: about == null ? JournalSource.pen : JournalSource.workout,
           prompt: about?.question ?? '',
         );
-    if (!mounted ||
-        _storeExpired ||
-        !identical(ref.read(localStoreProvider), store)) {
-      return;
-    }
+    if (!_active) return;
     switch (result) {
       case EntrySave.saved:
-        final onSaved = widget.onSaved;
+        final onSaved = widget.page.onSaved;
         setState(
           () => _leaving = onSaved == null
-              ? widget.onDone
+              ? widget.page.onDone
               : () => onSaved(entryId),
         );
       case EntrySave.failed:
@@ -242,7 +272,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   void _notStored(VoidCallback say) {
     setState(say);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _busy = false);
+      if (_active) setState(() => _busy = false);
     });
   }
 
@@ -255,6 +285,8 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     _attempt = null;
     _sent.clear();
     _deleteArmed = false;
+    _deleteConflict = false;
+    _deleteChangeId = null;
     _message = JournalEntryText.separate;
   }
 
@@ -266,8 +298,9 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   }
 
   Future<void> _delete(JournalEntry entry) async {
-    final store = ref.read(localStoreProvider);
-    if (_busy || _storeExpired || !identical(store, _store)) return;
+    if (!_active || _busy || _deleteConflict) return;
+    final revision = _filledRevision;
+    if (revision == null || entry.ownerId != widget.store.ownerId) return;
     if (!_deleteArmed) {
       setState(() => _deleteArmed = true);
       return;
@@ -276,39 +309,29 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
       _busy = true;
       _message = null;
     });
-    final deleted = await ref.read(journalActionsProvider).delete(entry.id);
-    if (!mounted ||
-        _storeExpired ||
-        !identical(ref.read(localStoreProvider), store)) {
-      return;
-    }
-    if (deleted) {
-      setState(() => _leaving = widget.onDone);
+    final result = await ref
+        .read(journalActionsProvider)
+        .delete(
+          changeId: _deleteChangeId ??= ref.read(eventIdProvider)(),
+          entryId: entry.id,
+          baseRevision: revision,
+          knownChanges: _sent,
+        );
+    if (!_active) return;
+    if (result == EntryDelete.deleted) {
+      setState(() => _leaving = widget.page.onDone);
       return;
     }
     _notStored(() {
       _deleteArmed = false;
-      _message = JournalEntryText.deleteFailed;
+      _deleteConflict = result == EntryDelete.changed;
+      if (!_deleteConflict) _message = JournalEntryText.deleteFailed;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final store = ref.watch(localStoreProvider);
-    _store ??= store;
-    if (!_storeExpired && !identical(_store, store)) {
-      _storeExpired = true;
-      _leaving = null;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        _text.clear();
-        _tags = const <JournalTag>{};
-        _filledText = null;
-        _attempt = null;
-        _busy = false;
-      });
-    }
-    if (_storeExpired) return _plain(JournalEntryText.gone);
+    final store = widget.store;
     // Another tab's pages are kept with their tickers off.
     if (TickerMode.valuesOf(context).enabled && _leaving != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _leaveStored());
@@ -319,9 +342,10 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     final entries = ref.watch(journalEntriesProvider);
 
     JournalEntry? editing;
-    if (widget.entryId != null && !_separate) {
-      final list = entries.isLoading ? null : entries.value;
-      if (entries.hasError || list == null) {
+    if (widget.page.entryId != null && !_separate) {
+      // Do not seed an editor from a previous store's cached list.
+      final list = entries.isLoading || entries.hasError ? null : entries.value;
+      if (list == null) {
         return _plain(
           entries.hasError && !entries.isLoading
               ? 'Your journal could not be read.'
@@ -329,7 +353,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
         );
       }
       for (final entry in list) {
-        if (entry.id == widget.entryId && entry.ownerId == store.ownerId) {
+        if (entry.id == widget.page.entryId && entry.ownerId == store.ownerId) {
           editing = entry;
         }
       }
@@ -352,13 +376,17 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
         _text.text = editing.text;
       }
     }
-    final isNew = widget.entryId == null || _separate;
+    final isNew = widget.page.entryId == null || _separate;
+    final message = [
+      if (_message case final message?) message,
+      if (_deleteConflict) JournalEntryText.deleteChanged,
+    ].join(' ');
 
     final when = editing == null
         ? '${shortDate(today)} · ${clockTime(ref.read(clockProvider).now())}'
         : '${shortDate(editing.day)} · ${clockTime(editing.createdAtLocal)}';
     // The question the entry answers, or the workout it is about.
-    final question = editing?.prompt ?? widget.about?.question ?? '';
+    final question = editing?.prompt ?? widget.page.about?.question ?? '';
     final note = FsText.bodySmall.copyWith(color: colors.textMuted);
 
     // Not a lazy list: the page is short, and every control on it should
@@ -425,12 +453,12 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
           ],
           Semantics(
             liveRegion: true,
-            child: _message == null
+            child: message.isEmpty
                 ? const SizedBox.shrink()
                 : Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
-                      _message!,
+                      message,
                       key: const ValueKey<String>('fs-entry-message'),
                       style: FsText.bodySmall.copyWith(
                         color: colors.danger,
@@ -455,7 +483,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
             label: 'Close',
             onPressed: _busy ? null : _leave,
           ),
-          if (editing != null) ...<Widget>[
+          if (editing != null && !_deleteConflict) ...<Widget>[
             const SizedBox(height: FsSpacing.block),
             Align(
               alignment: Alignment.centerLeft,
@@ -477,11 +505,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   }
 
   void _chooseTag(JournalTag tag, bool selected) {
-    if (_busy ||
-        _storeExpired ||
-        !identical(ref.read(localStoreProvider), _store)) {
-      return;
-    }
+    if (!_active || _busy) return;
     final next = Set<JournalTag>.of(_tags);
     if (selected) {
       next.add(tag);
@@ -498,12 +522,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   /// is waited for between that look and the leaving, so no tap can come in
   /// between and be undone.
   void _leaveStored() {
-    if (!mounted ||
-        _storeExpired ||
-        !TickerMode.valuesOf(context).enabled ||
-        !identical(ref.read(localStoreProvider), _store)) {
-      return;
-    }
+    if (!_active || !TickerMode.valuesOf(context).enabled) return;
     final leave = _leaving;
     _leaving = null;
     leave?.call();
@@ -512,10 +531,21 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   /// The page bar's Back, and Close. They wait while a change is on its way,
   /// also a tap that comes before the page is drawn again after Save.
   void _leave() {
-    if (!_busy) widget.onDone();
+    if (_active && !_busy) widget.page.onDone();
   }
 
-  Widget _plain(String message) {
+  Widget _plain(String message) =>
+      _EntryNotice(message: message, onBack: _leave);
+}
+
+class _EntryNotice extends StatelessWidget {
+  const _EntryNotice({required this.message, required this.onBack});
+
+  final String message;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
     final colors = FsColors.of(context);
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -525,9 +555,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
         FsSpacing.pageBottom,
       ),
       children: <Widget>[
-        // His own save can still be refused, and his words then come back:
-        // this page is not left before the answer either.
-        FsPageBar(onBack: _leave, trailing: 'Write it down'),
+        FsPageBar(onBack: onBack, trailing: 'Write it down'),
         const SizedBox(height: FsSpacing.block),
         Text(
           message,

@@ -107,6 +107,15 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       !_prayerBusy &&
       identical(_store, ref.read(localStoreProvider));
 
+  void _openMovedPrayer(_PrayerUpdate update) {
+    if (!_canAct() || !identical(_undo, update)) return;
+    final entries = ref.read(journalEntriesProvider);
+    if (entries.isLoading || entries.hasError) return;
+    if (entries.value?.any(update.matchesMovedPrayer) ?? false) {
+      widget.onOpenEntry(update.change.entryId);
+    }
+  }
+
   void _undoUpdate(_PrayerUpdate update) {
     if (!_canAct() || !identical(_undo, update)) return;
     final change = update.change;
@@ -186,6 +195,8 @@ class _JournalPageState extends ConsumerState<JournalPage> {
           };
     final retry = _retry;
     final undo = _undo;
+    final canOpenMovedPrayer =
+        undo != null && (owned?.any(undo.matchesMovedPrayer) ?? false);
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -262,13 +273,20 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                     ),
                   ),
                 if (undo != null)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: FsButton.ghost(
-                      label: 'Undo',
-                      semanticLabel: 'Undo prayer update',
-                      onPressed: () => _undoUpdate(undo),
-                    ),
+                  Wrap(
+                    spacing: FsSpacing.heroGap,
+                    children: <Widget>[
+                      FsButton.ghost(
+                        label: 'Undo',
+                        semanticLabel: 'Undo prayer update',
+                        onPressed: () => _undoUpdate(undo),
+                      ),
+                      if (canOpenMovedPrayer)
+                        FsButton.ghost(
+                          label: 'Open prayer',
+                          onPressed: () => _openMovedPrayer(undo),
+                        ),
+                    ],
                   ),
               ],
               const SizedBox(height: FsSpacing.heroGap),
@@ -336,6 +354,13 @@ class _PrayerUpdate {
   final JournalChange change;
   final LocalDate? previousDate;
   final bool isUndo;
+
+  bool matchesMovedPrayer(JournalEntry entry) =>
+      entry.ownerId == change.ownerId &&
+      entry.id == change.entryId &&
+      entry.isPrayer &&
+      entry.revision == change.baseRevision! + 1 &&
+      entry.answeredOn == change.answeredOn;
 }
 
 /// One entry in the list: when it was written, then how it starts.

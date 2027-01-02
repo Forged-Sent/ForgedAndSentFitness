@@ -61,8 +61,7 @@ class MemoryJournalRepository implements JournalRepository {
 
     // The same rule as the Drift store: a writer that may be out of date
     // does not replace words that were changed somewhere else since.
-    if (change.kind == JournalChangeKind.save &&
-        change.guarded &&
+    if (change.guarded &&
         current != null &&
         current.revision != change.baseRevision) {
       final known = change.knownChanges ?? const <String>{};

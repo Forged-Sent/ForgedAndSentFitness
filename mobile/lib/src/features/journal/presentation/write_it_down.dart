@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_store.dart';
 import '../../../design/fs_button.dart';
 import '../../../design/fs_card.dart';
 import '../../../design/fs_colors.dart';
@@ -43,7 +44,7 @@ abstract final class WriteItDownText {
 ///
 /// The prototype's `#jr-devo`. Writing here is optional: Amen does not
 /// look at this box.
-class WriteItDown extends ConsumerStatefulWidget {
+class WriteItDown extends ConsumerWidget {
   const WriteItDown({
     super.key,
     required this.prompt,
@@ -57,11 +58,38 @@ class WriteItDown extends ConsumerStatefulWidget {
   final VoidCallback onOpenJournal;
 
   @override
-  ConsumerState<WriteItDown> createState() => _WriteItDownState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final store = ref.watch(localStoreProvider);
+    return _DraftBox(
+      key: ObjectKey(store),
+      store: store,
+      prompt: prompt,
+      onOpenJournal: onOpenJournal,
+    );
+  }
 }
 
-class _WriteItDownState extends ConsumerState<WriteItDown>
+class _DraftBox extends ConsumerStatefulWidget {
+  const _DraftBox({
+    super.key,
+    required this.store,
+    required this.prompt,
+    required this.onOpenJournal,
+  });
+
+  final LocalStore store;
+  final String prompt;
+  final VoidCallback onOpenJournal;
+
+  @override
+  ConsumerState<_DraftBox> createState() => _WriteItDownState();
+}
+
+class _WriteItDownState extends ConsumerState<_DraftBox>
     with WidgetsBindingObserver {
+  bool get _active =>
+      mounted && identical(widget.store, ref.read(localStoreProvider));
+
   late final TextEditingController _text;
   final FocusNode _focus = FocusNode();
 
@@ -116,7 +144,7 @@ class _WriteItDownState extends ConsumerState<WriteItDown>
   }
 
   void _showSave() {
-    if (!mounted || !_focus.hasFocus) return;
+    if (!_active || !_focus.hasFocus) return;
     final box = _boxPlace.currentContext?.findRenderObject();
     final save = _savePlace.currentContext?.findRenderObject();
     final page = Scrollable.maybeOf(context)?.position;
@@ -155,6 +183,7 @@ class _WriteItDownState extends ConsumerState<WriteItDown>
   }
 
   void _discard() {
+    if (!_active) return;
     if (!_discardArmed) {
       setState(() => _discardArmed = true);
       return;
@@ -210,6 +239,7 @@ class _WriteItDownState extends ConsumerState<WriteItDown>
               maxLength: JournalText.maxLength,
               enabled: !saving,
               onChanged: (String text) {
+                if (!_active) return;
                 ref
                     .read(devotionalDraftProvider.notifier)
                     .typed(text, prompt: widget.prompt);
@@ -226,9 +256,12 @@ class _WriteItDownState extends ConsumerState<WriteItDown>
               label: saving ? WriteItDownText.saving : WriteItDownText.save,
               onPressed: saving
                   ? null
-                  : () => ref
-                        .read(devotionalDraftProvider.notifier)
-                        .save(prompt: widget.prompt),
+                  : () {
+                      if (!_active) return;
+                      ref
+                          .read(devotionalDraftProvider.notifier)
+                          .save(prompt: widget.prompt);
+                    },
             ),
           ),
           if (!durable) ...<Widget>[
@@ -262,7 +295,9 @@ class _WriteItDownState extends ConsumerState<WriteItDown>
               child: FsButton.mini(
                 key: const ValueKey<String>('fs-journal-open'),
                 label: 'My journal',
-                onPressed: widget.onOpenJournal,
+                onPressed: () {
+                  if (_active) widget.onOpenJournal();
+                },
               ),
             ),
           ],

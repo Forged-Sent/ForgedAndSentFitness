@@ -36,12 +36,16 @@ Future<void> _writePrayer(WidgetTester tester, String text) async {
   await tapVisible(tester, entrySave);
 }
 
-Future<void> _seedPrayer(LocalStore store, {String text = 'For my family.'}) {
+Future<void> _seedPrayer(
+  LocalStore store, {
+  String text = 'For my family.',
+  String entryId = 'prayer',
+}) {
   return store.journal.apply(
     JournalChange.save(
-      id: 'seed',
+      id: 'seed-$entryId',
       ownerId: store.ownerId,
-      entryId: 'prayer',
+      entryId: entryId,
       text: text,
       source: JournalSource.pen,
       at: referenceTime,
@@ -124,6 +128,51 @@ void main() {
     expect(find.text('Answered Tue, Nov 10, 2026'), findsNothing);
   });
 
+  testWidgets('open the moved prayer from either confirmation and still undo', (
+    tester,
+  ) async {
+    final store = testStore();
+    await _seedPrayer(store);
+    await _seedPrayer(store, text: 'For a friend.', entryId: 'another-prayer');
+    await pumpApp(tester, store: store);
+    await openTab(tester, 'Walk');
+    await tapVisible(tester, _prayingFor);
+    final action = find.byKey(
+      const ValueKey<String>('fs-journal-prayer-prayer'),
+    );
+    final openPrayer = find.text('OPEN PRAYER');
+    final close = find.byKey(const ValueKey<String>('fs-entry-close'));
+
+    await tapVisible(tester, action);
+    expect(find.text('Prayer moved to Answered.'), findsOneWidget);
+    expect(find.text('For a friend.'), findsOneWidget);
+    expect(find.text('For my family.'), findsNothing);
+    await tapVisible(tester, openPrayer);
+    expect(
+      tester.widget<TextField>(entryBox).controller!.text,
+      'For my family.',
+    );
+    await tapVisible(tester, close);
+    await tapVisible(tester, find.text('UNDO'));
+    expect(
+      (await store.journal.entry(store.ownerId, 'prayer'))?.answeredOn,
+      isNull,
+    );
+
+    await tapVisible(tester, action);
+    await tapVisible(tester, _answered);
+    await tapVisible(tester, action);
+    expect(find.text('Prayer moved to Praying for.'), findsOneWidget);
+    await tapVisible(tester, openPrayer);
+    expect(
+      tester.widget<TextField>(entryBox).controller!.text,
+      'For my family.',
+    );
+    await tapVisible(tester, close);
+    await tapVisible(tester, find.text('UNDO'));
+    expect(find.text('Answered Tue, Nov 10, 2026'), findsOneWidget);
+  });
+
   testWidgets('a failed entry save retains tags and long text on retry', (
     tester,
   ) async {
@@ -169,8 +218,12 @@ void main() {
       findsOneWidget,
     );
 
+    expect(find.text('OPEN PRAYER'), findsNothing);
+    expect(find.text('UNDO'), findsNothing);
+
     journal.throwAfterStoring = false;
     await tapVisible(tester, find.text('RETRY PRAYER UPDATE'));
+    expect(find.text('OPEN PRAYER'), findsOneWidget);
     expect(journal.sent.last.id, journal.sent[1].id);
     expect((await journal.entry(store.ownerId, 'prayer'))?.revision, 2);
     await tapVisible(tester, _answered);
@@ -223,6 +276,9 @@ void main() {
     await openJournal(tester);
     await tapVisible(tester, _prayingFor);
     await tapVisible(tester, find.text('MARK ANSWERED'));
+    final open = tester
+        .widget<FsButton>(find.widgetWithText(FsButton, 'OPEN PRAYER'))
+        .onPressed!;
     await journal.apply(
       JournalChange.save(
         id: 'later-edit',
@@ -233,6 +289,11 @@ void main() {
         at: referenceTime,
       ),
     );
+    await tester.pumpAndSettle();
+    expect(find.text('OPEN PRAYER'), findsNothing);
+    open();
+    await tester.pumpAndSettle();
+    expect(entryBox, findsNothing);
     await tapVisible(tester, find.text('UNDO'));
     expect(
       find.text('This entry has changed or was removed. Check your journal.'),
@@ -249,6 +310,7 @@ void main() {
     var changeId = 0;
     final clock = TestClock();
     String nextId() => 'test-${++changeId}';
+    final opened = <String>[];
 
     Future<void> show(WidgetTester tester, LocalStore store) async {
       await tester.pumpWidget(
@@ -264,7 +326,7 @@ void main() {
               body: JournalPage(
                 onBack: null,
                 onNewEntry: () {},
-                onOpenEntry: (_) {},
+                onOpenEntry: opened.add,
               ),
             ),
           ),
@@ -274,6 +336,7 @@ void main() {
     }
 
     setUp(() async {
+      opened.clear();
       slow = _ReplacementRead();
       original = testStore();
       replacement = testStore(journal: slow);
@@ -328,6 +391,23 @@ void main() {
         );
       },
     );
+
+    testWidgets('a captured Open prayer cannot open a replacement store', (
+      tester,
+    ) async {
+      await show(tester, original);
+      await tapVisible(tester, find.text('MARK ANSWERED'));
+      final old = tester
+          .widget<FsButton>(find.widgetWithText(FsButton, 'OPEN PRAYER'))
+          .onPressed!;
+      slow.start.complete();
+      await show(tester, replacement);
+      await tapVisible(tester, find.text('MARK ANSWERED'));
+      old();
+      expect(opened, isEmpty);
+      await tapVisible(tester, find.text('OPEN PRAYER'));
+      expect(opened, ['prayer']);
+    });
 
     testWidgets('a previous read error and its Retry stay behind', (
       tester,
