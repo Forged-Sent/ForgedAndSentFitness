@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show FocusSemanticEvent;
@@ -9,6 +11,7 @@ import '../../../core/date_text.dart';
 import '../../../core/local_date.dart';
 import '../../../design/fs_button.dart';
 import '../../../design/fs_colors.dart';
+import '../../../design/fs_dialog.dart';
 import '../../../design/fs_hero_header.dart';
 import '../../../design/fs_icons.dart';
 import '../../../design/fs_page_bar.dart';
@@ -72,12 +75,38 @@ class DevotionalPage extends ConsumerStatefulWidget {
 
 enum _SaveFailure { amen, undo }
 
+/// The headings of the reading he can go back to, in page order.
+enum _Spot {
+  prayer('Open in prayer'),
+  reading('Reading'),
+  inJesus('In Jesus'),
+  reflect('Reflect'),
+  act('Act'),
+  write('Write it down');
+
+  const _Spot(this.label);
+
+  final String label;
+}
+
 class _DevotionalPageState extends ConsumerState<DevotionalPage> {
   final ScrollController _scroll = ScrollController();
-  final GlobalKey _readingHeading = GlobalKey();
-  final GlobalKey _reflectHeading = GlobalKey();
-  final FocusNode _readingFocus = FocusNode();
-  final FocusNode _reflectFocus = FocusNode();
+  final Map<_Spot, GlobalKey> _headings = <_Spot, GlobalKey>{
+    for (final spot in _Spot.values) spot: GlobalKey(),
+  };
+  final Map<_Spot, FocusNode> _focuses = <_Spot, FocusNode>{
+    for (final spot in _Spot.values) spot: FocusNode(),
+  };
+
+  /// The open section menu, or null.
+  Route<_Spot>? _menu;
+
+  /// Changes whenever an earlier section button must stop working.
+  Object _sectionEpoch = Object();
+
+  /// True once he has used the section menu on this reading. Kept only in
+  /// memory: it offers the menu at the top of the page too.
+  bool _revisited = false;
   bool _returnToReflect = false;
   Object? _navigation;
 
@@ -104,8 +133,10 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
 
   @override
   void dispose() {
-    _readingFocus.dispose();
-    _reflectFocus.dispose();
+    _closeMenu();
+    for (final focus in _focuses.values) {
+      focus.dispose();
+    }
     _scroll.dispose();
     super.dispose();
   }
@@ -122,17 +153,142 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
   }
 
   void _navigateReading(TodayView shown, {required bool toVerse}) {
-    if (!mounted ||
-        !_isShownReading(shown) ||
-        LocalDate.of(ref.read(clockProvider).now()) != shown.date ||
-        _endReachedOn != shown.date ||
-        (!toVerse && !_returnToReflect) ||
-        !_readingIsVisible)
-      return;
+    if (!toVerse && !_returnToReflect) return;
+    _jumpTo(
+      shown,
+      toVerse ? _Spot.reading : _Spot.reflect,
+      returnToReflect: toVerse,
+    );
+  }
+
+  /// Whether the reading [shown] is today's, read to its end and in front.
+  bool _canJump(TodayView shown) =>
+      mounted &&
+      _isShownReading(shown) &&
+      LocalDate.of(ref.read(clockProvider).now()) == shown.date &&
+      _endReachedOn == shown.date &&
+      _readingIsVisible;
+
+  /// Removes the section menu, and only that route. It waits for the frame
+  /// to end, because a store can change while widgets are being built.
+  void _closeMenu() {
+    final menu = _menu;
+    if (menu == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (menu.isActive) menu.navigator?.removeRoute(menu);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _resetSections() {
+    _sectionEpoch = Object();
+    _revisited = false;
+    _closeMenu();
+  }
+
+  Future<void> _openSections(
+    TodayView shown,
+    Object session,
+    Object epoch,
+  ) async {
+    bool current() =>
+        _isCurrentReading(shown, session) && identical(_sectionEpoch, epoch);
+    if (_menu != null || !current() || !_canJump(shown)) return;
+    // Leave a keyboard-focused opener in the page's focus history. Close
+    // and Back then restore that button. Do not reopen a draft's keyboard.
+    final focused = FocusManager.instance.primaryFocus;
+    if (focused?.context?.findAncestorWidgetOfExactType<EditableText>() !=
+        null) {
+      focused?.unfocus();
+    }
+    final navigator = Navigator.of(context, rootNavigator: true);
+    late final DialogRoute<_Spot> route;
+    void close([_Spot? spot]) {
+      if (route.isCurrent) route.navigator?.pop(spot);
+    }
+
+    final traversal = WidgetOrderTraversalPolicy(
+      requestFocusCallback:
+          (node, {alignmentPolicy, alignment, duration, curve}) {
+            final target = node.context;
+            if (target == null) return;
+            node.requestFocus();
+            // A wrap can put the next choice off the opposite end of the menu.
+            Scrollable.ensureVisible(
+              target,
+              alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+            );
+            Scrollable.ensureVisible(
+              target,
+              alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            );
+          },
+    );
+    route = DialogRoute<_Spot>(
+      context: context,
+      themes: InheritedTheme.capture(from: context, to: navigator.context),
+      barrierDismissible: false,
+      barrierColor: FsDialog.scrim,
+      traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+      builder: (BuildContext context) => FocusTraversalGroup(
+        policy: traversal,
+        child: Focus(
+          autofocus: true,
+          skipTraversal: true,
+          includeSemantics: false,
+          child: FsDialog(
+            title: 'Revisit a section',
+            actions: <Widget>[
+              for (final spot in _Spot.values)
+                if (spot != _Spot.inJesus || shown.reading?.inJesus != null)
+                  FsButton.ghost(
+                    key: ValueKey<String>('fs-section-${spot.name}'),
+                    label: spot.label,
+                    onPressed: () => close(spot),
+                  ),
+              FsButton.mini(
+                key: const ValueKey<String>('fs-section-close'),
+                label: 'Close',
+                onPressed: close,
+              ),
+            ],
+            children: const <Widget>[],
+          ),
+        ),
+      ),
+    );
+    _menu = route;
+    unawaited(navigator.push(route));
+    // Wait until the dialog has left, so the heading can take focus.
+    final spot = await route.completed;
+    if (identical(_menu, route)) _menu = null;
+    if (spot == null || !mounted || !current()) return;
+    _jumpTo(shown, spot);
+  }
+
+  Widget _revisitButton(TodayView shown, Object session, String key) {
+    final epoch = _sectionEpoch;
+    return FsButton.ghost(
+      key: ValueKey<String>(key),
+      label: 'Revisit a section',
+      onPressed: () => _openSections(shown, session, epoch),
+    );
+  }
+
+  /// Scrolls to a heading already on the page. [returnToReflect] is null
+  /// for a jump from the section menu.
+  void _jumpTo(TodayView shown, _Spot spot, {bool? returnToReflect}) {
+    if (!_canJump(shown)) return;
     final request = Object();
     _navigation = request;
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _returnToReflect = toVerse);
+    setState(() {
+      if (returnToReflect == null) {
+        _revisited = true;
+      } else {
+        _returnToReflect = returnToReflect;
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted ||
           !identical(_navigation, request) ||
@@ -141,11 +297,10 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
           _endReachedOn != shown.date ||
           !_readingIsVisible)
         return;
-      final target =
-          (toVerse ? _readingHeading : _reflectHeading).currentContext;
+      final target = _headings[spot]!.currentContext;
       if (target == null) return;
       Scrollable.ensureVisible(target);
-      final focus = toVerse ? _readingFocus : _reflectFocus;
+      final focus = _focuses[spot]!;
       final marker = target.findRenderObject();
       focus.requestFocus();
       if (!kIsWeb &&
@@ -191,6 +346,7 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
   void _onNewDay(LocalDate? previous, LocalDate next) {
     if (previous == next) return;
     setState(() {
+      _resetSections();
       _endReachedOn = null;
       _navigation = null;
       _returnToReflect = false;
@@ -208,6 +364,7 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
     if (previous == null || next == null || previous == next) return;
     setState(() {
       _readingSession = Object();
+      _resetSections();
       _endReachedOn = null;
       _navigation = null;
       _returnToReflect = false;
@@ -302,10 +459,17 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
 
   @override
   Widget build(BuildContext context) {
+    // The root menu can outlive the tab that opened it, including
+    // when navigation happens before the menu's first frame.
+    if (!TickerMode.valuesOf(context).enabled ||
+        ModalRoute.isCurrentOf(context) == false) {
+      _closeMenu();
+    }
     ref.listen<LocalStore>(localStoreProvider, (previous, next) {
       if (identical(previous, next)) return;
       setState(() {
         _readingSession = Object();
+        _resetSections();
         _endReachedOn = null;
         _navigation = null;
         _returnToReflect = false;
@@ -418,6 +582,23 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                             ),
                           ),
                         ),
+                      if (_revisited && reachedEnd)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            FsSpacing.page,
+                            6,
+                            FsSpacing.page,
+                            10,
+                          ),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: _revisitButton(
+                              view,
+                              session,
+                              'fs-revisit-top',
+                            ),
+                          ),
+                        ),
                       FsReadingHeader(
                         kicker: reading.monthTheme.isEmpty
                             ? reading.monthName
@@ -440,6 +621,8 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                           children: <Widget>[
                             _Section(
                               label: 'Open in prayer',
+                              headingKey: _headings[_Spot.prayer],
+                              headingFocus: _focuses[_Spot.prayer],
                               child: Text(
                                 reading.prayer,
                                 style: FsText.body.copyWith(color: colors.text),
@@ -448,8 +631,8 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                             const SizedBox(height: 28),
                             _Section(
                               label: 'Reading',
-                              headingKey: _readingHeading,
-                              headingFocus: _readingFocus,
+                              headingKey: _headings[_Spot.reading],
+                              headingFocus: _focuses[_Spot.reading],
                               trailing: FsSegmented<Translation>(
                                 selected: _translation,
                                 onChanged: (Translation value) =>
@@ -520,6 +703,8 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                               const SizedBox(height: 28),
                               _Section(
                                 label: 'In Jesus',
+                                headingKey: _headings[_Spot.inJesus],
+                                headingFocus: _focuses[_Spot.inJesus],
                                 child: FsRuled(
                                   color: colors.accent,
                                   child: Text(
@@ -535,8 +720,8 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                             const SizedBox(height: 28),
                             _Section(
                               label: 'Reflect',
-                              headingKey: _reflectHeading,
-                              headingFocus: _reflectFocus,
+                              headingKey: _headings[_Spot.reflect],
+                              headingFocus: _focuses[_Spot.reflect],
                               child: Text(
                                 reading.reflect,
                                 style: FsText.scriptureSmall.copyWith(
@@ -547,6 +732,8 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                             const SizedBox(height: 28),
                             _Section(
                               label: 'Act',
+                              headingKey: _headings[_Spot.act],
+                              headingFocus: _focuses[_Spot.act],
                               child: Text(
                                 reading.act,
                                 style: FsText.body.copyWith(color: colors.text),
@@ -560,13 +747,20 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                               maintainSize: true,
                               child: Align(
                                 alignment: Alignment.centerLeft,
-                                child: FsButton.ghost(
-                                  key: const ValueKey<String>(
-                                    'fs-read-verse-again',
-                                  ),
-                                  label: 'Read verse again',
-                                  onPressed: () =>
-                                      _navigateReading(view, toVerse: true),
+                                child: Wrap(
+                                  spacing: 10,
+                                  runSpacing: 10,
+                                  children: <Widget>[
+                                    FsButton.ghost(
+                                      key: const ValueKey<String>(
+                                        'fs-read-verse-again',
+                                      ),
+                                      label: 'Read verse again',
+                                      onPressed: () =>
+                                          _navigateReading(view, toVerse: true),
+                                    ),
+                                    _revisitButton(view, session, 'fs-revisit'),
+                                  ],
                                 ),
                               ),
                             ),
@@ -574,6 +768,8 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                             // Optional. Amen never looks at this box.
                             _Section(
                               label: 'Write it down',
+                              headingKey: _headings[_Spot.write],
+                              headingFocus: _focuses[_Spot.write],
                               child: WriteItDown(
                                 prompt: reading.reflect,
                                 onOpenJournal: widget.onOpenJournal,

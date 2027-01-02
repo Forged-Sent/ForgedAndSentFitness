@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
+import 'package:forged_and_sent/src/design/fs_card.dart';
 import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
@@ -551,8 +552,15 @@ void main() {
         clock: TestClock(_sundayEvening),
       );
       await openTab(tester, 'Train');
-      await tester.ensureVisible(_weekWorkout('mon-late'));
+      // Frame the whole week independently of what comes after it.
+      final week = find.ancestor(
+        of: find.text('Your week'),
+        matching: find.byType(FsCard),
+      );
+      await tester.ensureVisible(week);
       await tester.pumpAndSettle();
+      expect(_weekWorkout('mon-early').hitTestable(), findsOneWidget);
+      expect(_weekWorkout('mon-late').hitTestable(), findsOneWidget);
       await loadHeroPhoto(tester);
       await expectLater(
         find.byType(MaterialApp),
