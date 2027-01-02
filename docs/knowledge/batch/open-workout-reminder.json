@@ -1,6 +1,6 @@
 {
   "row": "A workout that is never finished",
   "change": "When the first rest alert permission request succeeds, an open workout can have one pending reminder on this phone. A tap checks the current owner's open workouts and leaves drafts in place. Finish and Discard cancel the reminder. The rule for a later edit after delivery is open.",
-  "evidence": "30 reminder and adapter checks and 91 rest alert and settings checks passed. Tests reproduced incorrect consent and cancellation by a retired store before the fixes. The notification API gives a permission result without proof of prompt display. Real device behavior remains unverified.",
+  "evidence": "34 reminder and adapter checks and 91 rest alert and settings checks passed. Tests reproduced incorrect consent and cancellation by a retired store before the fixes. The notification API gives a permission result without proof of prompt display. Real device behavior remains unverified.",
   "next": "Resolve 2027-01-02-open-workout-after-delivery and verify the response to dismissal and an app restart on both platforms."
 }

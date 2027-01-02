@@ -186,6 +186,26 @@ void main() {
   );
 
   test(
+    'app-wide permission already granted on the first rest never arms a reminder',
+    () async {
+      final session = await _seed(store, 'first-rest', clock.time);
+      final rest = FakeRestAlerts(permitted: true);
+      final providers = container(rest);
+      final alarms = providers.read(openWorkoutReminderKeeperProvider);
+      final workout = await model(providers, session);
+      final exercise = session.exercises.first;
+
+      expect(await store.settings.restAlertAsked(), isFalse);
+      expect(await workout.startRest(exercise), isTrue);
+      await providers.read(restAlertKeeperProvider).settled();
+      await alarms.settled();
+      expect(rest.asks, 0);
+      expect(await store.settings.restAlertAllowedAfterStart(), isFalse);
+      expect(phone.sent, isEmpty);
+    },
+  );
+
+  test(
     'retired store cancellation leaves an identical new-store alarm',
     () async {
       final retired = store;
@@ -780,10 +800,17 @@ void main() {
 
   for (final finish in [true, false]) {
     testWidgets(
-      'deferred action closes after workout ${finish ? 'finishes' : 'is discarded'}',
+      'deferred action retires automatically after its workout ${finish ? 'finishes' : 'is discarded'}',
       (tester) async {
         final session = (await tester.runAsync(
           () => _seed(store, 'monday', liftingEvening),
+        ))!;
+        final unrelated = (await tester.runAsync(
+          () => _seed(
+            store,
+            'other',
+            liftingEvening.subtract(const Duration(days: 3)),
+          ),
         ))!;
         await pumpApp(
           tester,
@@ -800,6 +827,12 @@ void main() {
         phone.responses.add(openWorkoutAlarmKey(store.ownerId, session.id));
         await tester.pumpAndSettle();
         expect(_openTrain, findsOneWidget);
+        final retained = tester.widget<TextButton>(_openTrain).onPressed!;
+        await tester.runAsync(
+          () => store.workouts.finishSession(unrelated.id, referenceTime),
+        );
+        await tester.pumpAndSettle();
+        expect(_openTrain, findsOneWidget);
         await tester.runAsync(() async {
           if (finish) {
             await store.workouts.finishSession(session.id, referenceTime);
@@ -812,7 +845,10 @@ void main() {
             expect(await store.workouts.readSessionById(session.id), isNull);
           }
         });
-        await tapVisible(tester, _openTrain);
+        await tester.pumpAndSettle();
+        expect(_openTrain, findsNothing);
+        retained();
+        await tester.pumpAndSettle();
         expect(find.byType(TrainPage), findsNothing);
         expect(_openTrain, findsNothing);
         expect(

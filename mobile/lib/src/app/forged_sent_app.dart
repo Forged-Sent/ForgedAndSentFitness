@@ -13,6 +13,7 @@ import '../features/settings/domain/appearance.dart';
 import '../features/settings/presentation/appearance_card.dart';
 import '../features/workout/application/open_workout_reminder_keeper.dart';
 import '../features/workout/application/rest_alert_keeper.dart';
+import '../features/workout/domain/workout_session.dart';
 import 'fs_router.dart';
 import 'local_store.dart';
 
@@ -101,6 +102,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
 
   StreamSubscription<void>? _reminderTaps;
   StreamSubscription<String>? _workoutReminderTaps;
+  StreamSubscription<WorkoutSession?>? _deferredWorkout;
   Object? _workoutCheck;
   Object? _workoutBannerToken;
 
@@ -141,6 +143,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
         (bannerToken != null && !identical(bannerToken, _workoutBannerToken)))
       return;
     final check = _workoutCheck = Object();
+    final String sessionId;
     try {
       final ids = await store.workouts.openSessionIds(store.ownerId);
       if (!mounted ||
@@ -150,10 +153,14 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
               !identical(bannerToken, _workoutBannerToken))) {
         return;
       }
-      if (!ids.any((id) => openWorkoutAlarmKey(store.ownerId, id) == key)) {
+      final match = ids
+          .where((id) => openWorkoutAlarmKey(store.ownerId, id) == key)
+          .firstOrNull;
+      if (match == null) {
         if (bannerToken != null) unawaited(_dismissTrainReminder());
         return;
       }
+      sessionId = match;
     } on Object {
       return;
     }
@@ -197,12 +204,30 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
         ),
       );
       _deferredTrainReminder = banner;
+      _deferredWorkout = store.workouts.watchSessionById(sessionId).listen(
+        (session) {
+          if (!mounted ||
+              !identical(token, _workoutBannerToken) ||
+              !identical(store, ref.read(localStoreProvider))) {
+            return;
+          }
+          if (session == null ||
+              session.finished ||
+              session.ownerId != store.ownerId) {
+            unawaited(_dismissTrainReminder());
+          }
+        },
+        // A failed read does not establish that the workout closed.
+        onError: (Object _) {},
+      );
       unawaited(
         banner.closed.then<void>((_) {
           if (identical(_deferredTrainReminder, banner)) {
             _deferredTrainReminder = null;
-            if (identical(_workoutBannerToken, token))
+            if (identical(_workoutBannerToken, token)) {
               _workoutBannerToken = null;
+              _stopWatchingDeferredWorkout();
+            }
           }
         }),
       );
@@ -214,8 +239,14 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
 
   Future<void>? _trainReminderExit;
 
+  void _stopWatchingDeferredWorkout() {
+    unawaited(_deferredWorkout?.cancel());
+    _deferredWorkout = null;
+  }
+
   Future<void> _dismissTrainReminder() {
     _workoutBannerToken = null;
+    _stopWatchingDeferredWorkout();
     final banner = _deferredTrainReminder;
     _deferredTrainReminder = null;
     if (banner == null) return _trainReminderExit ?? Future<void>.value();
@@ -257,6 +288,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     _lifecycle.dispose();
     unawaited(_reminderTaps?.cancel());
     unawaited(_workoutReminderTaps?.cancel());
+    _stopWatchingDeferredWorkout();
     _router.dispose();
     _trainScroll.dispose();
     super.dispose();
