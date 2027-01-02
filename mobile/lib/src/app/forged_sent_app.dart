@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../alerts/devotional_reminders.dart';
 import '../alerts/open_workout_reminders.dart';
 import '../core/clock.dart';
 import '../design/fs_theme.dart';
-import '../alerts/devotional_reminders.dart';
 import '../features/settings/application/devotional_reminder_keeper.dart';
+import '../features/settings/domain/appearance.dart';
+import '../features/settings/presentation/appearance_card.dart';
 import '../features/workout/application/open_workout_reminder_keeper.dart';
 import '../features/workout/application/rest_alert_keeper.dart';
 import 'fs_router.dart';
@@ -32,7 +34,8 @@ class ForgedSentApp extends ConsumerStatefulWidget {
   /// then runs without saving, says so, and opens on the status page.
   final bool storageFailed;
 
-  /// Follows the phone's dark or light setting unless a test fixes it.
+  /// The look while he has not chosen one in Settings: the phone's dark or
+  /// light setting, unless a test fixes it.
   final ThemeMode themeMode;
 
   @override
@@ -176,13 +179,18 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
 
   @override
   Widget build(BuildContext context) {
+    final appearance = ref.watch(shownAppearanceProvider);
     return MaterialApp.router(
       title: 'Forged & Sent',
       // The corner ribbon would sit on top of the brand bar.
       debugShowCheckedModeBanner: false,
       theme: FsTheme.light,
       darkTheme: FsTheme.dark,
-      themeMode: widget.themeMode,
+      themeMode: switch (appearance) {
+        Appearance.dark => ThemeMode.dark,
+        Appearance.light => ThemeMode.light,
+        Appearance.phone => widget.themeMode,
+      },
       routerConfig: _router,
       scaffoldMessengerKey: _messengerKey,
     );

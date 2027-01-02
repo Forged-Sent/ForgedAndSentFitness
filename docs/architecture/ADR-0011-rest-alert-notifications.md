@@ -68,6 +68,8 @@ The maintainer's decision of 2026-11-29: the app declares `SCHEDULE_EXACT_ALARM`
 - On launch and resume, the app checks pending and delivered reminders against open sessions for the current owner. It removes obsolete reminders without recreating alarms the phone has dropped. There is no new receiver, dependency, server message, database column or table for alarms.
 - Desktop and web use the unsupported adapter. Actual delivery after process death and device restart remains **NOT VERIFIED** on both phone platforms.
 
+The devotional reminder works from a rolling schedule of local calendar dates and their UTC times. It can keep a late alarm at its original instant when a time-zone change leaves it on the same local date. An observed delivery is kept in local settings and survives later channel muting or confirmation of the same time. See the [Settings contract](../features/settings/requirements.md#the-morning-devotionals-reminder).
+
 ## What was measured
 
 On the emulator `FS_S1_Restart_API_36` (Android 16, API 36), from the system's own log of posted notifications. Each time the app was sent to the background and the screen locked straight after the rest was started; Android froze the app's process about 70 seconds later. The whole table, with the times, is in the [feature contract](../features/workout-logging/feature.md).
