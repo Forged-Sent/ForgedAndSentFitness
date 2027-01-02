@@ -10,7 +10,7 @@ enum HelpDestination {
 }
 
 /// A built section within a destination.
-enum HelpSection { yourWeek }
+enum HelpSection { yourWeek, appearance, previewPoints }
 
 typedef HelpTarget = ({HelpDestination destination, HelpSection? section});
 

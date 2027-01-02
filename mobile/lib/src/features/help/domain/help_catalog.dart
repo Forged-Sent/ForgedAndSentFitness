@@ -196,8 +196,8 @@ const List<HelpTopic> helpTopics = <HelpTopic>[
     title: 'Settings',
     answer:
         'Open Settings with the round profile button in Today’s header. It '
-        'holds the switch for point values, a way to My journal, the '
-        'scripture credits and Build status.',
+        'holds the Appearance choice, the switch for point values, a way to '
+        'My journal, the scripture credits and Build status.',
     place: 'Settings',
     destination: HelpDestination.settings,
     keywords: <String>[
@@ -211,6 +211,26 @@ const List<HelpTopic> helpTopics = <HelpTopic>[
     ],
   ),
   HelpTopic(
+    id: 'appearance',
+    title: 'Appearance',
+    answer:
+        'Under Appearance in Settings, choose Dark, Light or Follow the '
+        'phone. Follow the phone uses your phone’s light or dark setting.',
+    place: 'Settings',
+    destination: HelpDestination.settings,
+    section: HelpSection.appearance,
+    keywords: <String>[
+      'appearance',
+      'theme',
+      'dark',
+      'light',
+      'mode',
+      'follow',
+      'matching',
+      'phone',
+    ],
+  ),
+  HelpTopic(
     id: 'points',
     title: 'Points',
     answer:
@@ -219,6 +239,7 @@ const List<HelpTopic> helpTopics = <HelpTopic>[
         'Settings.',
     place: 'Settings',
     destination: HelpDestination.settings,
+    section: HelpSection.previewPoints,
     keywords: <String>['points', 'point', 'score', 'scoring', 'preview'],
   ),
 ];

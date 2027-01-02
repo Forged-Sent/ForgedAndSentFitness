@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/help_search_launcher.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
 import 'package:forged_and_sent/src/features/help/presentation/help_search_page.dart';
@@ -86,8 +87,118 @@ void _expectDraftKept(WidgetTester tester) {
   expect(tester.widget<TextField>(entryBox).controller!.text, _draft);
 }
 
+Finder _settingsHeading(String title) =>
+    find.descendant(of: find.byType(SettingsPage), matching: find.text(title));
+
+ScrollPosition _settingsPosition(WidgetTester tester) => tester
+    .state<ScrollableState>(
+      find
+          .descendant(
+            of: find.byType(SettingsPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    )
+    .position;
+
+Future<void> _scrollSettingsToTop(WidgetTester tester) async {
+  _settingsPosition(tester).jumpTo(0);
+  await tester.pumpAndSettle();
+}
+
+/// What the two settings Help points at currently show.
+List<Object?> _shownSettings(WidgetTester tester) => <Object?>[
+  for (final name in <String>['dark', 'light', 'phone'])
+    tester
+        .widget<FsButton>(find.byKey(ValueKey<String>('fs-appearance-$name')))
+        .selected,
+  tester
+      .widget<Switch>(find.byKey(const ValueKey<String>('fs-preview-points')))
+      .value,
+];
+
 void main() {
   setUpAll(loadAppFonts);
+
+  for (final (query, id, heading) in <(String, String, String)>[
+    ('dark mode', 'appearance', 'Appearance'),
+    ('preview points', 'points', 'Points'),
+  ]) {
+    testWidgets('$heading is revealed on a small phone, again from Settings '
+        'and after leaving', (tester) async {
+      await pumpApp(tester, size: const Size(320, 568), textScale: 3.12);
+      await _askAndGo(tester, query, id);
+      expect(_settingsHeading(heading).hitTestable(), findsOneWidget);
+      expect(_settingsPosition(tester).pixels, greaterThan(0));
+      final shown = _shownSettings(tester);
+
+      await _scrollSettingsToTop(tester);
+      await _askAndGo(tester, query, id);
+      expect(_settingsHeading(heading).hitTestable(), findsOneWidget);
+      expect(_settingsPosition(tester).pixels, greaterThan(0));
+      expect(find.byType(SnackBar), findsNothing);
+
+      await systemBack(tester);
+      expect(find.byType(TodayPage), findsOneWidget);
+      await _askAndGo(tester, query, id);
+      expect(_settingsHeading(heading).hitTestable(), findsOneWidget);
+      expect(_shownSettings(tester), shown);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('Settings left open under Today is revealed from Train', (
+    tester,
+  ) async {
+    await pumpApp(tester, size: const Size(320, 568), textScale: 2);
+    await _askAndGo(tester, 'dark mode', 'appearance');
+    final shown = _shownSettings(tester);
+    await openTab(tester, 'Train');
+
+    await _askAndGo(tester, 'preview points', 'points');
+
+    expect(_settingsHeading('Points').hitTestable(), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(_shownSettings(tester), shown);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a page open over Settings is kept instead of revealing', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await _askAndGo(tester, 'Settings', 'settings');
+    await tapVisible(
+      tester,
+      find.byWidgetPredicate(
+        (widget) => widget is FsButton && widget.label == 'Build status',
+      ),
+    );
+    expect(find.byType(SettingsPage), findsNothing);
+    await openTab(tester, 'Train');
+
+    await _askAndGo(tester, 'dark mode', 'appearance');
+
+    expect(find.byType(SettingsPage), findsNothing);
+    expect(find.text(helpKeptPageNotice('Today')), findsOneWidget);
+    await _waitOutNotice(tester);
+    await systemBack(tester);
+    expect(find.byType(SettingsPage), findsOneWidget);
+    expect(_settingsPosition(tester).maxScrollExtent, greaterThanOrEqualTo(0));
+  });
+
+  testWidgets('Appearance never replaces an entry left open on Today', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await _leaveDraftOnToday(tester);
+
+    await _askAndGo(tester, 'light mode', 'appearance');
+
+    expect(find.byType(SettingsPage), findsNothing);
+    expect(find.text(helpKeptPageNotice('Today')), findsOneWidget);
+    _expectDraftKept(tester);
+  });
 
   testWidgets('Move a day opens Your week on a small phone', (tester) async {
     await pumpApp(tester, size: const Size(320, 568), textScale: 3.12);

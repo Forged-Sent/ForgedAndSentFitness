@@ -102,41 +102,44 @@ void _goTo(
   final isTabRoot = path == tab.path;
   final keptPage =
       shell.route.branches[index].navigatorKey.currentState?.canPop() ?? false;
-  if (keptPage) {
+  final section = target.section;
+  final anchor = section == null
+      ? null
+      : container.read(helpSectionKeysProvider)[section]!.currentContext;
+  // The page holding the requested section is already on top of its tab.
+  final onPage = anchor != null && ModalRoute.of(anchor)?.isCurrent == true;
+  if (keptPage && !onPage) {
     shell.goBranch(index);
     _notify(context, helpKeptPageNotice(tab.label));
-  } else if (isTabRoot &&
-      index == shell.currentIndex &&
-      target.section == null) {
-    // He asked for the tab he is on. Nothing changes, so say so.
-    shell.goBranch(index);
-    _notify(context, helpAlreadyHereNotice(tab.label));
-  } else if (isTabRoot) {
-    shell.goBranch(index);
-  } else {
-    if (isTabRoot) {
-      shell.goBranch(index);
-    } else {
-      context.go(path);
-    }
+    return;
   }
-  final section = target.section;
-  if (section == null || keptPage) return;
-  final key = container.read(helpSectionKeysProvider)[section]!;
-  _revealWeek(context, router, container, store, path, key);
+  if (isTabRoot || onPage) {
+    shell.goBranch(index);
+    // He asked for the tab he is on. Nothing changes, so say so.
+    if (section == null && index == shell.currentIndex) {
+      _notify(context, helpAlreadyHereNotice(tab.label));
+    }
+  } else {
+    context.go(path);
+  }
+  if (section == null) return;
+  _revealSection(context, router, container, store, path, section);
 }
 
 final _pendingReveal = Expando<VoidCallback>();
 
-void _revealWeek(
+/// Scrolls to [section] once its page is drawn, if he is still on [path].
+/// Your week also waits for the training plan to load.
+void _revealSection(
   BuildContext context,
   GoRouter router,
   ProviderContainer container,
   LocalStore store,
   String path,
-  GlobalKey key,
+  HelpSection section,
 ) {
   _pendingReveal[router]?.call();
+  final awaitsWeek = section == HelpSection.yourWeek;
   var closed = false;
   ProviderSubscription<AsyncValue<TrainView>>? viewSubscription;
   ProviderSubscription<LocalStore>? storeSubscription;
@@ -173,14 +176,22 @@ void _revealWeek(
         cancel();
         return;
       }
-      final view = container.read(trainViewModelProvider);
-      if (view.isLoading) return;
-      if (view.hasError || view.value == null) {
-        fail();
+      if (awaitsWeek) {
+        final view = container.read(trainViewModelProvider);
+        if (view.isLoading) return;
+        if (view.hasError || view.value == null) {
+          fail();
+          return;
+        }
+      }
+      // Looked up now: a page just opened registers its own key.
+      final anchor = container
+          .read(helpSectionKeysProvider)[section]!
+          .currentContext;
+      if (anchor == null) {
+        if (!awaitsWeek) cancel();
         return;
       }
-      final anchor = key.currentContext;
-      if (anchor == null) return;
       if (ModalRoute.of(anchor)?.isCurrent != true ||
           !TickerMode.valuesOf(anchor).enabled) {
         cancel();
@@ -197,14 +208,16 @@ void _revealWeek(
   storeSubscription = container.listen(localStoreProvider, (_, next) {
     if (!identical(store, next)) cancel();
   });
-  viewSubscription = container.listen(trainViewModelProvider, (_, next) {
-    if (next.hasError && !next.isLoading) {
-      fail();
-      return;
-    }
-    if (!next.isLoading && next.value != null) schedule();
-  });
-  timeout = Timer(const Duration(seconds: 5), fail);
+  if (awaitsWeek) {
+    viewSubscription = container.listen(trainViewModelProvider, (_, next) {
+      if (next.hasError && !next.isLoading) {
+        fail();
+        return;
+      }
+      if (!next.isLoading && next.value != null) schedule();
+    });
+    timeout = Timer(const Duration(seconds: 5), fail);
+  }
   schedule();
 }
 

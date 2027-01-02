@@ -94,6 +94,35 @@ void main() {
     expect(_ids('how do I write a journal entry').first, 'new-entry');
   });
 
+  test('light and dark words find Appearance first', () {
+    for (final query in <String>[
+      'appearance',
+      'theme',
+      'dark mode',
+      'light mode',
+      'follow the phone',
+      'match the phone',
+      'matching the phone',
+    ]) {
+      expect(_ids(query).first, 'appearance', reason: query);
+    }
+  });
+
+  test('Appearance and Points open distinct sections of Settings', () {
+    HelpTarget target(String id) =>
+        helpTopics.singleWhere((HelpTopic topic) => topic.id == id).target;
+
+    expect(target('appearance'), (
+      destination: HelpDestination.settings,
+      section: HelpSection.appearance,
+    ));
+    expect(target('points'), (
+      destination: HelpDestination.settings,
+      section: HelpSection.previewPoints,
+    ));
+    expect(target('settings').section, isNull);
+  });
+
   test('words typed so far already find the answer', () {
     expect(_ids('devo').first, 'devotional');
     expect(_ids('sett').first, 'settings');
