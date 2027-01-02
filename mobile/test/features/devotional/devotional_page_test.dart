@@ -146,6 +146,27 @@ class _HeldNextDayRepository extends TestDayRepository {
   }
 }
 
+class _HeldFirstDaySaveRepository extends TestDayRepository {
+  final started = Completer<void>();
+  final release = Completer<void>();
+  final returned = Completer<void>();
+
+  @override
+  Future<RecordOutcome> record(
+    CompletionEvent event, {
+    bool alsoInState = false,
+  }) async {
+    if (event.day != _nov10) {
+      return super.record(event, alsoInState: alsoInState);
+    }
+    started.complete();
+    await release.future;
+    final outcome = await super.record(event, alsoInState: alsoInState);
+    returned.complete();
+    return outcome;
+  }
+}
+
 class _HeldAmenRepository extends DriftDayRepository {
   _HeldAmenRepository(
     super.database, {
@@ -193,6 +214,61 @@ void main() {
   final library = loadBundledLibrary();
   final reading = library.forDate(_nov10)!;
   final nextReading = library.forDate(_nov11)!;
+
+  testWidgets('Amen saves today while the previous day is still saving', (
+    tester,
+  ) async {
+    final days = _HeldFirstDaySaveRepository();
+    final app = await pumpApp(tester, store: testStore(days: days));
+    await openDevotional(tester);
+    await scrollReaderToEnd(tester);
+    await tester.tap(amenButton);
+    await tester.pump();
+    expect(days.started.isCompleted, isTrue);
+    try {
+      app.clock.time = DateTime(2026, 11, 11, 0, 5);
+      await backgroundAndResume(tester);
+      expect(_verse(tester), nextReading.bsbText);
+      await scrollReaderToEnd(tester);
+      await tapVisible(tester, amenButton);
+      expect(find.byType(TodayPage), findsOneWidget);
+      expect(await app.savedEvents(tester, _nov11, _devotional), hasLength(1));
+      expect(await app.savedEvents(tester, _nov10, _devotional), isEmpty);
+
+      days.release.complete();
+      await tester.pumpAndSettle();
+      expect(await app.savedEvents(tester, _nov10, _devotional), hasLength(1));
+      expect(await app.savedEvents(tester, _nov11, _devotional), hasLength(1));
+    } finally {
+      if (!days.release.isCompleted) days.release.complete();
+    }
+  });
+
+  testWidgets('a save settling during a tab switch leaves Walk selected', (
+    tester,
+  ) async {
+    final days = _HeldFirstDaySaveRepository();
+    final app = await pumpApp(tester, store: testStore(days: days));
+    await openDevotional(tester);
+    await scrollReaderToEnd(tester);
+    await tester.tap(amenButton);
+    await tester.pump();
+    expect(days.started.isCompleted, isTrue);
+    try {
+      await tester.tap(tab('Walk'));
+      days.release.complete();
+      await days.returned.future;
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('fs-journal-new')), findsOneWidget);
+      expect(await app.savedEvents(tester, _nov10, _devotional), hasLength(1));
+      await openTab(tester, 'Today');
+      expect(find.byType(DevotionalPage), findsOneWidget);
+      expect(_amen(tester).label, 'Amen. Undo');
+    } finally {
+      if (!days.release.isCompleted) days.release.complete();
+    }
+  });
 
   testWidgets('a late Amen saves without leaving the Walk draft', (
     tester,
@@ -1239,7 +1315,7 @@ void main() {
       await openDevotional(tester);
       // He reads the 10th to its end and does not say Amen.
       await scrollReaderToEnd(tester);
-      expect(_amen(tester).onPressed, isNotNull);
+      final captured = _amen(tester).onPressed!;
 
       // The clock moves to the 11th, then back to the 10th, as after a
       // change of time zone. No midnight timer fires on the way back: the
@@ -1261,6 +1337,11 @@ void main() {
       expect(readerPosition(tester).pixels, 0);
       expect(_amen(tester).onPressed, isNull);
       expect(_amen(tester).label, 'Scroll to the bottom to say Amen');
+      captured();
+      await tester.pumpAndSettle();
+      expect(find.byType(DevotionalPage), findsOneWidget);
+      expect(await app.savedEvents(tester, _nov10, _devotional), isEmpty);
+      expect(await app.savedEvents(tester, _nov11, _devotional), isEmpty);
       await scrollReaderToEnd(tester);
       expect(_amen(tester).onPressed, isNotNull);
     });
@@ -1636,6 +1717,35 @@ void main() {
   });
 
   group('the verse (decision Q7)', () {
+    for (final change in ['day', 'store', 'route']) {
+      testWidgets(
+        'a captured translation choice cannot cross a $change change',
+        (tester) async {
+          final app = await pumpApp(tester);
+          await openDevotional(tester);
+          final chooseEsv = tester
+              .widget<FsButton>(find.widgetWithText(FsButton, 'ESV'))
+              .onPressed!;
+          if (change == 'day') {
+            app.clock.time = DateTime(2026, 11, 11, 0, 5);
+            await backgroundAndResume(tester);
+          } else if (change == 'store') {
+            await pumpApp(tester, store: testStore());
+          } else {
+            await systemBack(tester);
+            await openDevotional(tester);
+          }
+
+          final currentReading = change == 'day' ? nextReading : reading;
+          expect(_verse(tester), currentReading.bsbText);
+          chooseEsv();
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(_verse(tester), currentReading.bsbText);
+        },
+      );
+    }
+
     testWidgets('opens in the BSB and switches to the ESV on its tab', (
       tester,
     ) async {

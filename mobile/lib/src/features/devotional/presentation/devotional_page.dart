@@ -90,8 +90,13 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
   /// Decision Q7: the verse opens in the BSB every time.
   Translation _translation = Translation.bsb;
 
+  /// Changes when a different reading or store replaces the displayed one.
+  Object _readingSession = Object();
+
   _SaveFailure? _saveFailure;
-  Object? _saveRequest;
+
+  /// Pending writes still belong to the store and day where they began.
+  final _saving = <(LocalStore, LocalDate)>{};
 
   /// True once the reading changed under him because the day did, so the
   /// page can say why it is back at the top with Amen locked.
@@ -202,6 +207,7 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
   void _onShownDay(LocalDate? previous, LocalDate? next) {
     if (previous == null || next == null || previous == next) return;
     setState(() {
+      _readingSession = Object();
       _endReachedOn = null;
       _navigation = null;
       _returnToReflect = false;
@@ -211,23 +217,27 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
-  Future<void> _amen(TodayView shown) async {
-    if (!mounted || _saveRequest != null) return;
+  Future<void> _amen(TodayView shown, Object session) async {
+    if (!_isCurrentReading(shown, session) || _endReachedOn != shown.date) {
+      return;
+    }
+    final key = (shown.store, shown.date);
+    if (_saving.contains(key)) return;
     final model = ref.read(todayViewModelProvider.notifier);
     if (!model.canActOnDevotional(shown)) return;
-    final request = _saveRequest = Object();
+    setState(() => _saving.add(key));
     final outcome = await model.completeDevotional(shown);
-    if (!mounted || !identical(_saveRequest, request)) return;
+    if (!mounted) return;
     // The result belongs to the reading he tapped, even if the clock or
     // the displayed reading has moved to another day while it saved.
     final sameReading =
-        LocalDate.of(ref.read(clockProvider).now()) == shown.date &&
-        _isShownReading(shown);
+        _isCurrentReading(shown, session) &&
+        LocalDate.of(ref.read(clockProvider).now()) == shown.date;
     setState(() {
-      _saveRequest = null;
+      _saving.remove(key);
+      if (!sameReading) return;
       _saveFailure =
-          sameReading &&
-              outcome == AmenOutcome.failed &&
+          outcome == AmenOutcome.failed &&
               ref
                   .read(todayViewModelProvider.notifier)
                   .canActOnDevotional(shown)
@@ -236,11 +246,20 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
     });
     // A refused tap needs nothing more here: the day on screen has already
     // been moved on, and [_onNewDay] resets the page and says why.
-    // A branch can still be mounted after he switches tabs.
-    if (sameReading && outcome == AmenOutcome.saved && _readingIsVisible) {
-      widget.onBack();
+    if (sameReading && outcome == AmenOutcome.saved) {
+      // Let a tab switch update the branch's visibility before returning.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_isCurrentReading(shown, session) &&
+            LocalDate.of(ref.read(clockProvider).now()) == shown.date &&
+            _readingIsVisible) {
+          widget.onBack();
+        }
+      });
     }
   }
+
+  bool _isCurrentReading(TodayView shown, Object session) =>
+      mounted && identical(_readingSession, session) && _isShownReading(shown);
 
   bool _isShownReading(TodayView shown) {
     final store = ref.read(localStoreProvider);
@@ -251,15 +270,18 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
         shown.date == current.date;
   }
 
-  Future<void> _undo(TodayView shown) async {
-    if (!mounted || _saveRequest != null) return;
+  Future<void> _undo(TodayView shown, Object session) async {
+    if (!_isCurrentReading(shown, session)) return;
+    final key = (shown.store, shown.date);
+    if (_saving.contains(key)) return;
     final model = ref.read(todayViewModelProvider.notifier);
     if (!model.canActOnDevotional(shown)) return;
-    final request = _saveRequest = Object();
+    setState(() => _saving.add(key));
     final saved = await model.undoDevotional(shown);
-    if (!mounted || !identical(_saveRequest, request)) return;
+    if (!mounted) return;
     setState(() {
-      _saveRequest = null;
+      _saving.remove(key);
+      if (!_isCurrentReading(shown, session)) return;
       // Undo still applies to a completed reading left on screen at midnight.
       _saveFailure =
           !saved &&
@@ -271,17 +293,24 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
     });
   }
 
+  void _chooseTranslation(TodayView shown, Object session, Translation value) {
+    if (_isCurrentReading(shown, session) &&
+        LocalDate.of(ref.read(clockProvider).now()) == shown.date) {
+      setState(() => _translation = value);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<LocalStore>(localStoreProvider, (previous, next) {
       if (identical(previous, next)) return;
       setState(() {
+        _readingSession = Object();
         _endReachedOn = null;
         _navigation = null;
         _returnToReflect = false;
         _translation = Translation.bsb;
         _saveFailure = null;
-        _saveRequest = null;
         _newDay = false;
       });
       if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -322,6 +351,7 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
     }
 
     final done = view.devotionalDone;
+    final session = _readingSession;
     // Amen is tied to the date of the reading on screen: he has scrolled
     // that reading to its end, and it is today's. Just after midnight the
     // page can still show yesterday's reading while today's loads; its end
@@ -423,7 +453,7 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                               trailing: FsSegmented<Translation>(
                                 selected: _translation,
                                 onChanged: (Translation value) =>
-                                    setState(() => _translation = value),
+                                    _chooseTranslation(view, session, value),
                                 segments: const <FsSegment<Translation>>[
                                   FsSegment<Translation>(
                                     value: Translation.bsb,
@@ -563,10 +593,11 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                         child: _End(
                           done: done,
                           reachedEnd: reachedEnd,
+                          saving: _saving.contains((view.store, view.date)),
                           saveFailed: _saveFailure != null,
                           durable: view.durable,
-                          onAmen: () => _amen(view),
-                          onUndo: () => _undo(view),
+                          onAmen: () => _amen(view, session),
+                          onUndo: () => _undo(view, session),
                         ),
                       ),
                     ],
@@ -650,6 +681,7 @@ class _End extends StatelessWidget {
   const _End({
     required this.done,
     required this.reachedEnd,
+    required this.saving,
     required this.saveFailed,
     required this.durable,
     required this.onAmen,
@@ -658,6 +690,7 @@ class _End extends StatelessWidget {
 
   final bool done;
   final bool reachedEnd;
+  final bool saving;
   final bool saveFailed;
   final bool durable;
   final VoidCallback onAmen;
@@ -710,14 +743,14 @@ class _End extends StatelessWidget {
                   ? FsButton.ghost(
                       key: const ValueKey<String>('fs-amen'),
                       label: 'Amen. Undo',
-                      onPressed: onUndo,
+                      onPressed: saving ? null : onUndo,
                     )
                   : FsButton(
                       key: const ValueKey<String>('fs-amen'),
                       label: reachedEnd
                           ? 'Amen'
                           : 'Scroll to the bottom to say Amen',
-                      onPressed: reachedEnd ? onAmen : null,
+                      onPressed: reachedEnd && !saving ? onAmen : null,
                     ),
             ),
           ],
