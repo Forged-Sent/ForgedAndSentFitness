@@ -1832,8 +1832,102 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(JournalEntryPage), findsNothing);
       expect(find.text('Private old words.'), findsNothing);
-      expect(find.text(_changedText), findsOneWidget);
+      // No read answered, so the page cannot say what happened to it.
+      expect(find.text(_changedText), findsNothing);
+      expect(
+        find.text('Could not open this entry. Try again.'),
+        findsOneWidget,
+      );
     });
+
+    for (final second in ['succeeds', 'fails', 'is outrun', 'is left behind']) {
+      testWidgets('an unrelated commit during Read it: the second read '
+          '$second', (tester) async {
+        const retryText = 'Could not open this entry. Try again.';
+        final journal = _LaggingRead();
+        final store = testStore(journal: journal);
+        await _seedAnniversary(store);
+        final opened = <String>[];
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              localStoreProvider.overrideWithValue(store),
+              clockProvider.overrideWithValue(TestClock()),
+            ],
+            child: MaterialApp(
+              theme: FsTheme.dark,
+              home: Scaffold(
+                body: JournalPage(
+                  onBack: null,
+                  onNewEntry: () {},
+                  onOpenEntry: opened.add,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        Future<void> commitUnrelated(String id) async {
+          await journal.apply(
+            JournalChange.save(
+              id: 'save-$id',
+              ownerId: store.ownerId,
+              entryId: id,
+              text: 'Another entry.',
+              source: JournalSource.pen,
+              at: referenceTime,
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        final firstGate = Completer<void>();
+        final secondGate = Completer<void>();
+        journal.entryGate = firstGate.future;
+        tester.widget<FsButton>(_readIt).onPressed!();
+        await tester.pumpAndSettle();
+        await commitUnrelated('first');
+        journal.entryGate = secondGate.future;
+        journal.failEntryRead = second == 'fails';
+        firstGate.complete();
+        await tester.pumpAndSettle();
+        expect(journal.entryReads, 2);
+        if (second != 'fails') {
+          expect(opened, isEmpty);
+          expect(tester.widget<FsButton>(_readIt).onPressed, isNull);
+        }
+        if (second == 'is outrun') {
+          await commitUnrelated('second');
+        } else if (second == 'is left behind') {
+          await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Answered'));
+          await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Entries'));
+        }
+        secondGate.complete();
+        await tester.pumpAndSettle();
+
+        expect(find.text(_changedText), findsNothing);
+        expect(opened, second == 'succeeds' ? <String>['old'] : isEmpty);
+        expect(tester.widget<FsButton>(_readIt).onPressed, isNotNull);
+        expect(
+          find.text(retryText),
+          second == 'fails' || second == 'is outrun'
+              ? findsOneWidget
+              : findsNothing,
+        );
+        expect(_row('old'), second == 'fails' ? findsNothing : findsOneWidget);
+        // Two reads for the tap, and one to verify the row if outrun.
+        expect(journal.entryReads, second == 'is outrun' ? 3 : 2);
+
+        if (second == 'fails') {
+          journal.failEntryRead = false;
+          tester.widget<FsButton>(_readIt).onPressed!();
+          await tester.pumpAndSettle();
+          expect(opened, <String>['old']);
+          expect(_row('old'), findsOneWidget);
+          expect(find.text(retryText), findsNothing);
+        }
+      });
+    }
 
     testWidgets('a delete during editor read cannot seed stale words', (
       tester,

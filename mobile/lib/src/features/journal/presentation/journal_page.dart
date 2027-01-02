@@ -262,12 +262,16 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     if (_unverifiedRows[entry.id] != entry.revision) return;
     setState(() {
       _unverifiedRows.remove(entry.id);
+      // Verifying the row disproves "changed or removed". It does not open
+      // the entry, so a request to try again still stands.
       if (_anniversaryKey case (
         _,
         final id,
         final revision,
       ) when id == entry.id && revision == entry.revision) {
-        _anniversaryMessage = null;
+        if (_anniversaryMessage == _changedPrayerMessage) {
+          _anniversaryMessage = null;
+        }
       }
     });
   }
@@ -294,14 +298,29 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       _openingAnniversary = request;
       _anniversaryMessage = null;
     });
-    final generation = store.journal.generation(store.ownerId);
+    int generation;
     JournalEntry? current;
-    var readFailed = false;
-    try {
-      current = await store.journal.entry(store.ownerId, shown.entry.id);
-    } catch (_) {
-      // Nothing about the failure is logged: it could carry his words.
-      readFailed = true;
+    bool readFailed;
+    // The generation is owner-wide, so another entry's save also moves it.
+    // Read once more, and only once, while this request is still on screen.
+    for (var reads = 1; ; reads++) {
+      generation = store.journal.generation(store.ownerId);
+      readFailed = false;
+      try {
+        current = await store.journal.entry(store.ownerId, shown.entry.id);
+      } catch (_) {
+        // Nothing about the failure is logged: it could carry his words.
+        readFailed = true;
+      }
+      if (reads == 2 ||
+          !identical(_openingAnniversary, request) ||
+          !_canReadAnniversary(store, today) ||
+          generation == store.journal.generation(store.ownerId) ||
+          // A missing or different version is already a final answer.
+          (!readFailed &&
+              (current == null || !_sameVersion(current, shown.entry)))) {
+        break;
+      }
     }
 
     if (!_isCurrentStore(store)) return;
@@ -311,7 +330,13 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     final changedDuringRead =
         generation != store.journal.generation(store.ownerId);
     final entry = shown.entry;
-    if (changedDuringRead || current == null || !_sameVersion(current, entry)) {
+    // Only a read that answered can say the entry changed or was removed.
+    final differs =
+        !readFailed && (current == null || !_sameVersion(current, entry));
+    if (readFailed ||
+        changedDuringRead ||
+        current == null ||
+        !_sameVersion(current, entry)) {
       // The list may already have replaced this revision while the read ran.
       final listed = ref.read(journalEntriesProvider).value;
       if (listed != null && !listed.any((row) => _sameVersion(row, entry))) {
@@ -323,9 +348,9 @@ class _JournalPageState extends ConsumerState<JournalPage> {
           _unverifiedRows[entry.id] = entry.revision;
         }
         if (canNavigate) {
-          _anniversaryMessage = readFailed && !changedDuringRead
-              ? 'Could not open this entry. Try again.'
-              : _changedPrayerMessage;
+          _anniversaryMessage = differs
+              ? _changedPrayerMessage
+              : _openRetryMessage;
         }
       });
       if (changedDuringRead && !readFailed) _verifyRows(store);
@@ -728,6 +753,8 @@ class _JournalPageState extends ConsumerState<JournalPage> {
 
 const _changedPrayerMessage =
     'This entry has changed or was removed. Check your journal.';
+
+const _openRetryMessage = 'Could not open this entry. Try again.';
 
 /// The original operation and date needed to retry it or reverse it.
 class _PrayerUpdate {
