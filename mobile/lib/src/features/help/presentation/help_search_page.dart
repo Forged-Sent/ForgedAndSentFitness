@@ -330,8 +330,6 @@ class _HelpSearchPageState extends State<HelpSearchPage> {
                     header,
                     Expanded(
                       child: ListView(
-                        keyboardDismissBehavior:
-                            ScrollViewKeyboardDismissBehavior.onDrag,
                         padding: resultsPadding,
                         children: _selected == null
                             ? body

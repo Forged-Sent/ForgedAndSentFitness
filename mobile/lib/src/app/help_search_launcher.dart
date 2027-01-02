@@ -61,6 +61,7 @@ Future<void> openHelpSearch(BuildContext context) async {
   if (canceled ||
       !context.mounted ||
       sourceRoute?.isCurrent != true ||
+      Navigator.of(context, rootNavigator: true).canPop() ||
       !_sameStore(context, container, store))
     return;
   _goTo(context, target, router, container, store);
@@ -81,7 +82,8 @@ bool _sameStore(
 /// anything unsaved on them as they were, as a tap on the tab does. `go` would
 /// replace that stack and lose his words, and the pages' own Back buttons
 /// would do the same if the answer were pushed over them. So he is brought to
-/// his open page with a short notice, and Back goes through the pages he left.
+/// his open page, with a short notice if it differs from the answer. Back
+/// goes through the pages he left.
 /// A tab's first page is reached with `goBranch`. Only a page under a tab that
 /// is at its first page is opened with `go`.
 void _goTo(
@@ -100,14 +102,13 @@ void _goTo(
   if (index < 0) return;
   final tab = ShellDestinations.all[index];
   final isTabRoot = path == tab.path;
-  final keptPage =
-      shell.route.branches[index].navigatorKey.currentState?.canPop() ?? false;
+  final navigator = shell.route.branches[index].navigatorKey.currentState;
+  final keptPage = navigator?.canPop() ?? false;
+  final sameTab = index == shell.currentIndex;
   final section = target.section;
-  final anchor = section == null
-      ? null
-      : container.read(helpSectionKeysProvider)[section]!.currentContext;
-  // The page holding the requested section is already on top of its tab.
-  final onPage = anchor != null && ModalRoute.of(anchor)?.isCurrent == true;
+  final onPage =
+      (sameTab && router.state.uri.path == path && !keptPage) ||
+      _branchShowsPath(navigator, path);
   if (keptPage && !onPage) {
     shell.goBranch(index);
     _notify(context, helpKeptPageNotice(tab.label));
@@ -115,15 +116,33 @@ void _goTo(
   }
   if (isTabRoot || onPage) {
     shell.goBranch(index);
-    // He asked for the tab he is on. Nothing changes, so say so.
-    if (section == null && index == shell.currentIndex) {
-      _notify(context, helpAlreadyHereNotice(tab.label));
+    if (sameTab && section == null) {
+      final label = switch (target.destination) {
+        HelpDestination.settings => 'Settings',
+        HelpDestination.devotional => 'the reading',
+        HelpDestination.journal => 'the journal',
+        HelpDestination.newJournalEntry => 'the new entry',
+        _ => tab.label,
+      };
+      _notify(context, helpAlreadyHereNotice(label));
     }
   } else {
     context.go(path);
   }
   if (section == null) return;
   _revealSection(context, router, container, store, path, section);
+}
+
+bool _branchShowsPath(NavigatorState? navigator, String path) {
+  var matches = false;
+  // The first predicate sees the top route. Always stop before popping it.
+  // GoRouter keys these static declarative pages by their matched path.
+  navigator?.popUntil((route) {
+    final page = route.settings;
+    matches = page is Page<Object?> && page.key == ValueKey<String>(path);
+    return true;
+  });
+  return matches;
 }
 
 final _pendingReveal = Expando<VoidCallback>();

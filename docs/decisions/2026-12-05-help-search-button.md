@@ -52,7 +52,7 @@ Proposed by sfcsmithc-afk in [answer 221](https://github.com/Forged-Sent/ForgedA
 
 ## Consequences
 
-What waits on it: the search button in every page's header, "Ask" with "take me there" on the Help and Ask screen in the Atlas, and the proposed contract FNS-010 (`docs/features/help-and-ask/feature.md`), which marks this BLOCKED.
+This decision unblocks header search and “Take me there” on the Help and Ask screen in the Atlas. [FNS-010](../features/help-and-ask/feature.md) records the implementation of choice A.
 
 This record does not decide what help says on each page, and does not approve FNS-010.
 

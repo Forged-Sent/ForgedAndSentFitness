@@ -147,6 +147,41 @@ void main() {
     });
   }
 
+  testWidgets('a generic Settings answer recognizes the open Settings page', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await openSettings(tester);
+    final state = tester.element(find.byType(SettingsPage));
+    await _askAndGo(tester, 'Settings', 'settings');
+    expect(tester.element(find.byType(SettingsPage)), same(state));
+    expect(find.text(helpAlreadyHereNotice('Settings')), findsOneWidget);
+    expect(find.text(helpKeptPageNotice('Today')), findsNothing);
+  });
+
+  testWidgets(
+    'from Train returns to the open devotional without a kept notice',
+    (tester) async {
+      await pumpApp(tester);
+      await openDevotional(tester);
+      final state = tester.element(find.byType(DevotionalPage));
+      await openTab(tester, 'Train');
+      await _askAndGo(tester, 'devotional', 'devotional');
+      expect(tester.element(find.byType(DevotionalPage)), same(state));
+      expect(find.byType(SnackBar), findsNothing);
+    },
+  );
+
+  testWidgets('from Train returns to the requested journal draft as it was', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await _leaveDraftOnToday(tester);
+    await _askAndGo(tester, 'new entry', 'new-entry');
+    _expectDraftKept(tester);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
   testWidgets('Settings left open under Today is revealed from Train', (
     tester,
   ) async {

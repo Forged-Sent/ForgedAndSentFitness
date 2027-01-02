@@ -133,8 +133,8 @@ const List<HelpTopic> helpTopics = <HelpTopic>[
     id: 'rest-timer',
     title: 'Rest timer',
     answer:
-        'On Train, tap an available workout for today. Tap Pray, then train '
-        'to start it, or continue if it is already in progress. '
+        'On Train, tap an available workout for today. Tap “Pray, then train” '
+        'and choose Amen to start, or continue a workout already in progress. '
         'Most exercises on the workout page have a rest timer. Tap Start when '
         'you begin resting. Logging a set does not start it. The first '
         'exercise of a superset has no rest timer. If you allow this app’s '
