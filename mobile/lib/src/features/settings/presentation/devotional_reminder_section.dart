@@ -127,6 +127,8 @@ class _DevotionalReminderSectionState
       ReminderChange.notSaved => settingNotSavedNotice,
       ReminderChange.refused when reminder != null && !reminder.on =>
         ReminderText.refused,
+      ReminderChange.statusUnknown when reminder != null && !reminder.on =>
+        ReminderText.statusUnknown,
       _ => switch (trouble) {
         ReminderTrouble.none => null,
         ReminderTrouble.notAllowed =>

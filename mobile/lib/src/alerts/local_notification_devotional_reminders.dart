@@ -101,8 +101,16 @@ class LocalNotificationDevotionalReminders implements DevotionalReminders {
   Future<bool> ask() => _phone.ask();
 
   @override
-  Future<void> schedule(int id, {required DateTime atUtc}) async {
-    final exact = await onTime();
+  Future<void> schedule(int id, {required DateTime atUtc, bool? exact}) async {
+    await _phone.setUp();
+    if (exact == null) {
+      try {
+        exact = await onTime();
+      } on Object {
+        // Standalone callers can still schedule an inexact notification.
+        exact = false;
+      }
+    }
     await _phone.plugin.zonedSchedule(
       id: id,
       title: reminderText,

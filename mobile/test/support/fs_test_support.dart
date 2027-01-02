@@ -833,7 +833,7 @@ class FakeReminders implements DevotionalReminders {
   }
 
   @override
-  Future<void> schedule(int id, {required DateTime atUtc}) async {
+  Future<void> schedule(int id, {required DateTime atUtc, bool? exact}) async {
     if (broken || refusesToSet.contains(id)) {
       throw StateError('The test cut the phone off.');
     }
