@@ -12,6 +12,8 @@ import 'package:forged_and_sent/src/design/fs_progress_ring.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
+import 'package:forged_and_sent/src/features/today/data/personal_habits_repository.dart';
+import 'package:forged_and_sent/src/features/today/domain/personal_habit.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
@@ -41,6 +43,15 @@ class _HeldTodayRepository extends TestDayRepository {
   Stream<DayRecord> watchDay(String ownerId, LocalDate day) async* {
     if (!ready.isCompleted) await ready.future;
     if (fail) throw StateError('Synthetic Today read failure');
+    yield* super.watchDay(ownerId, day);
+  }
+}
+
+class _HeldNextDay extends TestDayRepository {
+  final ready = Completer<void>();
+  @override
+  Stream<DayRecord> watchDay(String ownerId, LocalDate day) async* {
+    if (day == const LocalDate(2026, 11, 11)) await ready.future;
     yield* super.watchDay(ownerId, day);
   }
 }
@@ -373,6 +384,59 @@ void main() {
   });
 
   group('past local midnight Today is a new day (P05 acceptance 3)', () {
+    testWidgets(
+      'new day waits for its program before showing ring and controls',
+      (tester) async {
+        final days = _HeldNextDay();
+        final habits = MemoryPersonalHabitsRepository();
+        await habits.saveName(
+          HabitSlot.first,
+          expectedId: null,
+          newId: 'one',
+          name: 'Read',
+        );
+        await habits.setChecked(
+          HabitSlot.first,
+          'one',
+          const LocalDate(2026, 11, 10),
+          checked: true,
+        );
+        final base = testStore(days: days);
+        final store = LocalStore(
+          ownerId: base.ownerId,
+          days: base.days,
+          journal: base.journal,
+          settings: base.settings,
+          workouts: base.workouts,
+          personalHabits: habits,
+          close: base.close,
+        );
+        final app = await pumpApp(tester, store: store);
+        await completeDevotional(tester);
+        await scrollTodayToTop(tester);
+        expect(_ring(tester).done, 2);
+        final oldTap = _row(tester, 't_devo').onTap!;
+        app.clock.time = DateTime(2026, 11, 11, 0, 0, 5);
+        await tester.pump(const Duration(hours: 16, minutes: 31));
+        await tester.pump();
+        expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
+        expect(find.text('Loading today…'), findsOneWidget);
+        expect(find.byType(FsProgressRing), findsNothing);
+        expect(find.byType(FsBoxRow), findsNothing);
+        oldTap();
+        await tester.pump();
+        expect(find.byType(DevotionalPage), findsNothing);
+        days.ready.complete();
+        await tester.pumpAndSettle();
+        expect(_ring(tester).done, 0);
+        expect(_ring(tester).total, 8);
+        expect(_row(tester, 't_devo').checked, isFalse);
+        oldTap();
+        await tester.pump();
+        expect(find.byType(DevotionalPage), findsNothing);
+      },
+    );
+
     testWidgets('with the app left open', (tester) async {
       final app = await pumpApp(tester);
       await completeDevotional(tester);
@@ -457,39 +521,44 @@ void main() {
       await tester.pump(const Duration(hours: 16, minutes: 31));
     }
 
-    testWidgets('while the new day is still being read the page is '
-        'yesterday\'s whole, its date too; then the new day\'s whole', (
-      tester,
-    ) async {
-      final days = _SlowNewDay();
-      await pumpApp(
-        tester,
-        store: testStore(days: days),
-        clock: days.clock,
-      );
-      await completeDevotional(tester);
-      await scrollTodayToTop(tester);
+    testWidgets(
+      'while the new day is read loading hides yesterday; then the new day appears',
+      (tester) async {
+        final days = _SlowNewDay();
+        await pumpApp(
+          tester,
+          store: testStore(days: days),
+          clock: days.clock,
+        );
+        await completeDevotional(tester);
+        await scrollTodayToTop(tester);
 
-      void yesterdayWhole() {
-        expect(find.text('TUESDAY, NOVEMBER 10'), findsOneWidget);
-        expect(find.text('WEDNESDAY, NOVEMBER 11'), findsNothing);
-        expect(_row(tester, 't_devo').checked, isTrue);
-        expect(_ring(tester).done, 1);
-      }
+        void yesterdayWhole() {
+          expect(find.text('TUESDAY, NOVEMBER 10'), findsOneWidget);
+          expect(find.text('WEDNESDAY, NOVEMBER 11'), findsNothing);
+          expect(_row(tester, 't_devo').checked, isTrue);
+          expect(_ring(tester).done, 1);
+        }
 
-      yesterdayWhole();
-      await passMidnight(tester, days);
-      yesterdayWhole();
-      await tester.pump(const Duration(seconds: 1));
-      yesterdayWhole();
-
-      days.answer();
-      await turnTo(tester, wednesday);
-      expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
-      expect(find.text('TUESDAY, NOVEMBER 10'), findsNothing);
-      expect(_row(tester, 't_devo').checked, isFalse);
-      expect(_ring(tester).done, 0);
-    });
+        yesterdayWhole();
+        final oldTap = _row(tester, 't_devo').onTap!;
+        await passMidnight(tester, days);
+        await tester.pump();
+        expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
+        expect(find.text('Loading today…'), findsOneWidget);
+        expect(find.byType(FsProgressRing), findsNothing);
+        expect(box('t_devo'), findsNothing);
+        oldTap();
+        await tester.pump();
+        expect(find.byType(DevotionalPage), findsNothing);
+        days.answer();
+        await tester.pumpAndSettle();
+        expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
+        expect(find.text('TUESDAY, NOVEMBER 10'), findsNothing);
+        expect(_row(tester, 't_devo').checked, isFalse);
+        expect(_ring(tester).done, 0);
+      },
+    );
 
     testWidgets('the new day cannot be read: the page has its date, nothing '
         'of yesterday, and "Try again" reads it', (tester) async {
@@ -559,17 +628,18 @@ void main() {
       final finger = await tester.startGesture(tester.getCenter(row));
 
       await passMidnight(tester, days);
-      expect(position.pixels, place);
-      expect(headerDate(tester), tuesday);
-      expect(_row(tester, 't_devo').checked, isTrue);
+      await tester.pump();
+      expect(headerDate(tester), wednesday);
+      expect(box('t_devo'), findsNothing);
       days.answer();
-      await turnTo(tester, wednesday);
+      await tester.pumpAndSettle();
       expect(_row(tester, 't_devo').checked, isFalse);
       expect(position.pixels, place);
       expect(focus.hasPrimaryFocus, isTrue);
-
       await finger.up();
       await tester.pumpAndSettle();
+      expect(find.byType(DevotionalPage), findsNothing);
+      await tapVisible(tester, row);
       expect(find.byType(DevotionalPage), findsOneWidget);
     });
 

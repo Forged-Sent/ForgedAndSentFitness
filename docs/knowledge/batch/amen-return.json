@@ -1,0 +1,6 @@
+{
+  "row": "S1 Today and Devotional",
+  "change": "If he leaves a reading before Amen saves, the result no longer pulls him out of another tab. Delayed Amen and Undo feedback stays with the original store and reading. During store replacement, the previous reading and Today’s progress and boxes are hidden. The replacement shows its own load status, and retained controls cannot act on it. A refused Undo can still be retried while yesterday’s checked reading remains on screen after midnight.",
+  "evidence": "DevotionalPage in devotional_page.dart. In devotional_page_test.dart a delayed write leaves Walk and an open Journal draft in place, SQLite reopens with one completion, the next day and owner receive no old feedback, and a refused Undo during a held midnight refresh leaves yesterday checked until retry succeeds. Held replacement reads and captured callbacks are exercised for Amen and Undo, including replacement under the same owner ID. today_page_test.dart covers Today’s loading, retained callbacks, read retry, and current controls.",
+  "next": "Verify the active reading and Walk after a delayed save on both mobile platforms."
+}

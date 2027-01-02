@@ -62,7 +62,6 @@ class TodayView {
     required this.record,
     required this.reading,
     required this.streakDays,
-    required this.showPreviewPoints,
     required this.durable,
     required this.sitOut,
     required this.sitOutReadFailed,
@@ -99,9 +98,6 @@ class TodayView {
   /// are gone. See [firstStepsFor].
   final List<({FirstOrder order, bool done})> firstOrders;
 
-  /// Decision Q5: false unless the member turned the preview switch on.
-  final bool showPreviewPoints;
-
   /// False where nothing is kept after the app closes (the web preview).
   final bool durable;
 
@@ -118,7 +114,9 @@ class TodayView {
     return open.isNotEmpty && open.every((b) => b.done);
   }
 
-  bool get devotionalDone => record.isDone(DayItems.devotional);
+  ItemState? get devotionalCompletion => record.items[DayItems.devotional];
+
+  bool get devotionalDone => devotionalCompletion?.done ?? false;
 
   bool belongsTo(LocalStore currentStore) =>
       identical(store, currentStore) &&
@@ -171,10 +169,6 @@ final _workoutEventDatesProvider = FutureProvider.autoDispose
       return TodayViewModel._workoutEventDates(store, day);
     }, retry: (_, _) => null);
 
-final showPreviewPointsProvider = StreamProvider<bool>(
-  (ref) => ref.watch(localStoreProvider).settings.watchShowPreviewPoints(),
-);
-
 final firstOrdersGoneProvider = StreamProvider<bool?>(
   (ref) => ref.watch(localStoreProvider).settings.watchFirstOrdersGone(),
   retry: (retryCount, error) => null,
@@ -211,7 +205,6 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     final library = await ref.watch(devotionalLibraryProvider.future);
     final record = await ref.watch(dayRecordProvider(date).future);
     final doneByDay = await ref.watch(doneByDayProvider.future);
-    final showPoints = await ref.watch(showPreviewPointsProvider.future);
     final noWorkout = await ref.watch(dayWithoutWorkoutProvider.future);
     final orders = await _firstOrders(store, doneByDay, date);
     final graceVerse = sitOut == null || sitOut.covers(date.previous)
@@ -245,7 +238,6 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
             ),
       sitOut: sitOut,
       sitOutReadFailed: sitOutState.hasError,
-      showPreviewPoints: showPoints,
       durable: store.days.durable,
       firstOrders: orders,
       graceVerse: graceVerse,
@@ -736,7 +728,6 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     ref.invalidate(devotionalLibraryProvider);
     ref.invalidate(dayRecordProvider);
     ref.invalidate(doneByDayProvider);
-    ref.invalidate(showPreviewPointsProvider);
     ref.invalidate(firstOrdersGoneProvider);
     ref.invalidate(sitOutHistoryProvider(ref.read(localStoreProvider)));
     ref.invalidate(canTrainTodayProvider);
@@ -750,31 +741,40 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     await future.then<void>((_) {}, onError: (Object _) {});
   }
 
-  /// Records "Amen" for the reading of [shownDay], the one on screen.
+  /// A retained button may only act on the same stored devotional state.
+  bool canActOnDevotional(TodayView shown) {
+    final store = ref.read(localStoreProvider);
+    final current = state.value;
+    return shown.belongsTo(store) &&
+        current != null &&
+        current.belongsTo(store) &&
+        current.date == shown.date &&
+        current.devotionalCompletion == shown.devotionalCompletion;
+  }
+
+  /// Records "Amen" for the reading on screen.
   ///
   /// A completion belongs to the local day of the tap (decision Q9). If
-  /// that is no longer [shownDay], because midnight passed while the reading
+  /// that is no longer the shown day because midnight passed while the reading
   /// was open, the tap is refused and nothing is saved: he has not read
   /// today's reading, and yesterday's box is not checked late. The screen
   /// moves to today instead. Decided by the maintainer on 2026-11-12.
-  Future<AmenOutcome> completeDevotional({required LocalDate shownDay}) async {
-    final store = ref.read(localStoreProvider);
+  Future<AmenOutcome> completeDevotional(TodayView shown) async {
+    if (!canActOnDevotional(shown)) return AmenOutcome.failed;
+    final store = shown.store;
     final now = ref.read(clockProvider).now();
-    if (LocalDate.of(now) != shownDay) {
+    if (LocalDate.of(now) != shown.date) {
       ref.read(todayDateProvider.notifier).refresh();
       return AmenOutcome.newDay;
     }
-    final view = state.value;
-    final current = view != null && view.date == shownDay
-        ? view.record.items[DayItems.devotional]
-        : null;
     final saved = await _record(
+      store,
       CompletionEvent.complete(
         id: ref.read(eventIdProvider)(),
         ownerId: store.ownerId,
         item: DayItems.devotional,
         tappedAt: now,
-        replacesEventId: current?.latestEventId,
+        replacesEventId: shown.devotionalCompletion?.latestEventId,
       ),
     );
     return saved ? AmenOutcome.saved : AmenOutcome.failed;
@@ -783,26 +783,27 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
   /// Records an undo of the completion on screen. It clears the box on the
   /// day that completion was recorded, also when the clock has moved to
   /// another day since. Returns false if it could not be saved.
-  Future<bool> undoDevotional() async {
-    final view = state.value;
-    final completion = view?.record.items[DayItems.devotional];
-    if (view == null || completion == null || !completion.done) return true;
-    final store = ref.read(localStoreProvider);
+  Future<bool> undoDevotional(TodayView shown) async {
+    if (!canActOnDevotional(shown)) return false;
+    final completion = shown.devotionalCompletion;
+    if (completion == null || !completion.done) return true;
+    final store = shown.store;
     return _record(
+      store,
       CompletionEvent.undo(
         id: ref.read(eventIdProvider)(),
         ownerId: store.ownerId,
         item: DayItems.devotional,
-        day: view.record.day,
+        day: shown.record.day,
         completion: completion,
         tappedAt: ref.read(clockProvider).now(),
       ),
     );
   }
 
-  Future<bool> _record(CompletionEvent event) async {
+  Future<bool> _record(LocalStore store, CompletionEvent event) async {
     try {
-      final outcome = await ref.read(localStoreProvider).days.record(event);
+      final outcome = await store.days.record(event);
       // Each tap has an id of its own, so one that is stored or named
       // already is another event's: this tap is not stored. He is told, and
       // his next tap has another id.
@@ -813,13 +814,11 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     } catch (_) {
       return false;
     }
-    if (!ref.mounted) return true;
+    if (!ref.mounted || !identical(store, ref.read(localStoreProvider))) {
+      return true;
+    }
     // The tap read the clock; make the day on screen agree with it.
     ref.read(todayDateProvider.notifier).refresh();
     return true;
   }
 }
-
-/// Turns the preview point values on or off (decision Q5).
-Future<void> setShowPreviewPoints(WidgetRef ref, bool show) =>
-    ref.read(localStoreProvider).settings.setShowPreviewPoints(show);

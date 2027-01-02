@@ -8,6 +8,9 @@ import 'package:forged_and_sent/src/core/clock.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_dialog.dart';
+import 'package:forged_and_sent/src/design/fs_progress_ring.dart';
+import 'package:forged_and_sent/src/features/today/data/personal_habits_repository.dart';
+import 'package:forged_and_sent/src/features/today/domain/personal_habit.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/today/domain/sit_out.dart';
@@ -107,6 +110,48 @@ class _SitOutSettings extends MemorySettingsRepository {
 
 void main() {
   setUpAll(loadAppFonts);
+
+  testWidgets(
+    'sit-out and early return preserve private habit checks and ring',
+    (tester) async {
+      final habits = MemoryPersonalHabitsRepository();
+      await habits.saveName(
+        HabitSlot.first,
+        expectedId: null,
+        newId: 'habit',
+        name: 'Read',
+      );
+      await habits.setChecked(HabitSlot.first, 'habit', _date, checked: true);
+      final base = testStore(settings: _SitOutSettings());
+      final store = LocalStore(
+        ownerId: base.ownerId,
+        days: base.days,
+        journal: base.journal,
+        settings: base.settings,
+        workouts: base.workouts,
+        personalHabits: habits,
+        close: base.close,
+      );
+      await pumpApp(tester, store: store, clock: TestClock(_morning(_date)));
+      final before = tester.widget<FsProgressRing>(find.byType(FsProgressRing));
+      expect(before.done, 1);
+      final total = before.total;
+      await _startSitOut(tester);
+      await scrollTodayToTop(tester);
+      final during = tester.widget<FsProgressRing>(find.byType(FsProgressRing));
+      expect((during.done, during.total), (1, total));
+      await _returnEarly(tester);
+      await scrollTodayToTop(tester);
+      final after = tester.widget<FsProgressRing>(find.byType(FsProgressRing));
+      expect((after.done, after.total), (1, total));
+      expect(
+        (await tester.runAsync(
+          () => habits.watch().first,
+        ))![HabitSlot.first]!.checkedOn(_date),
+        isTrue,
+      );
+    },
+  );
 
   testWidgets('old Start cannot open over the replacement before repaint', (
     tester,

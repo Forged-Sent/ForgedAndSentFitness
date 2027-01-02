@@ -136,6 +136,7 @@ void main() {
       await completeDevotional(tester);
       await scrollTodayToTop(tester);
       expect(_card, findsNothing);
+      await scrollTodayToTop(tester);
       expect(find.text('1 DAY'), findsOneWidget);
     });
 
@@ -160,7 +161,13 @@ void main() {
       expect(_card, findsNothing);
       final before = tester.getTopLeft(find.byType(FsBoxRow).first);
       // Nothing between the ring's panel and the card of the boxes.
-      expect(find.byType(FsCard, skipOffstage: false), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.byType(FsBoxRow).first,
+          matching: find.byType(FsCard),
+        ),
+        findsOneWidget,
+      );
 
       await openAfter(tester, <int>[2, 1]);
       expect(_card, findsNothing);

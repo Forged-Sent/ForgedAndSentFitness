@@ -23,8 +23,8 @@ abstract interface class JournalRepository {
   /// A save for an id with no entry makes the entry. A save for an existing
   /// entry replaces its text. A delete empties the entry and marks it
   /// deleted. A change whose id is already stored changes nothing, and so
-  /// does any change to an entry that was deleted. A save that says what
-  /// its writer knew of the entry ([JournalChange.knownChanges],
+  /// does any change to an entry that was deleted. A change that says what
+  /// its editor knew of the entry ([JournalChange.knownChanges],
   /// [JournalChange.baseRevision]) changes nothing if the entry was
   /// changed somewhere else since.
   ///
