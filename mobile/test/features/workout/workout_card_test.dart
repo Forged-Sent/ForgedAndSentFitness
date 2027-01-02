@@ -401,6 +401,112 @@ void main() {
     },
   );
 
+  Future<void> pan(
+    WidgetTester tester,
+    LogicalKeyboardKey key, {
+    int times = 8,
+  }) async {
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    try {
+      for (var i = 0; i < times; i++) {
+        await tester.sendKeyEvent(key);
+        await tester.pump();
+      }
+    } finally {
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    }
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'card resize keeps a zoomed edge visible through rotation and page changes',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      await openMultiLiftCard(tester, () async => catalog);
+      final viewer = find.byType(InteractiveViewer);
+      final image = find.byKey(const ValueKey('fs-card-image'));
+      final slider = find.byType(Slider);
+      tester.widget<Slider>(slider).onChanged!(4);
+      await tester.pumpAndSettle();
+      await pan(tester, LogicalKeyboardKey.arrowDown);
+      final before = tester.getRect(image);
+      final viewport = tester.getRect(viewer);
+      expect(before.bottom, closeTo(viewport.bottom, 0.01));
+      final fraction = (viewport.center.dy - before.top) / before.height;
+
+      tester.view.physicalSize = const Size(844, 390);
+      await tester.pump();
+      expect(tester.getRect(image).overlaps(tester.getRect(viewer)), isTrue);
+      await tester.pumpAndSettle();
+      final rotated = tester.getRect(image);
+      final visible = tester.getRect(viewer);
+      expect(
+        (visible.center.dy - rotated.top) / rotated.height,
+        closeTo(fraction, 0.001),
+      );
+      expect(rotated.center.dx, closeTo(visible.center.dx, 0.01));
+      expect(tester.widget<Slider>(slider).value, 4);
+      await pan(tester, LogicalKeyboardKey.arrowDown);
+      expect(tester.getRect(image).bottom, closeTo(visible.bottom, 0.01));
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(image).bottom, closeTo(viewport.bottom, 0.01));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel(RegExp('Page 2 of')), findsOneWidget);
+      expect(tester.widget<Slider>(slider).value, 1);
+      expect(
+        tester.getRect(image).center,
+        offsetMoreOrLessEquals(viewport.center),
+      );
+    },
+  );
+
+  testWidgets(
+    'card resize behind the lift picker preserves the same point on return',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      await openMultiLiftCard(tester, () async => catalog);
+      final viewer = find.byType(InteractiveViewer);
+      final image = find.byKey(const ValueKey('fs-card-image'));
+      final slider = find.byType(Slider);
+      Offset relativeCenter() {
+        final painted = tester.getRect(image);
+        final point = tester.getCenter(viewer) - painted.topLeft;
+        return Offset(point.dx / painted.width, point.dy / painted.height);
+      }
+
+      tester.widget<Slider>(slider).onChanged!(4);
+      await tester.pumpAndSettle();
+      await pan(tester, LogicalKeyboardKey.arrowLeft, times: 1);
+      await pan(tester, LogicalKeyboardKey.arrowUp, times: 1);
+      final point = relativeCenter();
+      expect(point.dx, lessThan(0.5));
+      expect(point.dy, lessThan(0.5));
+      await tester.tap(find.byTooltip('Jump to lift'));
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(520, 710);
+      await tester.pumpAndSettle();
+      expect(image, findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(relativeCenter(), offsetMoreOrLessEquals(point));
+      expect(tester.widget<Slider>(slider).value, 4);
+      await tester.sendKeyEvent(LogicalKeyboardKey.minus);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(slider).value, 3.5);
+      expect(relativeCenter(), offsetMoreOrLessEquals(point));
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(viewer, findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets(
     'card keyboard panning reaches every edge and plain arrows still page',
     (tester) async {
@@ -416,24 +522,14 @@ void main() {
       tester.widget<Slider>(slider).onChanged!(4);
       await tester.pumpAndSettle();
       expect(tester.getRect(image).left, lessThan(bounds.left));
-      Future<void> pan(LogicalKeyboardKey key) async {
-        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-        for (var i = 0; i < 8; i++) {
-          await tester.sendKeyEvent(key);
-          await tester.pump();
-        }
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-        await tester.pumpAndSettle();
-      }
-
-      await pan(LogicalKeyboardKey.arrowLeft);
-      await pan(LogicalKeyboardKey.arrowUp);
+      await pan(tester, LogicalKeyboardKey.arrowLeft);
+      await pan(tester, LogicalKeyboardKey.arrowUp);
       expect(
         tester.getRect(image).topLeft,
         offsetMoreOrLessEquals(bounds.topLeft),
       );
-      await pan(LogicalKeyboardKey.arrowRight);
-      await pan(LogicalKeyboardKey.arrowDown);
+      await pan(tester, LogicalKeyboardKey.arrowRight);
+      await pan(tester, LogicalKeyboardKey.arrowDown);
       expect(
         tester.getRect(image).bottomRight,
         offsetMoreOrLessEquals(bounds.bottomRight),

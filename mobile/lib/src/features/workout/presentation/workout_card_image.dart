@@ -171,10 +171,13 @@ class _CardPainter extends CustomPainter {
 }
 
 class _WorkoutCardImageState extends State<WorkoutCardImage> {
-  final _tc = TransformationController();
+  final _zoom = ValueNotifier(1.0);
+  late TransformationController _tc = TransformationController()
+    ..addListener(_syncZoom);
   late List<_Page> _pagesOfCard;
   int _index = 0;
   Size _size = Size.zero;
+  Size _fitted = Size.zero;
   bool _picking = false;
   int _generation = 0;
   final _focus = FocusNode();
@@ -221,6 +224,7 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
   @override
   void dispose() {
     _tc.dispose();
+    _zoom.dispose();
     _focus.dispose();
     _firstLift.dispose();
     super.dispose();
@@ -307,6 +311,33 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
     );
   }
 
+  void _syncZoom() =>
+      _zoom.value = _tc.value.getMaxScaleOnAxis().clamp(1.0, 4.0);
+
+  void _resize(Size viewport, Size card) {
+    if (viewport.isEmpty) return;
+    final fitted = applyBoxFit(BoxFit.contain, card, viewport).destination;
+    if (_size == viewport && _fitted == fitted) return;
+    final oldCenter = _size.center(Offset.zero);
+    final oldFitted = _fitted;
+    _size = viewport;
+    _fitted = fitted;
+    if (oldFitted.isEmpty || _tc.value.isIdentity()) return;
+
+    // Preserve the point on the painted image, not on its outer margins.
+    // Give the resized viewer its own transform before its first paint. The
+    // previous viewer may still have a running fling until it is unmounted.
+    final previous = _tc..removeListener(_syncZoom);
+    final shift = (oldCenter - previous.toScene(oldCenter)).scale(
+      fitted.width / oldFitted.width,
+      fitted.height / oldFitted.height,
+    );
+    final scale = _zoom.value;
+    _tc = TransformationController(_transform(scale, shift * scale))
+      ..addListener(_syncZoom);
+    WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
+  }
+
   void _adjustView(
     int generation, {
     double? zoom,
@@ -314,26 +345,25 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
     Offset pan = Offset.zero,
   }) {
     if (!_canUse(generation) || _picking) return;
-    final s = (zoom ?? _tc.value.getMaxScaleOnAxis() + zoomBy).clamp(1.0, 4.0);
+    final s = (zoom ?? _zoom.value + zoomBy).clamp(1.0, 4.0);
     final c = _size.center(Offset.zero);
     // Keep the scene point under the centre, including after a touch pan.
     final shift = (c - _tc.toScene(c)) * s + pan.scale(c.dx, c.dy);
+    _tc.value = _transform(s, shift);
+  }
+
+  Matrix4 _transform(double s, Offset shift) {
     // FittedBox can leave margins. Stop at the painted card's edges.
-    final fitted = applyBoxFit(
-      BoxFit.contain,
-      Size(_width, _pagesOfCard[_index].height),
-      _size,
-    ).destination;
     double translation(double viewport, double extent, double delta) {
       final room = (extent * s - viewport).clamp(0.0, double.infinity) / 2;
       return viewport * (1 - s) / 2 + delta.clamp(-room, room);
     }
 
-    _tc.value = Matrix4.identity()
+    return Matrix4.identity()
       ..setEntry(0, 0, s)
       ..setEntry(1, 1, s)
-      ..setEntry(0, 3, translation(_size.width, fitted.width, shift.dx))
-      ..setEntry(1, 3, translation(_size.height, fitted.height, shift.dy));
+      ..setEntry(0, 3, translation(_size.width, _fitted.width, shift.dx))
+      ..setEntry(1, 3, translation(_size.height, _fitted.height, shift.dy));
   }
 
   @override
@@ -398,13 +428,13 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
                   Expanded(
                     child: LayoutBuilder(
                       builder: (context, c) {
-                        _size = c.biggest;
+                        _resize(c.biggest, Size(_width, page.height));
                         return Semantics(
                           container: true,
                           image: true,
                           label: page.lines.map((l) => l.text).join('\n'),
                           child: InteractiveViewer(
-                            key: ValueKey(_index),
+                            key: ValueKey((_index, _tc)),
                             transformationController: _tc,
                             maxScale: 4,
                             child: SizedBox.expand(
@@ -480,14 +510,14 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
                         child: Icon(Icons.zoom_in, color: colors.textMuted),
                       ),
                       Expanded(
-                        child: ValueListenableBuilder<Matrix4>(
-                          valueListenable: _tc,
-                          builder: (context, m, _) => Slider(
+                        child: ValueListenableBuilder<double>(
+                          valueListenable: _zoom,
+                          builder: (context, zoom, _) => Slider(
                             min: 1,
                             max: 4,
                             divisions: 6,
                             activeColor: colors.highlight,
-                            value: m.getMaxScaleOnAxis().clamp(1.0, 4.0),
+                            value: zoom,
                             semanticFormatterCallback: (v) =>
                                 'Zoom ${(v * 100).round()} percent',
                             onChanged: (scale) =>
