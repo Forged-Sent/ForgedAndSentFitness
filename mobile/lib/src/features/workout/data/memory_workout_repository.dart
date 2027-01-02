@@ -144,8 +144,9 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     final order = _noteOrder(session);
     if (current != null &&
         current.sessionId != sessionId &&
-        current.sessionStartedAtUtcMs >= order)
+        current.sessionStartedAtUtcMs >= order) {
       return false;
+    }
     // Another workout's reminder is not this one's to clear.
     if (body.isEmpty && current?.sessionId != sessionId) return true;
     // A clear overwrites the words and keeps the entry as its revision.
