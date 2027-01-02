@@ -41,7 +41,7 @@ A man opens the app and sees today: the date, a mission line, a ring that shows 
 - A completion is an event with a client-generated id, which is its only key. What a box shows is a separate row for (owner, local day, box). Both are written in one transaction.
 - An event states its target (done or not done). Sending the same event again changes nothing. A second tap for the state the box already has stores nothing.
 - The later of two events is the one with the higher counter in that database, never the one with the later time on the phone.
-- **Day boundary (Q9):** a completion belongs to the local date at the moment of the tap. Past local midnight Today is a new, unchecked day and shows the new date, also when the app was left open or is resumed. While the new day loads, Today shows the new date and a loading card. The previous day’s boxes and checks disappear. If the read fails, the new date stays visible with "Try again" and no boxes.
+- **Day boundary (Q9):** a completion belongs to the local date at the moment of the tap. Past local midnight Today is a new, unchecked day and shows the new date, also when the app was left open or is resumed.
 - **Amen just after midnight (decided by the maintainer on 2026-11-12):** if midnight passes while a reading is open and he taps Amen before the page has changed, the tap is refused and nothing is saved, for the old day or for the new one. The page shows the new day's reading from the top with Amen locked again, and one line says why: "It is a new day. This is today's reading." He is not credited for a reading he has not opened, and yesterday's box is not checked late. The same line appears when the page changes by itself at midnight.
 - **Amen follows the reading on screen:** Amen unlocks only for the reading he has scrolled to its end, and only while that reading's date is today's. For a moment after the day changes the page can still show yesterday's reading while today's loads; reaching its end then unlocks nothing, and when today's reading arrives it is shown from the top with Amen locked. In normal use nothing on screen differs. (A review finding of S1, fixed on branch `claude/amen-lock-follows-reading`.)
 - **Tap time:** stored as an instant in UTC and, beside it, the phone's offset from UTC at that moment. Neither is folded into the other, so the instant stays exact and the time on his clock can still be shown.
@@ -168,6 +168,10 @@ The six tab labels at the foot of every page, which no feature contract covers, 
 **Tests** (`mobile/test/app/largest_text_sizes_test.dart`, groups 6 and 5): the line's five words whole, above the buttons, at 3.12 times on 375 by 667 and on 402 by 874, where before the fix the last word was drawn as "YE", "STERDA", "Y." and as "YEST", "ERDAY."; beside the buttons, on their middle line, at 3.12 times on 440 by 956 and at the default size on 390 by 844, 402 by 874 and 375 by 667. The tab labels at least 8 points apart at 3.12 times on three screens, where before they touched, and at their own size in the middle of their tabs at the default size on four screens.
 
 **Not verified:** a phone; Android; the golden images, compared on Windows only (no image file changed); a streak line with a count ("Streak: 12 days"), whose words are shorter than "YESTERDAY." and so fit wherever that does.
+
+## Today loading and recovery after the original approval
+
+**Implementation note added 2027-01-02.** This behavior was outside the 2026-11-19 approval. While the new day loads, Today shows the new date and a loading card. The previous day’s boxes and checks disappear. If the read fails, the new date stays visible with "Try again" and no boxes.
 
 ## Built after the approval: the My Mission box and his creed
 
