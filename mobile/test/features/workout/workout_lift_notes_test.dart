@@ -742,6 +742,242 @@ void main() {
     );
   }
 
+  for (final useSqlite in [false, true]) {
+    for (final clear in [false, true]) {
+      test(
+        'a workout started after the clock went back can write, and an '
+        'older open one cannot (sqlite: $useSqlite, clear: $clear)',
+        () async {
+          File? file;
+          if (useSqlite) {
+            final folder = await Directory.systemTemp.createTemp('fs-clock-');
+            addTearDown(() => folder.delete(recursive: true));
+            file = File('${folder.path}/store.sqlite');
+          }
+          AppDatabase? db;
+          addTearDown(() async => db?.close());
+          WorkoutRepository open() {
+            if (file == null) return TestWorkoutRepository(TestDayRepository());
+            final opened = AppDatabase(NativeDatabase(file));
+            db = opened;
+            return DriftWorkoutRepository(opened, DriftDayRepository(opened));
+          }
+
+          var workouts = open();
+          // Just after midnight, so an hour back is another day, and the older
+          // workout's start is after the new one's.
+          final at = DateTime(2026, 11, 13, 0, 30);
+          final back = DateTime(2026, 11, 12, 23, 30);
+          await workouts.startSession(newSession('first', at));
+          expect(await _save(workouts, _reminder), isTrue);
+          var current = 'note-one';
+          if (clear) {
+            expect(
+              await _save(workouts, ' ', change: 'clear', expected: current),
+              isTrue,
+            );
+            current = 'clear';
+          }
+          expect(
+            await workouts.discardSession(
+              'first',
+              seen: await workouts.seen(ownerA, LocalDate.of(at)),
+            ),
+            DiscardOutcome.discarded,
+          );
+          await workouts.storeOtherWorkout(
+            _otherSession('older', DateTime(2026, 11, 13, 0, 10), ownerA),
+          );
+          await workouts.startSession(
+            newSession(
+              'second',
+              back,
+              seen: await workouts.seen(ownerA, LocalDate.of(back)),
+            ),
+          );
+
+          if (useSqlite) {
+            await db!.close();
+            workouts = open();
+          }
+          final second = (await workouts.readSessionById('second'))!;
+          expect(second.startedAtUtc, back.toUtc());
+          final revision = (await workouts
+              .watchLiftNoteRevision(ownerA, _movement)
+              .first)!;
+          expect(revision.sessionId, 'first');
+          expect(
+            await workouts.readLiftNoteOrder(ownerA, 'second'),
+            greaterThan(revision.sessionStartedAtUtcMs),
+          );
+          expect(await workouts.readLiftNoteOrder(ownerB, 'second'), isNull);
+
+          Future<void> expectOlderLocked() async {
+            for (final text in ['stale', ' ']) {
+              expect(
+                await _save(
+                  workouts,
+                  text,
+                  session: 'older',
+                  change: 'older-write',
+                  expected: current,
+                ),
+                isFalse,
+              );
+            }
+          }
+
+          await expectOlderLocked();
+          expect(
+            await _save(
+              workouts,
+              'After the clock change',
+              session: 'second',
+              change: 'second-note',
+              expected: current,
+            ),
+            isTrue,
+          );
+          current = 'second-note';
+          await expectOlderLocked();
+          final lastText = clear ? ' ' : 'Edited again';
+          expect(
+            await _save(
+              workouts,
+              lastText,
+              session: 'second',
+              change: 'second-edit',
+              expected: current,
+            ),
+            isTrue,
+          );
+          current = 'second-edit';
+          await expectOlderLocked();
+          // The first save, replayed.
+          expect(await _save(workouts, _reminder, session: 'second'), isFalse);
+
+          if (clear) {
+            await workouts.finishSession(
+              'second',
+              back.add(const Duration(minutes: 20)),
+            );
+          } else {
+            expect(
+              await workouts.discardSession(
+                'second',
+                seen: await workouts.seen(ownerA, LocalDate.of(back)),
+              ),
+              DiscardOutcome.discarded,
+            );
+          }
+          await expectOlderLocked();
+          final last = (await workouts
+              .watchLiftNoteRevision(ownerA, _movement)
+              .first)!;
+          expect(last.changeId, eid('second-edit'));
+          expect(last.body.value, lastText.trim());
+          if (useSqlite) {
+            final settings = await db!.select(db!.appSettings).get();
+            expect(
+              settings.where(
+                (row) => row.key.startsWith('workout_lift_note_order:'),
+              ),
+              isEmpty,
+            );
+          }
+        },
+      );
+    }
+  }
+
+  for (final clear in [false, true]) {
+    testWidgets('the note button is there after the clock went back, and an '
+        'older open workout stays without it (clear: $clear)', (tester) async {
+      final store = testStore();
+      final ahead = liftingEvening.add(const Duration(hours: 1));
+      final olderAt = liftingEvening.add(const Duration(days: 7));
+      await tester.runAsync(() async {
+        final workouts = store.workouts;
+        await workouts.storeOtherWorkout(
+          _otherSession('first', ahead, store.ownerId),
+        );
+        expect(await _save(workouts, _reminder, owner: store.ownerId), isTrue);
+        if (clear) {
+          expect(
+            await _save(
+              workouts,
+              ' ',
+              owner: store.ownerId,
+              change: 'clear',
+              expected: 'note-one',
+            ),
+            isTrue,
+          );
+        }
+        expect(
+          await workouts.discardSession(
+            'first',
+            seen: await workouts.seen(store.ownerId, LocalDate.of(ahead)),
+          ),
+          DiscardOutcome.discarded,
+        );
+        // Open already when today's workout starts, with a later start.
+        await workouts.storeOtherWorkout(
+          _otherSession('older', olderAt, store.ownerId),
+        );
+      });
+      await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await showOnWorkoutPage(tester, _noteButton(0));
+      expect(_noteButton(0), findsOneWidget);
+      expect(find.text(_reminder), clear ? findsNothing : findsOneWidget);
+
+      await _openEditor(tester, 0);
+      expect(tester.widget<TextField>(_field).controller!.text, isEmpty);
+      await tester.enterText(_field, 'After the clock change');
+      await tapVisible(tester, find.byKey(_saveKey));
+      await tester.pumpAndSettle();
+      expect(_field, findsNothing);
+      final saved = (await tester.runAsync(
+        () => store.workouts.watchLiftNote(store.ownerId, _movement).first,
+      ))!;
+      expect(saved.body.value, 'After the clock change');
+
+      await showOnWorkoutPage(tester, _noteButton(0));
+      expect(
+        find.descendant(
+          of: _noteButton(0),
+          matching: find.text('EDIT NOTE FOR NEXT TIME'),
+        ),
+        findsOneWidget,
+      );
+      final router = GoRouter.of(tester.element(find.byType(WorkoutPage)));
+      router.go('/train/workout/${LocalDate.of(olderAt).iso}?session=older');
+      await tester.pumpAndSettle();
+      final olderCard = find.byKey(
+        const ValueKey<String>('fs-workout-row-exercise-older-squat'),
+      );
+      await showOnWorkoutPage(tester, olderCard);
+      expect(olderCard, findsOneWidget);
+      expect(_noteButton(0), findsNothing);
+      expect(find.text('After the clock change'), findsNothing);
+      final olderSaved = await tester.runAsync(
+        () => store.workouts.saveLiftNote(
+          store.ownerId,
+          sessionId: 'older',
+          exerciseId: 'older-squat',
+          movementId: _movement,
+          changeId: eid('older-write'),
+          expectedChangeId: saved.changeId,
+          text: 'stale',
+        ),
+      );
+      expect(olderSaved, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('an older session stays without its editor after a newer note '
       'is cleared, and its retained opener cannot write', (tester) async {
     final store = testStore();

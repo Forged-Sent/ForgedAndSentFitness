@@ -280,6 +280,17 @@ abstract interface class WorkoutRepository {
   /// to know whether it may write, and which revision it is changing.
   Stream<LiftNote?> watchLiftNoteRevision(String ownerId, String movementId);
 
+  /// Where this workout stands among the owner's workouts for lift notes, or
+  /// null if the owner has no such workout. Compare it with
+  /// [LiftNote.sessionStartedAtUtcMs]: only a later workout may show or
+  /// replace another workout's reminder.
+  ///
+  /// It is the workout's start, except that [startSession] places a new
+  /// workout after every open workout and every saved or cleared reminder of
+  /// its owner, also when the phone's clock has gone back. It does not change
+  /// while the workout is open, and it is not a time to show.
+  Future<int?> readLiftNoteOrder(String ownerId, String sessionId);
+
   /// Saves a private reminder from an open workout, independently of the
   /// workout itself. Refuses a stale lift or another owner's workout.
   /// An empty edit only clears a reminder saved from this same workout.

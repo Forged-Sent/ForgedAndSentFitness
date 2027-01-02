@@ -314,6 +314,13 @@ class _LiveExercise extends ConsumerWidget {
     final noteStore = ref.watch(localStoreProvider);
     final noteProvider = workoutLiftNoteProvider(exercise.movementId);
     final note = ref.watch(noteProvider);
+    final orderProvider = workoutLiftNoteOrderProvider(sessionId);
+    final storedOrder = ref.watch(orderProvider);
+    // The stored order is never before the start, so until it is read the
+    // start can only hide a note, never show one this workout may not have.
+    final noteOrder =
+        (storedOrder.isLoading ? null : storedOrder.asData?.value) ??
+        sessionStartedAtUtc.millisecondsSinceEpoch;
     // A cleared revision has no words to show, but it still decides whether
     // this workout may write.
     final revision = note.isLoading ? null : note.asData?.value;
@@ -322,8 +329,7 @@ class _LiveExercise extends ConsumerWidget {
     final previous =
         stored != null &&
             editable == null &&
-            stored.sessionStartedAtUtcMs <
-                sessionStartedAtUtc.millisecondsSinceEpoch
+            stored.sessionStartedAtUtcMs < noteOrder
         ? stored.body.value
         : null;
 
@@ -511,7 +517,7 @@ class _LiveExercise extends ConsumerWidget {
             style: FsText.bodySmall.copyWith(color: colors.textMuted),
           ),
         ],
-        if (note.hasError) ...<Widget>[
+        if (note.hasError || storedOrder.hasError) ...<Widget>[
           const SizedBox(height: FsSpacing.card),
           Semantics(
             liveRegion: true,
@@ -524,15 +530,19 @@ class _LiveExercise extends ConsumerWidget {
             alignment: Alignment.centerLeft,
             child: FsButton.mini(
               label: 'Retry note',
-              onPressed: closed ? null : () => ref.invalidate(noteProvider),
+              onPressed: closed
+                  ? null
+                  : () {
+                      ref.invalidate(orderProvider);
+                      ref.invalidate(noteProvider);
+                    },
             ),
           ),
         ] else if (note.hasValue &&
             !note.isLoading &&
             (revision == null ||
                 revision.sessionId == sessionId ||
-                revision.sessionStartedAtUtcMs <
-                    sessionStartedAtUtc.millisecondsSinceEpoch)) ...<Widget>[
+                revision.sessionStartedAtUtcMs < noteOrder)) ...<Widget>[
           const SizedBox(height: FsSpacing.card),
           Align(
             alignment: Alignment.centerLeft,

@@ -459,6 +459,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
       if (held.isNotEmpty) {
         throw StateError('Another day of the week holds this session.');
       }
+      await _keepNoteOrder(session);
 
       await _db
           .into(_db.workoutSessions)
@@ -557,6 +558,73 @@ class DriftWorkoutRepository implements WorkoutRepository {
     return (await query.getSingleOrNull())?.readTable(exercises);
   }
 
+  /// The settings row that holds a workout's note order. It exists only for
+  /// an open workout whose start did not come after the earlier ones.
+  static String _noteOrderKey(String ownerId, String sessionId) =>
+      'workout_lift_note_order:${ownerId.length}:$ownerId:$sessionId';
+
+  Future<int> _noteOrder(WorkoutSessionRow session) async {
+    final key = _noteOrderKey(session.ownerId, session.id);
+    final row = await (_db.select(
+      _db.appSettings,
+    )..where((t) => t.key.equals(key))).getSingleOrNull();
+    return (row == null ? null : int.tryParse(row.value)) ??
+        session.startedAtUtcMs;
+  }
+
+  /// Places a new workout after the owner's open workouts and reminders.
+  /// Call it in the start's transaction, before the workout is inserted.
+  Future<void> _keepNoteOrder(NewSession session) async {
+    final startedAt = session.startedAt.toUtc().millisecondsSinceEpoch;
+    var order = startedAt;
+    final open =
+        await (_db.select(_db.workoutSessions)..where(
+              (t) =>
+                  t.ownerId.equals(session.ownerId) &
+                  t.finishedAtUtcMs.isNull(),
+            ))
+            .get();
+    for (final row in open) {
+      final taken = await _noteOrder(row);
+      if (taken >= order) order = taken + 1;
+    }
+    // Only the order is read, never the words.
+    final latest = _db.liftNotes.sessionStartedAtUtcMs.max();
+    final notes = _db.selectOnly(_db.liftNotes)
+      ..addColumns(<Expression<Object>>[latest])
+      ..where(_db.liftNotes.ownerId.equals(session.ownerId));
+    final noted = (await notes.getSingle()).read(latest);
+    if (noted != null && noted >= order) order = noted + 1;
+    if (order == startedAt) return;
+    await _db
+        .into(_db.appSettings)
+        .insertOnConflictUpdate(
+          AppSettingsCompanion.insert(
+            key: _noteOrderKey(session.ownerId, session.id),
+            value: '$order',
+          ),
+        );
+  }
+
+  Future<void> _dropNoteOrder(WorkoutSessionRow session) async {
+    final key = _noteOrderKey(session.ownerId, session.id);
+    await (_db.delete(_db.appSettings)..where((t) => t.key.equals(key))).go();
+  }
+
+  @override
+  Future<int?> readLiftNoteOrder(String ownerId, String sessionId) async {
+    try {
+      final row =
+          await (_db.select(_db.workoutSessions)..where(
+                (t) => t.id.equals(sessionId) & t.ownerId.equals(ownerId),
+              ))
+              .getSingleOrNull();
+      return row == null ? null : await _noteOrder(row);
+    } catch (_) {
+      throw const LiftNoteStoreFailure();
+    }
+  }
+
   Selectable<LiftNote> _liftNote(String ownerId, String movementId) =>
       _db.select(_db.liftNotes)..where(
         (note) =>
@@ -614,9 +682,10 @@ class DriftWorkoutRepository implements WorkoutRepository {
         final current = await _liftNote(ownerId, movementId).getSingleOrNull();
         if (current?.changeId == changeId) return true;
         if (current?.changeId != expectedChangeId) return false;
+        final order = await _noteOrder(session);
         if (current != null &&
             current.sessionId != sessionId &&
-            current.sessionStartedAtUtcMs >= session.startedAtUtcMs)
+            current.sessionStartedAtUtcMs >= order)
           return false;
         // Another workout's reminder is not this one's to clear.
         if (body.isEmpty && current?.sessionId != sessionId) return true;
@@ -628,7 +697,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
                 ownerId: ownerId,
                 movementId: movementId,
                 sessionId: sessionId,
-                sessionStartedAtUtcMs: session.startedAtUtcMs,
+                sessionStartedAtUtcMs: order,
                 changeId: changeId,
                 body: LiftNoteText(body),
               ),
@@ -886,6 +955,8 @@ class DriftWorkoutRepository implements WorkoutRepository {
           sendState: Value(SendState.pending.name),
         ),
       );
+      // A finished workout writes no note, so it needs no order of its own.
+      await _dropNoteOrder(row);
       // A rest timer left running stops with the workout.
       await (_db.update(
         _db.workoutExercises,
@@ -953,6 +1024,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
       await (_db.delete(
         _db.workoutSessions,
       )..where((t) => t.id.equals(sessionId))).go();
+      await _dropNoteOrder(row);
       return DiscardOutcome.discarded;
     });
   }

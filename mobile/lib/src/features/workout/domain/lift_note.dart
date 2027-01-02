@@ -30,6 +30,10 @@ class LiftNote {
   final String ownerId;
   final String movementId;
   final String sessionId;
+
+  /// The source workout's note order, used only to compare workouts. It is
+  /// the workout's start unless the phone's clock had gone back, when it is
+  /// a later value. Never show it as a time: the workout keeps its real start.
   final int sessionStartedAtUtcMs;
   final String changeId;
   final LiftNoteText body;

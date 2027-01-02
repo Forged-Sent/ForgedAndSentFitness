@@ -804,6 +804,14 @@ final workoutLiftNoteProvider = StreamProvider.autoDispose
       return store.workouts.watchLiftNoteRevision(store.ownerId, movementId);
     }, retry: (retryCount, error) => null);
 
+/// Where a workout stands for lift notes. One read: it is fixed when the
+/// workout is stored, before the page can draw the workout's rows.
+final workoutLiftNoteOrderProvider = FutureProvider.autoDispose
+    .family<int?, String>((ref, sessionId) {
+      final store = ref.watch(localStoreProvider);
+      return store.workouts.readLiftNoteOrder(store.ownerId, sessionId);
+    }, retry: (retryCount, error) => null);
+
 class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   WorkoutViewModel(this.key);
 
