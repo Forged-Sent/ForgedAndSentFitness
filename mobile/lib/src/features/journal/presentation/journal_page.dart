@@ -74,10 +74,14 @@ class JournalPage extends ConsumerStatefulWidget {
 class _JournalPageState extends ConsumerState<JournalPage> {
   _JournalView _view = _JournalView.entries;
   LocalStore? _store;
+  JournalTag? _tagFilter;
+  // A live reorder must not transfer keyboard focus to a different tag.
+  final _tagChipKeys = <JournalTag, UniqueKey>{};
   _PrayerUpdate? _pending;
   bool get _prayerBusy => _pending != null;
   _PrayerUpdate? _retry;
   _PrayerUpdate? _undo;
+  Object? _openingPrayer;
   String? _message;
 
   void _setPrayerStatus(LocalStore source, JournalEntry entry) {
@@ -109,6 +113,65 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       !_prayerBusy &&
       identical(_store, ref.read(localStoreProvider));
 
+  // A journal page can remain mounted under an entry or on another tab.
+  bool get _journalIsVisible {
+    if (!TickerMode.valuesOf(context).enabled ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return false;
+    }
+    final shell = ModalRoute.of(Navigator.of(context).context);
+    return shell == null || shell.isCurrent;
+  }
+
+  bool _watchHasMovedPrayer(_PrayerUpdate update) {
+    final entries = ref.read(journalEntriesProvider);
+    return !entries.isLoading &&
+        !entries.hasError &&
+        (entries.value?.any(update.matchesMovedPrayer) ?? false);
+  }
+
+  Future<void> _openMovedPrayer(LocalStore store, _PrayerUpdate update) async {
+    if (!_canAct() ||
+        !identical(_store, store) ||
+        !identical(_undo, update) ||
+        _openingPrayer != null ||
+        !_journalIsVisible ||
+        !_watchHasMovedPrayer(update)) {
+      return;
+    }
+
+    // A write can commit before the list's stream delivers its next value.
+    final request = Object();
+    setState(() => _openingPrayer = request);
+    JournalEntry? current;
+    var readFailed = false;
+    try {
+      current = await store.journal.entry(store.ownerId, update.change.entryId);
+    } catch (_) {
+      readFailed = true;
+    }
+
+    if (!mounted || !identical(_openingPrayer, request)) return;
+    setState(() => _openingPrayer = null);
+    if (!_canAct() ||
+        !identical(_store, store) ||
+        !identical(_undo, update) ||
+        !_journalIsVisible) {
+      return;
+    }
+    if (readFailed) {
+      setState(() => _message = 'Could not open this prayer. Try again.');
+    } else if (current == null || !update.matchesMovedPrayer(current)) {
+      setState(() {
+        _undo = null;
+        _message = _changedPrayerMessage;
+      });
+    } else if (_watchHasMovedPrayer(update)) {
+      setState(() => _message = update.moveMessage);
+      widget.onOpenEntry(current.id);
+    }
+  }
+
   void _undoUpdate(_PrayerUpdate update) {
     if (!_canAct() || !identical(_undo, update)) return;
     final change = update.change;
@@ -131,9 +194,8 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       _retry = null;
       _undo = null;
     });
-    final change = update.change;
     final actions = ref.read(journalActionsProvider);
-    final result = await actions.applyPrayerChange(change);
+    final result = await actions.applyPrayerChange(update.change);
     if (!mounted ||
         !identical(_pending, update) ||
         !identical(store, ref.read(localStoreProvider))) {
@@ -143,9 +205,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       _pending = null;
       switch (result) {
         case EntrySave.saved:
-          _message = change.answeredOn == null
-              ? 'Prayer moved to Praying for.'
-              : 'Prayer moved to Answered.';
+          _message = update.moveMessage;
           // Undo uses the revision this event produced, even when a retry
           // learns about an earlier commit after someone else edited it.
           if (!update.isUndo) _undo = update;
@@ -153,8 +213,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
           _message = 'Could not confirm the prayer update. Try again.';
           _retry = update;
         case EntrySave.separate:
-          _message =
-              'This entry has changed or was removed. Check your journal.';
+          _message = _changedPrayerMessage;
       }
     });
   }
@@ -165,8 +224,11 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     if (!identical(_store, store)) {
       _store = store;
       _view = _JournalView.entries;
+      _tagFilter = null;
+      _tagChipKeys.clear();
       _pending = null;
       _retry = _undo = null;
+      _openingPrayer = null;
       _message = null;
     }
     final colors = FsColors.of(context);
@@ -178,11 +240,40 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     final failed = entries.hasError && !entries.isLoading;
     final owned = entries.hasError || entries.isLoading
         ? null
-        : entries.value?.where((entry) => entry.ownerId == store.ownerId);
+        : entries.value
+              ?.where((entry) => entry.ownerId == store.ownerId)
+              .toList();
+    final tags = widget.onBack == null && owned != null
+        ? JournalTag.ordered(owned.expand((entry) => entry.tags))
+        : const <JournalTag>{};
+    if (owned != null && !tags.contains(_tagFilter)) _tagFilter = null;
+    final filter = _tagFilter;
+    final options = [
+      for (final tag in tags)
+        if (tag == filter || owned!.any((entry) => !entry.tags.contains(tag)))
+          tag,
+    ];
+    void selectTag(JournalTag? tag) {
+      if (!mounted ||
+          !identical(store, ref.read(localStoreProvider)) ||
+          !identical(entries, ref.read(journalEntriesProvider)) ||
+          _view != _JournalView.entries ||
+          !TickerMode.valuesOf(context).enabled ||
+          ModalRoute.isCurrentOf(context) == false) {
+        return;
+      }
+      setState(() => _tagFilter = tag);
+    }
+
     final list = owned == null
         ? null
         : switch (_view) {
-            _JournalView.entries => owned.toList(),
+            _JournalView.entries =>
+              filter == null
+                  ? owned
+                  : owned
+                        .where((entry) => entry.tags.contains(filter))
+                        .toList(),
             _JournalView.prayingFor => JournalPrayers.prayingFor(owned),
             _JournalView.answered => JournalPrayers.answered(owned),
           };
@@ -191,6 +282,8 @@ class _JournalPageState extends ConsumerState<JournalPage> {
         : null;
     final retry = _retry;
     final undo = _undo;
+    final canOpenMovedPrayer =
+        undo != null && (owned?.any(undo.matchesMovedPrayer) ?? false);
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -245,13 +338,43 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                     ),
                 ],
               ),
+              if (_view == _JournalView.entries && options.isNotEmpty) ...[
+                const SizedBox(height: FsSpacing.heroGap),
+                Text('Filter by tag', style: FsText.bodySmall),
+                Wrap(
+                  spacing: FsSpacing.heroGap,
+                  children: [
+                    for (final tag in options)
+                      ChoiceChip(
+                        key: _tagChipKeys.putIfAbsent(tag, UniqueKey.new),
+                        label: Text(tag.label),
+                        materialTapTargetSize: MaterialTapTargetSize.padded,
+                        selected: filter == tag,
+                        onSelected: (selected) =>
+                            selectTag(selected ? tag : null),
+                      ),
+                    if (filter != null)
+                      FsButton.ghost(
+                        label: 'Clear filter',
+                        semanticLabel: 'Clear tag filter',
+                        onPressed: () => selectTag(null),
+                      ),
+                  ],
+                ),
+              ],
               if (anniversary != null) ...[
                 const SizedBox(height: FsSpacing.heroGap),
                 _OnThisDayCard(
                   back: anniversary,
                   onRead: () {
+                    if (!mounted ||
+                        !identical(store, ref.read(localStoreProvider)) ||
+                        _view != _JournalView.entries ||
+                        !_journalIsVisible) {
+                      return;
+                    }
                     final current = ref.read(journalEntriesProvider);
-                    if (identical(store, ref.read(localStoreProvider)) &&
+                    if (!current.isLoading &&
                         !current.hasError &&
                         (current.value?.any(
                               (entry) =>
@@ -286,13 +409,22 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                     ),
                   ),
                 if (undo != null)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: FsButton.ghost(
-                      label: 'Undo',
-                      semanticLabel: 'Undo prayer update',
-                      onPressed: () => _undoUpdate(undo),
-                    ),
+                  Wrap(
+                    spacing: FsSpacing.heroGap,
+                    children: <Widget>[
+                      FsButton.ghost(
+                        label: 'Undo',
+                        semanticLabel: 'Undo prayer update',
+                        onPressed: () => _undoUpdate(undo),
+                      ),
+                      if (canOpenMovedPrayer)
+                        FsButton.ghost(
+                          label: 'Open prayer',
+                          onPressed: _openingPrayer == null
+                              ? () => _openMovedPrayer(store, undo)
+                              : null,
+                        ),
+                    ],
                   ),
               ],
               const SizedBox(height: FsSpacing.heroGap),
@@ -335,8 +467,9 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                     label: 'Try again',
                     onPressed: () {
                       if (!mounted ||
-                          !identical(store, ref.read(localStoreProvider)))
+                          !identical(store, ref.read(localStoreProvider))) {
                         return;
+                      }
                       final current = ref.read(journalEntriesProvider);
                       if (current.hasError && !current.isLoading) {
                         ref.invalidate(journalEntriesProvider);
@@ -353,6 +486,9 @@ class _JournalPageState extends ConsumerState<JournalPage> {
   }
 }
 
+const _changedPrayerMessage =
+    'This entry has changed or was removed. Check your journal.';
+
 /// The original operation and date needed to retry it or reverse it.
 class _PrayerUpdate {
   const _PrayerUpdate(this.change, this.previousDate, {this.isUndo = false});
@@ -360,6 +496,17 @@ class _PrayerUpdate {
   final JournalChange change;
   final LocalDate? previousDate;
   final bool isUndo;
+
+  String get moveMessage => change.answeredOn == null
+      ? 'Prayer moved to Praying for.'
+      : 'Prayer moved to Answered.';
+
+  bool matchesMovedPrayer(JournalEntry entry) =>
+      entry.ownerId == change.ownerId &&
+      entry.id == change.entryId &&
+      entry.isPrayer &&
+      entry.revision == change.baseRevision! + 1 &&
+      entry.answeredOn == change.answeredOn;
 }
 
 /// One entry in the list: when it was written, then how it starts.

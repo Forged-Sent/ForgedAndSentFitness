@@ -69,7 +69,11 @@ void main() {
     expect(week.mark, FsRowMark.none);
     expect(week.onTap, isNull);
 
-    // The finished workout opens on its locked summary, with the set.
+    // Reading Saturday's row scrolled the card above the viewport.
+    // Bring it back before opening the finished workout on its summary.
+    await tester.ensureVisible(trainTodayRow);
+    await tester.pumpAndSettle();
+    expect(trainTodayRow.hitTestable(), findsOneWidget);
     await openTodaysWorkout(tester);
     await reachOnWorkoutPage(
       tester,

@@ -60,6 +60,55 @@ void main() {
   });
 
   group('DriftJournalRepository on a real SQLite file', () {
+    test(
+      'a guarded delete waits for a held edit and the outcome survives restart',
+      () async {
+        final folder = await temporaryFolder();
+        final file = File('${folder.path}/confirmed-delete.sqlite');
+        final db = openAppDatabase(file, background: false);
+        final journal = DriftJournalRepository(db);
+        final newerReady = Completer<void>();
+        final letCommit = Completer<void>();
+        try {
+          await journal.apply(saveOf('old', 'j1', 'Old text.'));
+          final save = db.transaction(() async {
+            final result = await journal.apply(
+              saveOf('new', 'j1', 'New text.', baseRevision: 1),
+            );
+            newerReady.complete();
+            await letCommit.future;
+            return result;
+          });
+          await newerReady.future;
+          final stale = journal.apply(deleteOf('stale', 'j1', baseRevision: 1));
+          letCommit.complete();
+          expect(await save, JournalOutcome.applied);
+          expect(await stale, JournalOutcome.changedElsewhere);
+        } finally {
+          if (!letCommit.isCompleted) letCommit.complete();
+          await db.close();
+        }
+
+        final revisedDb = openAppDatabase(file, background: false);
+        final revised = DriftJournalRepository(revisedDb);
+        final delete = deleteOf('confirmed', 'j1', baseRevision: 2);
+        try {
+          expect((await revised.entry(owner, 'j1'))!.text, 'New text.');
+          expect(await revised.changesFor(owner, 'j1'), hasLength(2));
+          expect(await revised.apply(delete), JournalOutcome.applied);
+        } finally {
+          await revisedDb.close();
+        }
+
+        final reopened = openAppDatabase(file, background: false);
+        addTearDown(reopened.close);
+        final after = DriftJournalRepository(reopened);
+        expect(await after.entry(owner, 'j1'), isNull);
+        expect(await after.apply(delete), JournalOutcome.duplicate);
+        expect(await after.changesFor(owner, 'j1'), hasLength(3));
+      },
+    );
+
     test('save, close the database, reopen: the entry is there '
         '(P06 acceptance 1)', () async {
       final folder = await temporaryFolder();

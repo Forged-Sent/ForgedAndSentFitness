@@ -450,12 +450,15 @@ class JournalChange {
     answeredOn: answeredOn,
   );
 
-  /// Deletes the entry [entryId].
+  /// Deletes the entry [entryId]. The editor can name the revision it
+  /// displayed and its own saves, as it does when saving an edit.
   factory JournalChange.delete({
     required String id,
     required String ownerId,
     required String entryId,
     required DateTime at,
+    int? baseRevision,
+    Set<String>? knownChanges,
   }) => JournalChange._(
     id: id,
     ownerId: ownerId,
@@ -467,6 +470,10 @@ class JournalChange {
     text: '',
     source: JournalSource.pen,
     prompt: '',
+    baseRevision: baseRevision,
+    knownChanges: knownChanges == null
+        ? null
+        : Set<String>.unmodifiable(knownChanges),
   );
 
   /// Client-generated, and the change's only key. Sending the same change
@@ -492,13 +499,11 @@ class JournalChange {
   final JournalSource source;
   final String prompt;
 
-  /// For a save from a writer that may be out of date: the changes it has
-  /// already sent for this entry. See [JournalChange.save]. Null for a
-  /// delete, and for a save that is applied whatever the entry's history.
+  /// The changes an editor already sent for this entry. A guarded change
+  /// also accepts the editor's own save whose answer may have been lost.
   final Set<String>? knownChanges;
 
-  /// For a save from a page that opened the entry to edit it: the revision
-  /// its words were filled from. See [JournalChange.save]. Null otherwise.
+  /// The revision the editor's words were filled from, when it is known.
   final int? baseRevision;
 
   /// For a save: the tags the entry is to have, exactly; an empty set takes
@@ -516,7 +521,7 @@ class JournalChange {
   /// every other change.
   final LocalDate? answeredOn;
 
-  /// True for a save that says what its writer knew of the entry, and so
+  /// True for a change that says what its editor knew of the entry, and so
   /// is refused if the entry was changed somewhere else since.
   bool get guarded => knownChanges != null || baseRevision != null;
 
@@ -541,7 +546,7 @@ enum JournalOutcome {
   /// Nothing was written.
   entryGone,
 
-  /// The save said what its writer knew of the entry, and the entry is
+  /// The change said what its editor knew of the entry, and the entry is
   /// neither at that revision nor last changed by one of those changes: it
   /// was changed somewhere else since. Nothing was written, so the newer
   /// words stand.
