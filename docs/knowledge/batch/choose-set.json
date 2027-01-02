@@ -1,0 +1,6 @@
+{
+  "row": "S3 Workout logging",
+  "change": "Choose any displayed uncounted set before finishing to return to its row, including a set that has since been completed. Go back still preserves position. Finish anyway still accepts blank or weight-only sets.",
+  "evidence": "workout_page_test.dart covers review, another page completing the set, reading order, double taps, large text and store replacement. Existing Finish checks still apply.",
+  "next": "Verify the landing announcement and keyboard behavior on Android and iPhone hardware."
+}

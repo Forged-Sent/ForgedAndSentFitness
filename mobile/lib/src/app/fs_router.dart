@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:go_router/go_router.dart';
 
 import '../core/local_date.dart';
@@ -11,6 +12,7 @@ import '../features/today/presentation/today_page.dart';
 import '../features/workout/presentation/train_page.dart';
 import '../features/workout/presentation/workout_page.dart';
 import 'forged_sent_app.dart';
+import 'local_store.dart';
 import 'shell_destinations.dart';
 import 'tab_pages.dart';
 
@@ -218,14 +220,22 @@ GoRouter buildFsRouter({
                           GoRoute(
                             path: _writePath,
                             name: _writePath,
-                            // The workout's day and title come with the tap,
-                            // never in the address. Without them there is
-                            // nothing to write about here.
+                            // Only the store that issued the tap can open
+                            // its workout prompt, including from history.
                             redirect:
-                                (BuildContext context, GoRouterState state) =>
-                                    state.extra is AboutWorkout
-                                    ? null
-                                    : _workoutLocation(state),
+                                (BuildContext context, GoRouterState state) {
+                                  final about = state.extra;
+                                  if (about is AboutWorkout &&
+                                      about.belongsTo(
+                                        ProviderScope.containerOf(
+                                          context,
+                                          listen: false,
+                                        ).read(localStoreProvider),
+                                      )) {
+                                    return null;
+                                  }
+                                  return _workoutLocation(state);
+                                },
                             builder:
                                 (BuildContext context, GoRouterState state) {
                                   final workout = _workoutLocation(state);
