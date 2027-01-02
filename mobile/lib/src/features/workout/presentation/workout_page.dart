@@ -37,7 +37,6 @@ import '../data/workout_alternates.dart';
 import '../data/workout_library.dart';
 import '../domain/exercise_order.dart';
 import '../domain/prescription.dart';
-import '../domain/workout_plan.dart' show WorkoutPlan;
 import '../domain/workout_session.dart';
 import '../domain/workout_swap.dart';
 import 'gym_basics_sheet.dart' show WorkoutBriefButton, showWorkoutBrief;
@@ -1955,18 +1954,32 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     if (!mounted || _reading != null || _busy || _briefAt != asked) return;
     if (!identical(ref.read(localStoreProvider), asked.store)) return;
     if (!TickerMode.valuesOf(context).enabled || !_uncovered) return;
+    final origin = ModalRoute.of(context);
+    final root = Navigator.of(context, rootNavigator: true);
     _reading = asked;
     try {
       await showWorkoutBrief(
         context,
         asked.brief,
-        attach: (route) {
-          // The store can be replaced before the first sheet frame.
-          if (!mounted || _reading != asked || !_ownsStore) {
+        attach: (route, sheetRef) {
+          // The page may be deactivated but still mounted. Only the
+          // sheet's own ref is safe here, even on the first frame.
+          final store = sheetRef.watch(localStoreProvider);
+          if (!mounted ||
+              !identical(store, asked.store) ||
+              origin?.isActive == false ||
+              (origin?.navigator != root && origin?.isCurrent == false)) {
             _removeBrief(route);
             return false;
           }
-          if (route.isActive) _briefRoute = route;
+          // A normal pop completes before the closing animation. Keep
+          // its contents until the sheet is off screen.
+          if (!route.isActive) return true;
+          if (_reading != asked) {
+            _removeBrief(route);
+            return false;
+          }
+          _briefRoute = route;
           return true;
         },
       );
@@ -2132,7 +2145,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
             );
     } else if (planDay != null && planDay.startable && workout != null) {
       brief = coachBriefFor(
-        program: WorkoutPlan.defaultProgram,
+        program: view.seen?.plan?.program ?? '',
         day: workout.day,
         week: workout.week,
         sessionType: workout.sessionType,
@@ -2150,7 +2163,13 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
             brief: brief,
           );
     _briefAt = briefAt;
-    if (!_branchActive || _reading != briefAt) _retireBrief();
+    if (_reading != briefAt ||
+        !_branchActive ||
+        (!_onScreen &&
+            Navigator.of(context) !=
+                Navigator.of(context, rootNavigator: true))) {
+      _retireBrief();
+    }
     final String? meta;
     final String title;
     if (session != null) {

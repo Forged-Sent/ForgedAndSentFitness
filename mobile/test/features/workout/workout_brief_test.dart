@@ -227,6 +227,73 @@ void main() {
     expect(_sheet, findsNothing);
   });
 
+  testWidgets('guide ownership keeps content during ordinary dismissal', (
+    tester,
+  ) async {
+    // When all the text fits, the sheet itself owns the drag.
+    await pumpApp(
+      tester,
+      clock: TestClock(liftingEvening),
+      size: const Size(430, 1500),
+    );
+    await openTodaysWorkout(tester);
+    await _openBrief(tester);
+    await tester.flingFrom(
+      tester.getTopLeft(_sheet) + const Offset(22, 7),
+      const Offset(0, 850),
+      1500,
+    );
+    await tester.pump();
+    expect(find.text(_squatDay().mission), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(_sheet, findsNothing);
+  });
+
+  testWidgets('guide ownership excludes a different plan before Amen', (
+    tester,
+  ) async {
+    final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+    await openTab(tester, 'Train');
+    await tester.runAsync(() async {
+      final plan = (await app.store.workouts.watchPlan(app.ownerId).first)!;
+      await app.store.workouts.savePlan(
+        app.ownerId,
+        plan.copyWith(program: 'Another program'),
+      );
+    });
+    await tester.pumpAndSettle();
+    await tapVisible(tester, trainTodayRow);
+    await showOnWorkoutPage(tester, _start);
+    expect(_start, findsOneWidget);
+    expect(_brief, findsNothing);
+  });
+
+  for (final beforeLayout in [false, true]) {
+    testWidgets(
+      'guide ownership ends on nested pop beforeLayout=$beforeLayout',
+      (tester) async {
+        await pumpApp(tester, clock: TestClock(liftingEvening));
+        await openTodaysWorkout(tester);
+        await showOnWorkoutPage(tester, _brief);
+        final nested = Navigator.of(tester.element(_brief));
+        final open = tester.widget<FsButton>(_brief).onPressed!;
+        open();
+        if (!beforeLayout) {
+          await tester.pumpAndSettle();
+          expect(_sheet, findsOneWidget);
+        }
+        nested.pop();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(_sheet, findsNothing);
+        expect(find.byType(TrainPage), findsOneWidget);
+        open();
+        await tester.pumpAndSettle();
+        expect(_sheet, findsNothing);
+      },
+    );
+  }
+
   for (final beforeLayout in [false, true]) {
     testWidgets(
       'store replacement retires ${beforeLayout ? 'unbuilt' : 'open'} brief and keeps loading private',

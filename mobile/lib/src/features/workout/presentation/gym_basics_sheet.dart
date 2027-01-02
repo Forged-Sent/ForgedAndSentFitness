@@ -22,13 +22,13 @@ Future<void> showGymBasics(BuildContext context) =>
 Future<void> showWorkoutBrief(
   BuildContext context,
   CoachBrief brief, {
-  required bool Function(ModalRoute<void>) attach,
+  required bool Function(ModalRoute<void>, WidgetRef) attach,
 }) => _showCoachSheet(context, GymBasicsSheet(brief: brief), attach: attach);
 
 Future<void> _showCoachSheet(
   BuildContext context,
   GymBasicsSheet sheet, {
-  bool Function(ModalRoute<void>)? attach,
+  bool Function(ModalRoute<void>, WidgetRef)? attach,
 }) => showModalBottomSheet<void>(
   context: context,
   useSafeArea: true,
@@ -36,10 +36,12 @@ Future<void> _showCoachSheet(
   isScrollControlled: true,
   backgroundColor: FsColors.of(context).background,
   builder: (context) {
-    if (attach != null && !attach(ModalRoute.of<void>(context)!)) {
-      return const SizedBox.shrink();
-    }
-    return sheet;
+    if (attach == null) return sheet;
+    return Consumer(
+      builder: (context, ref, _) => attach(ModalRoute.of<void>(context)!, ref)
+          ? sheet
+          : const SizedBox.shrink(),
+    );
   },
 );
 
