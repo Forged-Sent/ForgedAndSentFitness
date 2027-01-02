@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_store.dart';
 import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../design/fs_box_row.dart';
@@ -13,6 +14,7 @@ import '../../../design/fs_progress_ring.dart';
 import '../../../design/fs_section_head.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
+import '../../settings/application/preview_points_provider.dart';
 import '../domain/completion_event.dart';
 import '../domain/day_box.dart';
 import 'personal_habits_model.dart';
@@ -63,13 +65,31 @@ class TodayPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final date = ref.watch(todayDateProvider);
+    final store = ref.watch(localStoreProvider);
     final state = ref.watch(todayViewModelProvider);
     final habitsModel = ref.watch(personalHabitsModelProvider);
     final habitState = ref.watch(personalHabitsProvider(habitsModel));
     final habits = habitState.hasError ? null : habitState.value;
-    // While a new value is on its way (a box was just checked, or midnight
-    // passed) the last one stays on screen instead of a loading card.
-    final view = state.value;
+    // A same-store refresh can retain the last view while it loads.
+    final retained = state.value;
+    final view = retained != null && retained.belongsTo(store)
+        ? retained
+        : null;
+
+    void openBox(TodayView shown, VoidCallback open) {
+      if (!context.mounted ||
+          !shown.belongsTo(ref.read(localStoreProvider)) ||
+          !identical(shown, ref.read(todayViewModelProvider).value)) {
+        return;
+      }
+      open();
+    }
+
+    void retry() {
+      if (context.mounted && identical(store, ref.read(localStoreProvider))) {
+        ref.read(todayViewModelProvider.notifier).retry();
+      }
+    }
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -119,14 +139,11 @@ class TodayPage extends ConsumerWidget {
           child: view != null
               ? _BoxesCard(
                   view: view,
-                  onOpenDevotional: onOpenDevotional,
-                  onOpenTrain: onOpenTrain,
+                  onOpenDevotional: () => openBox(view, onOpenDevotional),
+                  onOpenTrain: () => openBox(view, onOpenTrain),
                 )
-              : state.hasError
-              ? _LoadFailedCard(
-                  onRetry: () =>
-                      ref.read(todayViewModelProvider.notifier).retry(),
-                )
+              : !state.isLoading && state.hasError
+              ? _LoadFailedCard(onRetry: retry)
               : const _LoadingCard(),
         ),
         if (view != null)
@@ -233,7 +250,7 @@ class _ProgressPanel extends StatelessWidget {
   }
 }
 
-class _BoxesCard extends StatelessWidget {
+class _BoxesCard extends ConsumerWidget {
   const _BoxesCard({
     required this.view,
     required this.onOpenDevotional,
@@ -245,7 +262,13 @@ class _BoxesCard extends StatelessWidget {
   final VoidCallback onOpenTrain;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final store = ref.watch(localStoreProvider);
+    final preference = ref.watch(previewPointsProvider(store));
+    final showPoints =
+        !preference.isLoading &&
+        !preference.hasError &&
+        preference.value == true;
     final colors = FsColors.of(context);
     final reading = view.reading;
 
@@ -271,7 +294,7 @@ class _BoxesCard extends StatelessWidget {
             ),
             const SizedBox(height: FsSectionSpacing.rows),
           ],
-          if (view.showPreviewPoints) ...<Widget>[
+          if (showPoints) ...<Widget>[
             FsLabelCaps(
               previewPointsNotice,
               style: FsText.kicker,
@@ -281,18 +304,16 @@ class _BoxesCard extends StatelessWidget {
           ],
           for (var i = 0; i < view.boxes.length; i++) ...<Widget>[
             if (i > 0) const SizedBox(height: FsSectionSpacing.rows),
-            _row(view.boxes[i], reading?.reference),
+            _row(view.boxes[i], reading?.reference, showPoints),
           ],
         ],
       ),
     );
   }
 
-  Widget _row(BoxView boxView, String? reference) {
+  Widget _row(BoxView boxView, String? reference, bool showPoints) {
     final box = boxView.box;
-    final points = view.showPreviewPoints
-        ? pointsLabel(box.previewPoints)
-        : null;
+    final points = showPoints ? pointsLabel(box.previewPoints) : null;
     if (!box.active) {
       return FsBoxRow(
         key: ValueKey<String>('fs-box-${box.id}'),

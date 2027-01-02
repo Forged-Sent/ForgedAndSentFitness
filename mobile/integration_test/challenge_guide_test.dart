@@ -1,0 +1,39 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/features/challenges/presentation/challenge_guide_sheet.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
+import 'package:integration_test/integration_test.dart';
+
+import 'device_walk_support.dart';
+
+/// Exercise the real asset bundle and route from an ordinary launch. The
+/// guide has no data to enter and does not depend on a group's calendar.
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'Train opens the bundled challenges and returns to the same week',
+    (tester) async {
+      await startAppOn(tester, LaterDayClock(daysLater: 0));
+      await tester.tap(tabNamed('Train'));
+      final link = find.byKey(const ValueKey<String>('fs-challenge-guide'));
+      await waitFor(tester, () => link.evaluate().isNotEmpty, what: 'Train');
+      await showAndTap(tester, link);
+      await waitFor(
+        tester,
+        () => find.text('Watch and Pray').evaluate().isNotEmpty,
+        what: 'the bundled challenges',
+      );
+      expect(find.text('Foundation 50'), findsOneWidget);
+      expect(find.text('Bike 3 miles.'), findsOneWidget);
+      await showAndTap(tester, buttonLabelled('Next week'));
+      expect(find.text('Pray By Name'), findsOneWidget);
+      expect(find.text('Pull-Up 10'), findsOneWidget);
+      expect(find.text('Burpee 50'), findsOneWidget);
+      await showAndTap(tester, buttonLabelled('Back to Train'));
+      expect(find.byType(ChallengeGuideSheet), findsNothing);
+      expect(find.byType(TrainPage), findsOneWidget);
+      expect(link.hitTestable(), findsOneWidget);
+    },
+  );
+}

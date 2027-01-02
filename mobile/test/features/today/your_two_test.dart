@@ -109,14 +109,91 @@ LocalStore _storeWith(PersonalHabitsRepository habits, {String? owner}) {
 
 class _SlowHabits extends MemoryPersonalHabitsRepository {
   Completer<void>? pending;
+  int writes = 0;
   @override
   Future<void> update(PersonalHabits Function(PersonalHabits) change) async {
+    writes++;
     await pending?.future;
     return super.update(change);
   }
 }
 
 void main() {
+  testWidgets('keyboard Done validates and saves once while pending', (
+    tester,
+  ) async {
+    final habits = _SlowHabits();
+    await pumpApp(tester, store: _storeWith(habits));
+    await _showAndTap(tester, _key('fs-add-habit-first'));
+    await tester.tap(_nameField);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(find.text('Enter a habit name.'), findsOneWidget);
+    expect(habits.writes, 0);
+    expect(
+      tester
+          .widget<EditableText>(
+            find.descendant(
+              of: _nameField,
+              matching: find.byType(EditableText),
+            ),
+          )
+          .focusNode
+          .hasFocus,
+      isTrue,
+    );
+    await typeInto(tester, _nameField, _name);
+    expect(find.text('Enter a habit name.'), findsNothing);
+    habits.pending = Completer<void>();
+    final submit = tester.widget<TextField>(_nameField).onSubmitted!;
+    submit(_name);
+    submit(_name);
+    await tester.pump();
+    expect(habits.writes, 1);
+    expect(_nameField, findsOneWidget);
+    habits.pending!.complete();
+    await tester.pumpAndSettle();
+    expect(_nameField, findsNothing);
+    expect(
+      (await tester.runAsync(() => habits.watch().first))![_first]?.name,
+      _name,
+    );
+    await _showAndTap(tester, _key('fs-edit-habit-first'));
+    await typeInto(tester, _nameField, _renamed);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(
+      (await tester.runAsync(() => habits.watch().first))![_first]?.name,
+      _renamed,
+    );
+  });
+
+  testWidgets('keyboard save failure can be retried', (tester) async {
+    final habits = _FailingHabits();
+    await pumpApp(
+      tester,
+      store: _storeWith(habits),
+      size: const Size(320, 568),
+    );
+    await _showAndTap(tester, _key('fs-add-habit-first'));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 210);
+    await typeInto(tester, _nameField, _name);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('That did not save. Try again.'), findsOneWidget);
+    expect(
+      (await tester.runAsync(() => habits.watch().first))![_first],
+      isNull,
+    );
+    habits.fail = false;
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(
+      (await tester.runAsync(() => habits.watch().first))![_first]?.name,
+      _name,
+    );
+  });
+
   for (final remove in [false, true]) {
     testWidgets(
       'a private habit dialog expires before a different store can use it (remove: $remove)',
@@ -181,6 +258,7 @@ void main() {
       await pumpApp(tester, store: _storeWith(old));
       await _showAndTap(tester, _key('fs-add-habit-first'));
       await typeInto(tester, _nameField, _renamed);
+      final submit = tester.widget<TextField>(_nameField).onSubmitted!;
       final field = tester.element(_nameField);
       final stale = ModalRoute.of(field)!;
       final navigator = Navigator.of(field, rootNavigator: true);
@@ -189,6 +267,9 @@ void main() {
         builder: (_) => const AlertDialog(title: Text('Another question')),
       );
       await tester.pumpAndSettle();
+      submit(_renamed);
+      await tester.pumpAndSettle();
+      expect((await tester.runAsync(() => old.watch().first))![_first], isNull);
       await pumpApp(tester, store: _storeWith(next, owner: 'new'));
       expect(find.text('Another question'), findsOneWidget);
       expect(stale.isActive, isFalse);

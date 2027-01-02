@@ -263,7 +263,164 @@ void main() {
     });
   });
 
+  for (final sameOwner in [false, true]) {
+    testWidgets(
+      'an armed editor cannot show or submit a draft to a replacement store (same owner $sameOwner)',
+      (tester) async {
+        final first = testStore();
+        final other = testStore();
+        final second = LocalStore(
+          ownerId: sameOwner ? first.ownerId : 'other-member',
+          days: other.days,
+          journal: other.journal,
+          settings: other.settings,
+          workouts: other.workouts,
+          close: other.close,
+        );
+        await pumpApp(tester, store: first);
+        final at = DateTime(2026, 11, 9, 18);
+        await _seed(tester, first, 'j1', 'Original entry.', at: at);
+        await _seed(tester, second, 'j1', 'Other entry.', at: at);
+        await openJournal(tester);
+        await tapVisible(tester, _row('j1'));
+        await typeInto(tester, entryBox, 'First store draft.');
+        await tapVisible(tester, entryDelete);
+        final confirm = tester.widget<FsButton>(entryDelete).onPressed!;
+        final save = tester.widget<FsButton>(entrySave).onPressed!;
+        final next = await pumpApp(tester, store: second);
+        expect(find.text('First store draft.'), findsNothing);
+        expect(entryDelete, findsNothing);
+        expect(entrySave, findsNothing);
+        confirm();
+        save();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect((await next.savedJournal(tester)).single.text, 'Other entry.');
+      },
+    );
+  }
+
+  for (final deleting in [false, true]) {
+    testWidgets(
+      'a late ${deleting ? "delete" : "save"} cannot close another store’s journal',
+      (tester) async {
+        final pending = Completer<void>();
+        final journal = TestJournalRepository();
+        final first = testStore(journal: journal);
+        await pumpApp(tester, store: first);
+        await _seed(
+          tester,
+          first,
+          'j1',
+          'Original entry.',
+          at: DateTime(2026, 11, 9, 18),
+        );
+        await openJournal(tester);
+        await tapVisible(tester, _row('j1'));
+        journal.answerGate = pending;
+        if (deleting) {
+          await tapVisible(tester, entryDelete);
+          await tapVisible(tester, entryDelete);
+        } else {
+          await typeInto(tester, entryBox, 'Draft awaiting reply.');
+          await tapVisible(tester, entrySave);
+        }
+        expect(journal.attempts, 2);
+        final next = await pumpApp(tester, store: testStore());
+        expect(entryBox, findsNothing);
+        await tapVisible(tester, find.text('‹ BACK'));
+        await tapVisible(tester, _newEntry);
+        await typeInto(tester, entryBox, 'Another store draft.');
+        pending.complete();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(_typed(tester), 'Another store draft.');
+        expect(await next.savedJournal(tester), isEmpty);
+      },
+    );
+  }
+
   group('the same entry open on the Walk tab and under Today', () {
+    testWidgets('old delete confirmation keeps the newer revision and draft', (
+      tester,
+    ) async {
+      final journal = TestJournalRepository();
+      final app = await pumpApp(tester, store: testStore(journal: journal));
+      await _seed(
+        tester,
+        app.store,
+        'j1',
+        'Original words.',
+        at: DateTime(2026, 11, 9, 18),
+      );
+      await openJournal(tester);
+      await tapVisible(tester, _row('j1'));
+      await typeInto(tester, entryBox, 'Unstored Today words.');
+      await tapVisible(tester, entryDelete);
+
+      await openTab(tester, 'Walk');
+      await tapVisible(tester, _row('j1'));
+      await typeInto(tester, entryBox, 'Newer Walk words.');
+      await tapVisible(tester, entrySave);
+      await openTab(tester, 'Today');
+      expect(_typed(tester), 'Unstored Today words.');
+      await tapVisible(tester, entryDelete);
+
+      expect((await app.savedJournal(tester)).map((entry) => entry.text), [
+        'Newer Walk words.',
+      ]);
+      expect(_typed(tester), 'Unstored Today words.');
+      expect(
+        _message(tester),
+        'This entry changed. Reopen it before deleting.',
+      );
+      journal.failWrites = true;
+      await tapVisible(tester, entrySave);
+      expect(
+        _message(tester),
+        '${JournalEntryText.failed} ${JournalEntryText.deleteChanged}',
+      );
+      expect(_typed(tester), 'Unstored Today words.');
+      journal.failWrites = false;
+      await tapVisible(tester, entrySave);
+      expect(_message(tester), JournalEntryText.separate);
+      expect(_typed(tester), 'Unstored Today words.');
+      expect((await app.savedJournal(tester)).single.text, 'Newer Walk words.');
+
+      await tapVisible(tester, find.byKey(const ValueKey('fs-entry-close')));
+      await tapVisible(tester, _row('j1'));
+      expect(_typed(tester), 'Newer Walk words.');
+      await tapVisible(tester, entryDelete);
+      expect((await app.savedJournal(tester)).single.text, 'Newer Walk words.');
+      await tapVisible(tester, entryDelete);
+      expect(await app.savedJournal(tester), isEmpty);
+    });
+
+    testWidgets('delete accepts this editor’s save when its answer was lost', (
+      tester,
+    ) async {
+      final journal = TestJournalRepository();
+      final app = await pumpApp(tester, store: testStore(journal: journal));
+      await _seed(
+        tester,
+        app.store,
+        'j1',
+        'Original words.',
+        at: DateTime(2026, 11, 9, 18),
+      );
+      await openJournal(tester);
+      await tapVisible(tester, _row('j1'));
+      await typeInto(tester, entryBox, 'My edit.');
+      journal.throwAfterStoring = true;
+      await tapVisible(tester, entrySave);
+      expect(_message(tester), JournalEntryText.failed);
+      expect((await app.savedJournal(tester)).single.text, 'My edit.');
+      journal.throwAfterStoring = false;
+      await tapVisible(tester, entryDelete);
+      await tapVisible(tester, entryDelete);
+      expect(await app.savedJournal(tester), isEmpty);
+    });
+
     // Each tab keeps its own pages, so one entry can be open in both.
     Future<AppHarness> openInBoth(WidgetTester tester) async {
       final app = await pumpApp(tester);

@@ -15,6 +15,8 @@ import 'package:forged_and_sent/src/core/event_id.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
 import 'package:forged_and_sent/src/design/fs_number_field.dart';
+import 'package:forged_and_sent/src/features/challenges/application/challenge_guide_provider.dart';
+import 'package:forged_and_sent/src/features/challenges/data/challenge_guide_loader.dart';
 import 'package:forged_and_sent/src/features/devotional/data/devotional_library.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
 import 'package:forged_and_sent/src/features/journal/data/memory_journal_repository.dart';
@@ -847,6 +849,11 @@ Future<AppHarness> pumpApp(
         ),
         todayContentProvider.overrideWith(
           (ref) async => loadBundledTodayContent(),
+        ),
+        challengeGuideProvider.overrideWith(
+          (ref) async => const ChallengeGuideLoader().fromJson(
+            _asset(ChallengeGuideLoader.asset),
+          ),
         ),
         workoutLibraryProvider.overrideWith(
           (ref) async => loadBundledWorkoutLibrary(),

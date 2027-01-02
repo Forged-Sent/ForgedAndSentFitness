@@ -245,8 +245,10 @@ class _HabitEditorState extends ConsumerState<_HabitEditor> {
     }
   }
 
+  bool get _canAct => _active && ModalRoute.of(context)?.isCurrent == true;
+
   void _confirm(bool remove) {
-    if (!_active || _saving) return;
+    if (!_canAct || _saving) return;
     setState(() {
       _confirmRemove = remove;
       _failure = null;
@@ -254,6 +256,7 @@ class _HabitEditorState extends ConsumerState<_HabitEditor> {
   }
 
   late final _name = TextEditingController(text: widget.habit?.name);
+  final _nameFocus = FocusNode();
   bool _saving = false;
   String? _failure;
   bool _confirmRemove = false;
@@ -261,11 +264,21 @@ class _HabitEditorState extends ConsumerState<_HabitEditor> {
   @override
   void dispose() {
     _name.dispose();
+    _nameFocus.dispose();
     super.dispose();
   }
 
+  void _saveName() {
+    if (!_canAct || _saving || _confirmRemove) return;
+    if (_name.text.trim().isEmpty) {
+      setState(() => _failure = 'Enter a habit name.');
+      return;
+    }
+    _submit(() => widget.onSave(_name.text));
+  }
+
   Future<void> _submit(Future<void> Function() action) async {
-    if (!_active || _saving) return;
+    if (!_canAct || _saving) return;
     setState(() {
       _saving = true;
       _failure = null;
@@ -281,6 +294,13 @@ class _HabitEditorState extends ConsumerState<_HabitEditor> {
             ? _unreadableHabits
             : _saveFailure;
       });
+      if (!_confirmRemove) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_active && ModalRoute.of(context)?.isCurrent == true) {
+            _nameFocus.requestFocus();
+          }
+        });
+      }
     }
   }
 
@@ -312,14 +332,18 @@ class _HabitEditorState extends ConsumerState<_HabitEditor> {
               FsTextArea(
                 key: const ValueKey('fs-habit-name'),
                 controller: _name,
+                focusNode: _nameFocus,
                 semanticLabel: 'Habit name',
                 hint: 'Read ten pages',
                 minLines: 1,
                 maxLines: 3,
                 maxLength: maxHabitNameLength,
                 enabled: !_saving,
+                textInputAction: TextInputAction.done,
+                onEditingComplete: () {},
+                onSubmitted: (_) => _saveName(),
                 onChanged: (_) {
-                  if (_active) setState(() {});
+                  if (_active) setState(() => _failure = null);
                 },
               ),
             if (_failure case final message?) ...[
@@ -340,7 +364,7 @@ class _HabitEditorState extends ConsumerState<_HabitEditor> {
                 label: 'Save habit',
                 onPressed: _saving || _name.text.trim().isEmpty
                     ? null
-                    : () => _submit(() => widget.onSave(_name.text)),
+                    : _saveName,
               ),
             FsButton.ghost(
               label: 'Cancel',
