@@ -32,7 +32,10 @@ Future<LocalStore> openLocalStoreIn(
   return LocalStore(
     ownerId: ownerId,
     days: days,
-    journal: DriftJournalRepository(database),
+    journal: DriftJournalRepository(
+      database,
+      afterDelete: () => overwriteSpaceFreedBefore(database),
+    ),
     settings: DriftSettingsRepository(database),
     workouts: DriftWorkoutRepository(database, days),
     close: database.close,

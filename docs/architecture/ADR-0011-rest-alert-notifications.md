@@ -59,6 +59,8 @@ The maintainer's decision of 2026-11-29: the app declares `SCHEDULE_EXACT_ALARM`
 - **No sound or vibration of the app's own**, and no switch in the app to turn alerts off. The phone's settings do both.
 - **Nothing else uses notifications by this record.** Group messages and anything sent from a server are not decided here and need their own decision. The morning devotional's reminder has one (record `2026-12-06-settings-reminders`, choice B, 2026-12-26) and comes through a capability of its own, `DevotionalReminders`; both adapters work through one set-up of the package, `phone_notifications.dart`. It adds no permission. The app has one notification permission for both. Turning the reminder on in Settings asks for it if he has not given it, each time he turns it on; after a no there, the rest timer does not ask by itself. The rest timer still asks once at most.
 
+The devotional reminder works from a rolling schedule of local calendar dates and their UTC times. It can keep a late alarm at its original instant when a time-zone change leaves it on the same local date. An observed delivery is kept in local settings and survives later channel muting or confirmation of the same time. See the [Settings contract](../features/settings/requirements.md#the-morning-devotionals-reminder).
+
 ## What was measured
 
 On the emulator `FS_S1_Restart_API_36` (Android 16, API 36), from the system's own log of posted notifications. Each time the app was sent to the background and the screen locked straight after the rest was started; Android froze the app's process about 70 seconds later. The whole table, with the times, is in the [feature contract](../features/workout-logging/feature.md).
