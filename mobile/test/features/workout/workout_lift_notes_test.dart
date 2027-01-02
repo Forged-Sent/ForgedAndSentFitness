@@ -1939,6 +1939,26 @@ void main() {
     expect(workouts.expectedChangeIds.last, first);
     expect((await stored())?.body.value, 'Later reminder');
     expect((await stored())?.changeId, eid('later-note'));
+
+    // Whitespace alone must reuse the previous operation, including when
+    // an intervening revision prevents the retry from succeeding.
+    await submit('  Second reminder ');
+    expect(failure, findsOneWidget);
+    expect(workouts.changeIds.last, second);
+    expect((await stored())?.changeId, eid('later-note'));
+
+    await tapVisible(tester, find.text('CANCEL'));
+    await tester.pumpAndSettle();
+    await _openEditor(tester, 0);
+    workouts.loseReply = true;
+    await submit('Third reminder');
+    expect(failure, findsOneWidget);
+    final third = workouts.changeIds.last;
+    await submit(' Third reminder ');
+    expect(_field, findsNothing);
+    expect(workouts.changeIds.last, third);
+    expect((await stored())?.body.value, 'Third reminder');
+    expect((await stored())?.changeId, third);
     expect(tester.takeException(), isNull);
   });
 

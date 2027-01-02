@@ -1257,8 +1257,9 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
           sessionId: sessionId,
           exerciseId: exercise.id,
           movementId: exercise.movementId,
+          // Both repositories trim before comparing a replay.
           changeId: changeIds.putIfAbsent(
-            text,
+            text.trim(),
             () => ref.read(eventIdProvider)(),
           ),
           expectedChangeId: expectedChangeId,
