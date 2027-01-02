@@ -262,7 +262,9 @@ class _EntryEditorState extends ConsumerState<_EntryEditor> {
       case EntrySave.separate:
         // Nothing was written over the entry as it now stands.
         _notStored(() {
-          if (!_filled || _hasEditedWords) {
+          // Once separate, the draft belongs to this page even if its
+          // words match the entry that originally filled the editor.
+          if (_separate || !_filled || _hasEditedWords) {
             _goOnAsNewEntry();
           } else {
             _requiresReopen = true;

@@ -1111,8 +1111,9 @@ void main() {
       bool tagOnly = false,
       bool setController = false,
       bool saveInFlight = false,
+      TestJournalRepository? repository,
     }) async {
-      final journal = TestJournalRepository();
+      final journal = repository ?? TestJournalRepository();
       final app = await pumpApp(tester, store: testStore(journal: journal));
       await _seed(
         tester,
@@ -1272,6 +1273,45 @@ void main() {
       expect(entry.id, isNot('j1'));
       expect(entry.revision, 1);
     });
+
+    testWidgets(
+      'a deleted replacement with a lost save answer can start again',
+      (tester) async {
+        final journal = TestJournalRepository();
+        final app = await deletedOnTheOtherTab(
+          tester,
+          typed: 'Typed on the Walk tab.',
+          repository: journal,
+        );
+        const originalWords = 'As both pages opened it.';
+        await typeInto(tester, entryBox, originalWords);
+        journal.throwAfterStoring = true;
+        await tapVisible(tester, entrySave);
+        expect(_message(tester), JournalEntryText.failed);
+        final saved = (await app.savedJournal(tester)).single;
+        final firstSave = journal.sent.last;
+        expect(saved.id, isNot('j1'));
+
+        journal.throwAfterStoring = false;
+        await openTab(tester, 'Today');
+        await tapVisible(tester, _row(saved.id));
+        await tapVisible(tester, entryDelete);
+        await tapVisible(tester, entryDelete);
+        expect(await app.savedJournal(tester), isEmpty);
+
+        await openTab(tester, 'Walk');
+        await tapVisible(tester, entrySave);
+        expect(journal.sent.last.id, firstSave.id);
+        expect(_message(tester), JournalEntryText.separate);
+        expect(_typed(tester), originalWords);
+        expect(await app.savedJournal(tester), isEmpty);
+
+        await tapVisible(tester, entrySave);
+        final replacement = (await app.savedJournal(tester)).single;
+        expect(replacement.text, originalWords);
+        expect(replacement.id, isNot(anyOf('j1', saved.id)));
+      },
+    );
 
     testWidgets('an entry deleted on the other tab that he had not changed '
         'here is simply gone', (tester) async {
