@@ -427,6 +427,39 @@ void main() {
       expect(hasKeyboard(tester), isTrue);
     });
 
+    testWidgets('a viewport shorter than the focused set box settles quickly', (
+      tester,
+    ) async {
+      await tapTheFirstBox(tester, size: _iphoneSe);
+      final middle = repsField(2, 0);
+      await showOnWorkoutPage(tester, middle);
+      await tester.tap(middle);
+      await tester.pumpAndSettle();
+      final input = tester.widget<EditableText>(
+        find.descendant(of: middle, matching: find.byType(EditableText)),
+      );
+      final fieldHeight = tester.getSize(middle).height;
+      tester.view.viewInsets = FakeViewPadding(
+        bottom: page(tester).height - fieldHeight / 2,
+      );
+
+      final offsets = <double>{};
+      for (var frame = 0; frame < 12; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (frame >= 6) offsets.add(position(tester).pixels);
+      }
+
+      expect(topScrolls(tester), isTrue);
+      expect(list(tester).height, inExclusiveRange(0, fieldHeight));
+      expect(offsets, hasLength(1));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      expect(input.focusNode.hasPrimaryFocus, isTrue);
+      tester.testTextInput.enterText('8');
+      await tester.pumpAndSettle();
+      expect(input.controller.text, '8');
+      expect(tester.takeException(), isNull);
+    });
+
     // The page knows how tall its top is only once it has laid it out at
     // this width and text size. Until then it draws the top as the start
     // of the list, which never overflows; where the list then has room,

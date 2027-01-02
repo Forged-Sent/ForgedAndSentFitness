@@ -1772,12 +1772,16 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
   /// The text field keeps its caret above the keyboard. After the workout
   /// viewport changes, also bring the whole number box into view.
-  void _showTheBoxHeTypesIn() {
+  void _showTheBoxHeTypesIn(double keyboardInset, double boxHeight) {
     final focus = FocusManager.instance.primaryFocus;
     var remaining = 300;
     int? expectedScroll;
     void reveal(Duration _) {
-      if (!mounted || !_onScreen || !_scroll.hasClients || remaining-- <= 0) {
+      if (!mounted ||
+          !_onScreen ||
+          !_scroll.hasClients ||
+          _keyboardInset != keyboardInset ||
+          remaining-- <= 0) {
         return;
       }
       final focused = focus?.context;
@@ -1793,10 +1797,24 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
         return false;
       });
       final box = field;
-      if (box is! RenderBox || !box.attached || !box.hasSize) return;
+      if (box is! RenderBox ||
+          !box.attached ||
+          !box.hasSize ||
+          box.size.isEmpty) {
+        return;
+      }
       final RenderObject? viewport = RenderAbstractViewport.maybeOf(box);
-      if (viewport is! RenderBox || !viewport.hasSize) return;
+      if (viewport is! RenderBox ||
+          !viewport.hasSize ||
+          viewport.size.isEmpty) {
+        return;
+      }
+      // If the box cannot fit, leave its caret to EditableText. Trying to
+      // show one edge would hide the other and keep the page scrolling.
+      final available = viewport.size.height;
+      if (available < boxHeight) return;
       final top = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
+      if (top.isFinite && available < box.size.height) return;
       final position = _scroll.position;
       final previous = position.pixels;
       // Flutter can scroll the caret before this callback runs. Keep that
@@ -1828,7 +1846,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
             alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
           ),
         );
-      } else if (top + box.size.height > viewport.size.height) {
+      } else if (top + box.size.height > available) {
         unawaited(
           position.ensureVisible(
             box,
@@ -2411,7 +2429,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
         if ((known && topScrolls && !_topScrolls) ||
             keyboardInset > _keyboardInset ||
             (keyboardInset > 0 && !known)) {
-          _showTheBoxHeTypesIn();
+          _showTheBoxHeTypesIn(keyboardInset, boxHeight);
         }
         _keyboardInset = keyboardInset;
         _topScrolls = topScrolls;
