@@ -1,0 +1,6 @@
+{
+  "row": "Journal never loses typing",
+  "change": "An open Journal entry with a temporary read error now offers Try again without leaving the editor. Its draft stays in memory for that store, hidden until the fresh read.",
+  "evidence": "JournalEntryPage in journal_entry_page.dart. journal_page_test.dart covers the original draft and tags, a newer revision, deletion, an old owner callback, a read without writes and large text.",
+  "next": "Check spoken feedback for a failed read and Try again on a phone."
+}

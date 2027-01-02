@@ -150,6 +150,8 @@ In Flutter so far: the app follows the phone's dark or light setting until he ch
 
 `mobile/test/app/goldens/` holds the Walk tab at 390×844, dark and light; since S2 that is the private journal with nothing written, and no image shows a tab that is still a placeholder. `mobile/test/features/journal/goldens/` holds the box under the reading, the journal with three entries, the empty journal and an open entry, each in dark and light. `mobile/test/features/today/goldens/` holds Today as it opens, Today's boxes with the devotional done, the Your two habits card, the reading as it opens, the end of the reading, a reading with the Sent tag (February 7) and a reading with the Spirit-led tag (January 3), each in dark and light. These 12 scenes account for 24 images. The two opening Today images retain their approved baseline. The other 22 await maintainer review, including both new `your_two` images and both redrawn `today_boxes` images, which now show the habits card below the boxes. They are compared on Windows only, because text is drawn slightly differently on each operating system. The `windows-goldens` CI job compares them when the change plan selects it.
 
+The Journal’s Answered view has a separate pair in `mobile/test/features/journal/goldens/` (`journal_answered_dark.png` and `journal_answered_light.png`). It is outside the twelve scenes listed above. Maintainer visual review is pending.
+
 How they were approved:
 
 - **S0, 2026-11-11:** the maintainer approved Walk beside the prototype.

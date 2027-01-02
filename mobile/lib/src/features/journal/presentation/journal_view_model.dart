@@ -27,6 +27,27 @@ final journalEntriesProvider = StreamProvider<List<JournalEntry>>((ref) {
   return store.journal.watchEntries(store.ownerId);
 }, retry: (retryCount, error) => null);
 
+/// Changes committed through this owner’s live journal repository.
+final _journalGenerationProvider = StreamProvider.autoDispose
+    .family<int, LocalStore>(
+      (ref, store) => store.journal.watchGeneration(store.ownerId),
+      retry: (_, _) => null,
+    );
+
+/// Reads from the store after the current generation, and never publishes a
+/// result if a newer committed generation has overtaken the read.
+final savedEntryProvider = StreamProvider.autoDispose
+    .family<({int generation, JournalEntry? entry}), String>((ref, entryId) {
+      final store = ref.watch(localStoreProvider);
+      final state = ref.watch(_journalGenerationProvider(store));
+      if (state.isLoading) return const Stream.empty();
+      if (state.hasError) return Stream.error(state.error!);
+      final generation = state.requireValue;
+      return Stream.fromFuture(store.journal.entry(store.ownerId, entryId))
+          .where((_) => generation == store.journal.generation(store.ownerId))
+          .map((entry) => (generation: generation, entry: entry));
+    }, retry: (_, _) => null);
+
 /// Whether the entry with this id is in his journal now. False also while
 /// the journal cannot be read: nothing then says that it is.
 ///

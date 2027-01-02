@@ -1,0 +1,6 @@
+{
+  "row": "S3 Workout logging",
+  "change": "Find set on the save-failure notice reveals and marks the first failed set field in workout order. The user still decides whether to re-enter the value. Saving it clears the marker. A rest timer failure never blocks Finish.",
+  "evidence": "workout_page_test.dart covers direct taps, a closing keyboard, warm-ups, supersets, previous sets, ticks, replacement stores and a held retry. No changes to persistence or scoring.",
+  "next": "Check the focus announcement on physical devices with TalkBack and VoiceOver."
+}

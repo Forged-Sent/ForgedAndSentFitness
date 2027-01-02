@@ -5,19 +5,14 @@ import '../../../design/fs_colors.dart';
 import '../../../design/fs_dialog.dart';
 import '../../../design/fs_typography_workout.dart';
 
-/// Shows the workout prayer and returns true if he tapped Amen.
+/// The prayer shown before a workout starts. The route returns true for
+/// Amen and false for Not now. The caller starts a workout only on true,
+/// so a route removed during a store change cannot start one.
 ///
 /// Decision Q11: the prayer stays in front of starting a workout, with a
 /// visible "Not now" that returns without starting. Android's back button
 /// does what "Not now" does; a tap outside the box does nothing.
-Future<bool> showWorkoutPrayer(BuildContext context, List<String> lines) async {
-  final amen = await showFsDialog<bool>(
-    context,
-    builder: (BuildContext context) => WorkoutPrayerDialog(lines: lines),
-  );
-  return amen ?? false;
-}
-
+///
 /// The prototype's `openWorkoutPrayer`, with the "Not now" button decision
 /// Q11 adds.
 ///

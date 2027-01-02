@@ -74,8 +74,11 @@ abstract final class ShellDestinations {
   /// The Walk tab. Since build step S2 it opens his private journal.
   static const String walkPath = '/walk';
 
-  /// A new journal entry.
+  /// Start from the Journal list under Today. Back returns to that list.
   static const String journalNewPath = '/today/journal/new';
+
+  /// The pen on Today goes straight to the editor. Back returns to Today.
+  static const String journalPenPath = '/today/journal-new';
 
   /// One journal entry, open to be changed.
   static String journalEntryPath(String entryId) =>
