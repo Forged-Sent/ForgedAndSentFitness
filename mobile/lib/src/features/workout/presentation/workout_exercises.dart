@@ -520,7 +520,10 @@ class _LiveExercise extends ConsumerWidget {
         if (note.hasError || storedOrder.hasError) ...<Widget>[
           const SizedBox(height: FsSpacing.card),
           Semantics(
+            container: true,
             liveRegion: true,
+            label: 'The lift note could not be loaded for ${exercise.name}.',
+            excludeSemantics: true,
             child: Text(
               'The lift note could not be loaded.',
               style: FsText.bodySmall.copyWith(color: colors.danger),
@@ -530,6 +533,7 @@ class _LiveExercise extends ConsumerWidget {
             alignment: Alignment.centerLeft,
             child: FsButton.mini(
               label: 'Retry note',
+              semanticLabel: 'Retry note for ${exercise.name}',
               onPressed: closed
                   ? null
                   : () {

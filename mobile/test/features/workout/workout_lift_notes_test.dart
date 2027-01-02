@@ -114,6 +114,18 @@ class _RefusingNotes extends TestWorkoutRepository {
   }
 }
 
+class _FailingOrderNotes extends TestWorkoutRepository {
+  _FailingOrderNotes(super.days);
+
+  bool failOrderReads = true;
+
+  @override
+  Future<int?> readLiftNoteOrder(String ownerId, String sessionId) async {
+    if (failOrderReads) throw const LiftNoteStoreFailure();
+    return super.readLiftNoteOrder(ownerId, sessionId);
+  }
+}
+
 /// Stores the note and then, while [loseReply] is set, reports a failure.
 class _LostReplyNotes extends TestWorkoutRepository {
   _LostReplyNotes(super.days);
@@ -1522,6 +1534,55 @@ void main() {
     expect(saved?.body.value, text);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'each failed lift note load names its lift and retry restores it',
+    (tester) async {
+      final days = TestDayRepository();
+      final workouts = _FailingOrderNotes(days);
+      final base = testStore(days: days);
+      final semantics = tester.ensureSemantics();
+      try {
+        await pumpApp(
+          tester,
+          store: LocalStore(
+            ownerId: base.ownerId,
+            days: days,
+            journal: base.journal,
+            settings: base.settings,
+            workouts: workouts,
+            close: base.close,
+          ),
+          clock: TestClock(liftingEvening),
+        );
+        await openTodaysWorkout(tester);
+        await startWorkout(tester);
+        await showOnWorkoutPage(
+          tester,
+          find.text('The lift note could not be loaded.').first,
+        );
+        const name = 'Barbell Back Squat';
+        const errorLabel = 'The lift note could not be loaded for $name.';
+        const retryLabel = 'Retry note for $name';
+        expect(find.bySemanticsLabel(errorLabel), findsOneWidget);
+        await showOnWorkoutPage(tester, find.text('RETRY NOTE').first);
+        expect(find.bySemanticsLabel(retryLabel), findsOneWidget);
+        expect(find.text('The lift note could not be loaded.'), findsWidgets);
+        expect(_noteButton(0), findsNothing);
+        expect(tester.takeException(), isNull);
+
+        workouts.failOrderReads = false;
+        await tapVisible(tester, find.bySemanticsLabel(retryLabel));
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel(errorLabel), findsNothing);
+        expect(find.bySemanticsLabel(retryLabel), findsNothing);
+        expect(_noteButton(0), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      } finally {
+        semantics.dispose();
+      }
+    },
+  );
 
   testWidgets('retrying a stored lift note whose reply was lost repeats the '
       'change and overwrites nothing', (tester) async {
