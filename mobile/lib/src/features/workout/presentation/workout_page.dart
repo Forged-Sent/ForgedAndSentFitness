@@ -99,12 +99,19 @@ String _restChange(SessionExercise exercise) => 'rest:${exercise.id}';
 /// The rows of "Go to lift" under an optional search by name or by exact
 /// lift number. What is typed lives only as long as the dialog does.
 class _LiftSearch extends StatefulWidget {
-  const _LiftSearch({required this.lifts, required this.rowBuilder});
+  const _LiftSearch({
+    required this.lifts,
+    required this.canInteract,
+    required this.canSelect,
+    required this.rowBuilder,
+  });
 
   final List<SessionExercise> lifts;
+  final bool Function() canInteract;
+  final bool Function(String id, bool unfinishedOnly) canSelect;
 
   /// The row of the lift at this index of [lifts], filtered or not.
-  final Widget Function(int index) rowBuilder;
+  final Widget Function(int index, bool Function() stillVisible) rowBuilder;
 
   @override
   State<_LiftSearch> createState() => _LiftSearchState();
@@ -112,6 +119,35 @@ class _LiftSearch extends StatefulWidget {
 
 class _LiftSearchState extends State<_LiftSearch> {
   final TextEditingController _search = TextEditingController();
+  bool _unfinishedOnly = false;
+
+  bool get _active =>
+      mounted &&
+      ModalRoute.isCurrentOf(context) == true &&
+      widget.canInteract();
+
+  bool _matches(SessionExercise lift, int index) {
+    final query = _search.text.trim().toLowerCase();
+    final searched =
+        query.isEmpty ||
+        query == '${index + 1}' ||
+        lift.name.toLowerCase().contains(query);
+    return searched &&
+        (!_unfinishedOnly || lift.sets.any((set) => !lift.isLogged(set)));
+  }
+
+  bool _canSelect(String id) {
+    if (!_active) return false;
+    final index = widget.lifts.indexWhere((lift) => lift.id == id);
+    return index >= 0 &&
+        _matches(widget.lifts[index], index) &&
+        widget.canSelect(id, _unfinishedOnly);
+  }
+
+  Widget _row(int index) {
+    final id = widget.lifts[index].id;
+    return widget.rowBuilder(index, () => _canSelect(id));
+  }
 
   @override
   void dispose() {
@@ -126,10 +162,7 @@ class _LiftSearchState extends State<_LiftSearch> {
     final query = _search.text.trim().toLowerCase();
     final matches = <int>[
       for (var i = 0; i < widget.lifts.length; i++)
-        if (query.isEmpty ||
-            query == '${i + 1}' ||
-            widget.lifts[i].name.toLowerCase().contains(query))
-          i,
+        if (_matches(widget.lifts[i], i)) i,
     ];
     OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(FsRadius.base),
@@ -164,9 +197,30 @@ class _LiftSearchState extends State<_LiftSearch> {
                   enabledBorder: border(colors.hairline, 1),
                   focusedBorder: border(colors.accent, 2),
                 ),
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) {
+                  if (_active) setState(() {});
+                },
               ),
             ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FilterChip(
+            key: const ValueKey<String>('fs-lift-unfinished'),
+            label: Text(
+              'Unfinished only',
+              style: _unfinishedOnly
+                  ? style.copyWith(color: colors.onAccent)
+                  : style,
+            ),
+            selectedColor: colors.accent,
+            checkmarkColor: colors.onAccent,
+            selected: _unfinishedOnly,
+            onSelected: (value) {
+              if (_active) setState(() => _unfinishedOnly = value);
+            },
           ),
         ),
         if (_search.text.isNotEmpty)
@@ -175,19 +229,28 @@ class _LiftSearchState extends State<_LiftSearch> {
             child: FsButton.ghost(
               key: const ValueKey<String>('fs-lift-search-clear'),
               label: 'Clear search',
-              onPressed: () => setState(_search.clear),
+              onPressed: () {
+                if (_active) setState(_search.clear);
+              },
             ),
           ),
         const SizedBox(height: 8),
-        if (matches.isEmpty && query.isNotEmpty)
+        if (matches.isEmpty && (query.isNotEmpty || _unfinishedOnly))
           Semantics(
             liveRegion: true,
             child: Text(
-              'No lifts match. Clear the search to see every lift.',
+              _unfinishedOnly
+                  ? query.isEmpty
+                        ? 'All lifts are logged.'
+                        : 'No unfinished lifts match. Clear the search or show all lifts.'
+                  : 'No lifts match. Clear the search to see every lift.',
               style: style,
             ),
           ),
-        for (final i in matches) widget.rowBuilder(i),
+        for (final i in matches) ...[
+          if (i != matches.first) const SizedBox(height: 6),
+          _row(i),
+        ],
       ],
     );
   }
@@ -717,27 +780,56 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
                     ),
                     _LiftSearch(
                       lifts: lifts,
-                      rowBuilder: (i) => FsChevronRow(
+                      canInteract: () =>
+                          _pickingLift &&
+                          _canJump(session) &&
+                          TickerMode.valuesOf(this.context).enabled,
+                      canSelect: (id, unfinishedOnly) {
+                        if (!_pickingLift ||
+                            !_canJump(session) ||
+                            !TickerMode.valuesOf(this.context).enabled)
+                          return false;
+                        final latest = _orderSession;
+                        if (latest == null || latest.id != session.id)
+                          return false;
+                        for (final lift in latest.exercises) {
+                          if (lift.id == id) {
+                            return !unfinishedOnly ||
+                                lift.sets.any((set) => !lift.isLogged(set));
+                          }
+                        }
+                        return false;
+                      },
+                      rowBuilder: (i, stillVisible) => FsChevronRow(
                         key: ValueKey('fs-jump-lift-${lifts[i].id}'),
                         title: lifts[i].name,
-                        subtitle: 'Lift ${i + 1} of ${lifts.length}',
+                        subtitle:
+                            'Lift ${i + 1} of ${lifts.length} · '
+                            '${lifts[i].sets.where((set) => !lifts[i].isLogged(set)).length} of '
+                            '${lifts[i].sets.length} ${lifts[i].sets.length == 1 ? 'set' : 'sets'} unlogged',
                         mark: FsRowMark.chevron,
-                        onTap: () => answer(
-                          _WorkoutTarget(
-                            lifts[i].id,
-                            destination: _Destination.lift,
-                          ),
-                        ),
+                        onTap: () {
+                          if (!stillVisible()) return;
+                          answer(
+                            _WorkoutTarget(
+                              lifts[i].id,
+                              destination: _Destination.lift,
+                            ),
+                          );
+                        },
                         action: _canFindRest(lifts[i])
                             ? _FindRest(
                                 exercise: lifts[i],
                                 number: i + 1,
-                                onPressed: () => answer(
-                                  _WorkoutTarget(
-                                    lifts[i].id,
-                                    destination: _Destination.rest,
-                                  ),
-                                ),
+                                onPressed: () {
+                                  if (!stillVisible()) return;
+                                  answer(
+                                    _WorkoutTarget(
+                                      lifts[i].id,
+                                      destination: _Destination.rest,
+                                    ),
+                                  );
+                                },
                               )
                             : null,
                       ),
