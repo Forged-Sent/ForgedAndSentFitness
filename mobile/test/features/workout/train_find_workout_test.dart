@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/app/shell_destinations.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
@@ -12,6 +13,7 @@ import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/train_view_model.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 
 import '../../support/event_ids.dart';
@@ -266,6 +268,46 @@ void main() {
     expect(_result('e'), findsOneWidget);
     await _expectNothingOpens(tester, stale);
   });
+
+  testWidgets(
+    'a choice from old rows is inert when the model updates before the frame',
+    (tester) async {
+      final store = await _store(tester, _history());
+      await _launch(tester, store);
+      await _search(tester, 'ridge');
+      final stale = _tapOf(tester, 'a');
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TrainPage)),
+      );
+      var calledBeforeFrame = false;
+      final subscription = container.listen(trainViewModelProvider, (_, next) {
+        if (calledBeforeFrame ||
+            !(next.value?.earlier
+                    .expand((day) => day.sessions)
+                    .any((session) => session.id == 'e') ??
+                false))
+          return;
+        expect(_result('e'), findsNothing);
+        calledBeforeFrame = true;
+        stale();
+      });
+      addTearDown(subscription.close);
+      await tester.runAsync(
+        () => store.workouts.storeOtherWorkout(
+          _workout('e', 'Synthetic Ridge Row', DateTime(2025, 5, 5, 6)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(calledBeforeFrame, isTrue);
+      expect(find.byType(WorkoutPage), findsNothing);
+      expect(_result('e'), findsOneWidget);
+      await tapVisible(tester, _result('a'));
+      expect(
+        tester.widget<WorkoutPage>(find.byType(WorkoutPage)).sessionId,
+        'a',
+      );
+    },
+  );
 
   for (final opening in [true, false]) {
     testWidgets(

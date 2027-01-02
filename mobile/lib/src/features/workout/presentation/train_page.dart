@@ -1026,6 +1026,18 @@ class _OtherDaysCardState extends ConsumerState<_OtherDaysCard> {
     finder.focus.requestFocus();
   }
 
+  static List<Object> _rowSignatures(List<TrainDay> days) => <Object>[
+    for (final day in days)
+      for (final session in day.sessions)
+        (
+          day.date,
+          session.id,
+          session.title,
+          session.startedAtWallClock,
+          session.finished,
+        ),
+  ];
+
   void _openFound(
     LocalStore store,
     _Finder finder,
@@ -1043,6 +1055,7 @@ class _OtherDaysCardState extends ConsumerState<_OtherDaysCard> {
     final current = ref.read(trainViewModelProvider).value;
     if (current == null ||
         !identical(current.store, store) ||
+        !listEquals(_rows, _rowSignatures(current.earlier)) ||
         !current.earlier.any(
           (row) =>
               row.date == day &&
@@ -1226,17 +1239,7 @@ class _OtherDaysCardState extends ConsumerState<_OtherDaysCard> {
     if (!identical(store, _owner) || !_finderActive(store) || !findable) {
       _retireFinder();
     }
-    final rows = <Object>[
-      for (final day in days)
-        for (final session in day.sessions)
-          (
-            day.date,
-            session.id,
-            session.title,
-            session.startedAtWallClock,
-            session.finished,
-          ),
-    ];
+    final rows = _rowSignatures(days);
     if (!listEquals(rows, _rows)) {
       _rows = rows;
       // Choices offered from the old rows open nothing.
