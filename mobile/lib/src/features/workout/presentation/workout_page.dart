@@ -159,6 +159,16 @@ class _LiftSearchState extends State<_LiftSearch> {
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
     final style = FsText.bodySmall.copyWith(color: colors.text);
+    // The chip's built-in check takes the label's full height as its width.
+    // With wrapped text that leaves too little room for the words.
+    final large = MediaQuery.textScalerOf(context).scale(10) > 13;
+    final label = Text(
+      'Unfinished only',
+      softWrap: true,
+      maxLines: 3,
+      overflow: TextOverflow.clip,
+      style: _unfinishedOnly ? style.copyWith(color: colors.onAccent) : style,
+    );
     final query = _search.text.trim().toLowerCase();
     final matches = <int>[
       for (var i = 0; i < widget.lifts.length; i++)
@@ -209,12 +219,17 @@ class _LiftSearchState extends State<_LiftSearch> {
           alignment: AlignmentDirectional.centerStart,
           child: FilterChip(
             key: const ValueKey<String>('fs-lift-unfinished'),
-            label: Text(
-              'Unfinished only',
-              style: _unfinishedOnly
-                  ? style.copyWith(color: colors.onAccent)
-                  : style,
-            ),
+            showCheckmark: !large,
+            label: large && _unfinishedOnly
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FsCheckMark(color: colors.onAccent, size: 20),
+                      const SizedBox(width: 4),
+                      Flexible(child: label),
+                    ],
+                  )
+                : label,
             selectedColor: colors.accent,
             checkmarkColor: colors.onAccent,
             selected: _unfinishedOnly,
@@ -715,9 +730,31 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     if (_pickingLift || !_onScreen || !_canJump(session)) return;
     _pickingLift = true;
     _cancelReveal();
-    FocusManager.instance.primaryFocus?.unfocus();
+    // Dismiss a set's keyboard while keeping a keyboard-focused Go to lift
+    // button available for the navigator to restore on Cancel or Back.
+    if (_typing) FocusManager.instance.primaryFocus?.unfocus();
     final store = widget.store;
     final provider = workoutViewModelProvider(_key);
+    // New controls such as Clear search belong before the results, even if
+    // their focus nodes were created later.
+    final traversal = ReadingOrderTraversalPolicy(
+      requestFocusCallback:
+          (node, {alignmentPolicy, alignment, duration, curve}) {
+            final target = node.context;
+            if (target == null) return;
+            node.requestFocus();
+            // Search results can move either way. On a wrap the next control
+            // is at the opposite end of the dialog from the direction of Tab.
+            Scrollable.ensureVisible(
+              target,
+              alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+            );
+            Scrollable.ensureVisible(
+              target,
+              alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            );
+          },
+    );
     int? selectedAt;
     final target = await showFsDialog<_WorkoutTarget>(
       context,
@@ -763,7 +800,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
             builder: (context, _) {
               final lifts = _writes.inOrderAsked(current!).exercises;
               // The dialog scrolls in the room the search keyboard leaves.
-              return Padding(
+              final content = Padding(
                 padding: EdgeInsets.only(
                   bottom: MediaQuery.viewInsetsOf(dialog).bottom,
                 ),
@@ -787,11 +824,13 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
                       canSelect: (id, unfinishedOnly) {
                         if (!_pickingLift ||
                             !_canJump(session) ||
-                            !TickerMode.valuesOf(this.context).enabled)
+                            !TickerMode.valuesOf(this.context).enabled) {
                           return false;
+                        }
                         final latest = _orderSession;
-                        if (latest == null || latest.id != session.id)
+                        if (latest == null || latest.id != session.id) {
                           return false;
+                        }
                         for (final lift in latest.exercises) {
                           if (lift.id == id) {
                             return !unfinishedOnly ||
@@ -835,6 +874,15 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
                       ),
                     ),
                   ],
+                ),
+              );
+              return FocusTraversalGroup(
+                policy: traversal,
+                child: Focus(
+                  autofocus: true,
+                  skipTraversal: true,
+                  includeSemantics: false,
+                  child: content,
                 ),
               );
             },

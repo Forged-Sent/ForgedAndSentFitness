@@ -1,9 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/shell_destinations.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
 import 'package:forged_and_sent/src/design/fs_dialog.dart';
 import 'package:forged_and_sent/src/features/workout/domain/prescription.dart';
@@ -18,6 +20,57 @@ final _filter = find.byKey(const ValueKey<String>('fs-lift-unfinished'));
 final _go = find.byKey(const ValueKey<String>('fs-go-to-lift'));
 final _search = find.byKey(const ValueKey<String>('fs-lift-search'));
 Finder _row(String id) => find.byKey(ValueKey<String>('fs-jump-lift-$id'));
+
+Future<void> _key(WidgetTester tester, LogicalKeyboardKey key) async {
+  await tester.sendKeyEvent(key);
+  await tester.pumpAndSettle();
+}
+
+FocusNode _focus(WidgetTester tester, Finder control) {
+  if (control == _search) {
+    return tester
+        .widget<EditableText>(
+          find.descendant(of: control, matching: find.byType(EditableText)),
+        )
+        .focusNode;
+  }
+  return Focus.of(
+    tester.element(
+      find.descendant(of: control, matching: find.byType(Text)).first,
+    ),
+  );
+}
+
+Future<void> _openByKeyboard(WidgetTester tester) async {
+  await tester.ensureVisible(_go);
+  await tester.pumpAndSettle();
+  _focus(tester, _go).requestFocus();
+  await tester.pumpAndSettle();
+  expect(_focus(tester, _go).hasPrimaryFocus, isTrue);
+  await _key(tester, LogicalKeyboardKey.enter);
+  expect(find.byType(FsDialog), findsOneWidget);
+}
+
+final _cancel = find.widgetWithText(FsButton, 'CANCEL');
+
+Future<void> _tabTo(
+  WidgetTester tester,
+  Finder control, {
+  bool reverse = false,
+}) async {
+  if (reverse) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+  try {
+    await _key(tester, LogicalKeyboardKey.tab);
+    expect(
+      _focus(tester, control).hasPrimaryFocus,
+      isTrue,
+      reason: control.toString(),
+    );
+    expect(control.hitTestable(), findsOneWidget);
+  } finally {
+    if (reverse) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+  }
+}
 
 Future<void> _seed(WidgetTester tester, AppHarness app) async {
   final weighted =
@@ -97,6 +150,158 @@ Future<void> _seed(WidgetTester tester, AppHarness app) async {
 
 void main() {
   setUpAll(loadAppFonts);
+
+  for (final back in [false, true]) {
+    testWidgets('lift picker keyboard returns focus after '
+        '${back ? "Back" : "Cancel"} without moving the workout', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await _seed(tester, app);
+      await openTodaysWorkout(tester);
+      final position = tester
+          .state<ScrollableState>(workoutScrollable)
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final before = position.pixels;
+      await _openByKeyboard(tester);
+      await _tabTo(tester, _cancel);
+      await _tabTo(tester, _search);
+      await tester.enterText(_search, 'Bench');
+      await tester.pumpAndSettle();
+      if (back) {
+        await systemBack(tester);
+      } else {
+        await _tabTo(tester, _cancel, reverse: true);
+        await _key(tester, LogicalKeyboardKey.enter);
+      }
+      expect(find.byType(FsDialog), findsNothing);
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(_focus(tester, _go).hasPrimaryFocus, isTrue);
+      expect(position.pixels, before);
+    });
+  }
+
+  for (final selected in [false, true]) {
+    testWidgets('unfinished label wraps fully at 3.12× (selected: $selected)', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await _seed(tester, app);
+      await openTodaysWorkout(tester);
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+      await tester.pumpAndSettle();
+      await tapVisible(tester, _go);
+      if (selected) await tapVisible(tester, _filter);
+      await tester.ensureVisible(_filter);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilterChip>(_filter).selected, selected);
+      final label = find.text('Unfinished only');
+      final paragraph = paragraphOf(tester, label);
+      expect(paragraph.didExceedMaxLines, isFalse);
+      final lines = linesOf(tester, label);
+      expect(lines.join().replaceAll(' ', ''), 'Unfinishedonly');
+      final bounds = (Offset.zero & paragraph.size).inflate(1);
+      final chip = tester.getRect(_filter).inflate(1);
+      for (final box in paragraph.getBoxesForSelection(
+        const TextSelection(
+          baseOffset: 0,
+          extentOffset: 'Unfinished only'.length,
+        ),
+      )) {
+        final rect = box.toRect();
+        for (final corner in [rect.topLeft, rect.bottomRight]) {
+          expect(
+            bounds.contains(corner),
+            isTrue,
+            reason: 'Clipped line $rect in $bounds',
+          );
+          expect(
+            chip.contains(paragraph.localToGlobal(corner)),
+            isTrue,
+            reason: 'Line outside chip',
+          );
+        }
+      }
+      expect(lines.length, greaterThan(1));
+    });
+  }
+
+  testWidgets(
+    'lift picker keyboard wraps visibly through filtered results at 3.12×',
+    (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await _seed(tester, app);
+      await openTodaysWorkout(tester);
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+      await tester.pumpAndSettle();
+      await _openByKeyboard(tester);
+      expect(_row('tick').hitTestable(), findsNothing);
+      await _tabTo(tester, _cancel);
+      await _tabTo(tester, _search);
+      await _tabTo(tester, _filter);
+      await _key(tester, LogicalKeyboardKey.enter);
+      expect(tester.widget<FilterChip>(_filter).selected, isTrue);
+      for (final item in [_row('partial'), _row('tick'), _cancel]) {
+        await _tabTo(tester, item);
+      }
+      for (final item in [
+        _row('tick'),
+        _row('partial'),
+        _filter,
+        _search,
+        _cancel,
+        _row('tick'),
+      ]) {
+        await _tabTo(tester, item, reverse: true);
+      }
+      await _tabTo(tester, _cancel);
+      await _tabTo(tester, _search);
+      await tester.enterText(_search, '2');
+      await tester.pumpAndSettle();
+      expect(_row('tick'), findsNothing);
+      await _tabTo(tester, _filter);
+      await _tabTo(
+        tester,
+        find.byKey(const ValueKey<String>('fs-lift-search-clear')),
+      );
+      await _tabTo(tester, _row('partial'));
+      await _tabTo(tester, _cancel);
+      await _tabTo(tester, _row('partial'), reverse: true);
+      await _key(tester, LogicalKeyboardKey.enter);
+      expect(find.byType(FsDialog), findsNothing);
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'Selected lift heading',
+      );
+      expect(tester.testTextInput.isVisible, isFalse);
+    },
+  );
+
+  testWidgets('lift picker keyboard stays closed after a pending set edit', (
+    tester,
+  ) async {
+    final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+    await _seed(tester, app);
+    await openTodaysWorkout(tester);
+    final workouts = app.store.workouts as TestWorkoutRepository;
+    workouts.hold();
+    await typeNumber(tester, weightField(0, 0), '115');
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tapVisible(tester, _go);
+    await tapVisible(tester, _cancel);
+    expect(tester.testTextInput.isVisible, isFalse);
+    workouts.release();
+    await tester.pumpAndSettle();
+    final saved = (await app.savedSession(
+      tester,
+      const LocalDate(2026, 11, 9),
+    ))!;
+    expect(saved.exercises.first.sets.single.weightLb, 115);
+  });
 
   for (final mode in [ThemeMode.dark, ThemeMode.light]) {
     testWidgets('unfinished list appearance in ${mode.name}', (tester) async {
