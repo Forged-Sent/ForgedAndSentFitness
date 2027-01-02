@@ -1361,8 +1361,24 @@ void main() {
     expect(container.read(workoutPlanProvider).hasError, isTrue);
     await _openSheet(tester);
     expect(_sheet, findsNothing);
-    await showOnWorkoutPage(tester, _saveFailed);
-    expect(_saveFailed, findsOneWidget);
+    final error = find.text(
+      'The exercise list could not be loaded. Try again.',
+    );
+    final dismiss = _key('fs-dismiss-exercise-list-error');
+    await showOnWorkoutPage(tester, error);
+    expect(error, findsOneWidget);
+    expect(_saveFailed, findsNothing);
+    await tapVisible(tester, dismiss);
+    expect(error, findsNothing);
+    expect(_saveFailed, findsNothing);
+    await _openSheet(tester);
+    expect(error, findsOneWidget);
+    (app.store.workouts as _FailingPlanRepository).failPlanReads = false;
+    container.invalidate(workoutPlanProvider);
+    await tester.pumpAndSettle();
+    await _openSheet(tester);
+    expect(_sheet, findsOneWidget);
+    expect(error, findsNothing);
   });
 
   test(

@@ -96,9 +96,6 @@ const String writeAboutWorkout = 'Write about this workout';
 const String _startChange = 'start';
 const String _finishChange = finishChange;
 
-/// Opening the list he adds an exercise from. The add itself is not one:
-/// its sheet stays open until it is stored, and says so if it is not.
-const String _listChange = 'exercise-list';
 String _repsChange(SessionSet set) => SetChange.reps(set.id);
 String _weightChange(SessionSet set) => SetChange.weight(set.id);
 String _tickChange(SessionSet set) => SetChange.tick(set.id);
@@ -950,6 +947,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// The workout the page showed is gone, and everything the page knew of it
   /// goes with it: another takes its place with nothing of it to say.
   void _releaseSession() {
+    _listFailure = null;
     _retireLiftPicker();
     _shown = null;
     _drawn = null;
@@ -1622,6 +1620,9 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
   Object? _pendingPicker;
 
+  // A failed lookup is independent of any unsaved workout edits.
+  Object? _listFailure;
+
   bool _canChangeExercises(WorkoutSession session) =>
       mounted &&
       TickerMode.valuesOf(context).enabled &&
@@ -1663,7 +1664,10 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     FocusManager.instance.primaryFocus?.unfocus();
     // Finish waits too: the sheet is over the page, and what he adds there
     // belongs to the workout before it is locked.
-    setState(() => _busy = true);
+    setState(() {
+      _listFailure = null;
+      _busy = true;
+    });
     try {
       final model = _model;
       List<ExerciseChoice>? choices;
@@ -1671,17 +1675,13 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
         choices = await model.exercisesToAdd(session);
       } catch (_) {
         if (!session.isOwn) {
-          if (current()) {
-            setState(() => _mark(_listChange, saved: false));
-            _toTop();
-          }
+          if (current()) setState(() => _listFailure = request);
           return;
         }
       }
       if (!mounted || !current()) return;
       opened = true;
       _pendingPicker = null;
-      setState(() => _mark(_listChange, saved: true));
       await showAddExerciseSheet(
         context,
         store: owner,
@@ -2676,6 +2676,35 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
             key: ValueKey<String>('fs-workout-row-add-exercise-gap'),
             height: 4,
           ),
+          if (_listFailure case final failure?)
+            Semantics(
+              key: const ValueKey<String>('fs-workout-row-exercise-list-error'),
+              liveRegion: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'The exercise list could not be loaded. Try again.',
+                    style: FsText.bodySmall.copyWith(
+                      color: FsColors.of(context).danger,
+                    ),
+                  ),
+                  FsButton.mini(
+                    key: const ValueKey<String>(
+                      'fs-dismiss-exercise-list-error',
+                    ),
+                    label: 'Dismiss',
+                    onPressed: () {
+                      if (_ownsStore &&
+                          identical(_listFailure, failure) &&
+                          _canChangeExercises(session)) {
+                        setState(() => _listFailure = null);
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
           _Closed(
             key: const ValueKey<String>('fs-workout-row-add-exercise'),
             closed: _boxesClosed(session),
