@@ -21,6 +21,7 @@ import 'package:forged_and_sent/src/features/workout/presentation/workout_page.d
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
 import 'workout_repository_contract.dart' show AskedOfAWeek, newSession;
 
@@ -186,6 +187,40 @@ void main() {
   setUpAll(loadAppFonts);
 
   group('the card', () {
+    testWidgets('a newer personal workout leaves Finish now and Discard '
+        'on the planned workout until it is gone', (tester) async {
+      final app = await _withMondayLeftOpen(tester);
+      await tester.runAsync(
+        () => app.store.workouts.startSession(
+          NewSession.own(
+            id: 'garage',
+            ownerId: app.ownerId,
+            name: 'Garage session',
+            startedAt: liftingEvening.add(const Duration(minutes: 15)),
+            finishEventId: eid('garage-finish'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<FsChevronRow>(_card).title,
+        'Full Body A: Back Squat',
+      );
+      expect(_finishNow, findsOneWidget);
+      expect(find.byKey(const ValueKey('fs-own-garage')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('fs-own-discard-garage')),
+        findsOneWidget,
+      );
+      await tapVisible(tester, _discard);
+      expect(find.textContaining('Back Squat, started on'), findsOneWidget);
+      await tapVisible(tester, _confirm);
+      expect(await app.savedSession(tester, _monday), isNull);
+      expect(tester.widget<FsChevronRow>(_card).title, 'Garage session');
+      expect(find.text('Garage session'), findsOneWidget);
+      expect(_finishNow, findsOneWidget);
+    });
+
     testWidgets('has "Finish now" and "Discard" under the way back into the '
         'workout, and a screen reader hears what each does', (tester) async {
       final handle = tester.ensureSemantics();
@@ -256,6 +291,86 @@ void main() {
   });
 
   group('Discard', () {
+    for (final carried in [true, false]) {
+      testWidgets('a store change hides the ${carried ? "carried" : "listed"} '
+          'personal discard dialog and cached Train titles', (tester) async {
+        final store = testStore();
+        final clock = TestClock(_tuesdayMorning);
+        await tester.runAsync(() async {
+          for (final (id, start) in [
+            ('old', liftingEvening.subtract(const Duration(days: 7))),
+            ('week', liftingEvening),
+            ('card', liftingEvening.add(const Duration(minutes: 15))),
+            ('list', _tuesdayMorning),
+          ]) {
+            await store.workouts.startSession(
+              NewSession.own(
+                id: id,
+                ownerId: store.ownerId,
+                name: 'Private $id',
+                startedAt: start,
+                finishEventId: eid('$id-finish'),
+              ),
+            );
+            if (id == 'old' || id == 'week') {
+              await store.workouts.finishSession(
+                id,
+                start.add(const Duration(minutes: 5)),
+              );
+            }
+          }
+        });
+        await pumpApp(tester, store: store, clock: clock);
+        await openTab(tester, 'Train');
+        for (final id in ['old', 'week', 'card', 'list']) {
+          expect(find.text('Private $id'), findsOneWidget);
+        }
+        final id = carried ? 'card' : 'list';
+        await tapVisible(
+          tester,
+          carried
+              ? _discard
+              : find.byKey(const ValueKey('fs-own-discard-list')),
+        );
+        expect(find.textContaining('Private $id, started on'), findsOneWidget);
+        unawaited(
+          showDialog<void>(
+            context: tester.element(_confirm),
+            builder: (_) => const AlertDialog(title: Text('Covering dialog')),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Even a replacement with the same local owner id has its own data.
+        final next = testStore();
+        final workouts = next.workouts as TestWorkoutRepository;
+        workouts.holdSessions();
+        addTearDown(workouts.releaseSessions);
+        await pumpApp(tester, store: next, clock: clock);
+        expect(find.text('Covering dialog'), findsOneWidget);
+        expect(
+          find.textContaining('Private ', skipOffstage: false),
+          findsNothing,
+        );
+        Navigator.of(tester.element(find.text('Covering dialog'))).pop();
+        await tester.pumpAndSettle();
+        expect(_confirm, findsNothing);
+        expect(find.text('Loading your plan…'), findsOneWidget);
+        workouts.failSessionsOnRefresh = true;
+        workouts.releaseSessions();
+        await tester.pumpAndSettle();
+        expect(find.text('Your plan could not be loaded.'), findsOneWidget);
+        expect(
+          find.textContaining('Private ', skipOffstage: false),
+          findsNothing,
+        );
+        expect(
+          await tester.runAsync(() => store.workouts.readSessionById(id)),
+          isNotNull,
+        );
+      });
+    }
+
     testWidgets('asks first; "Keep it" and Android back keep the workout', (
       tester,
     ) async {

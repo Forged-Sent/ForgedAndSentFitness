@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app/local_store.dart';
 import '../../../design/fs_button.dart';
 import '../../../design/fs_chevron_row.dart';
 import '../../../design/fs_colors.dart';
@@ -12,6 +13,7 @@ import '../../../design/fs_typography_workout.dart';
 import '../domain/exercise_choice.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_session.dart';
+import 'store_bound_workout_route.dart';
 import 'workout_view_model.dart' show ExerciseAdd, ownNameTooLongNotice;
 
 /// What the sheet says until the app can check an exercise against what he
@@ -46,16 +48,37 @@ typedef AddExercise =
 /// once the exercise is stored.
 Future<void> showAddExerciseSheet(
   BuildContext context, {
+  required LocalStore store,
   required List<ExerciseChoice>? choices,
   required AddExercise onAdd,
   Set<String>? privateIds,
 }) => Navigator.of(context, rootNavigator: true).push<void>(
   MaterialPageRoute<void>(
     fullscreenDialog: true,
-    builder: (BuildContext context) => AddExerciseSheet(
-      choices: choices,
-      onAdd: onAdd,
-      privateIds: privateIds,
+    builder: (BuildContext context) => StoreBoundWorkoutRoute(
+      store: store,
+      child: AddExerciseSheet(
+        choices: choices,
+        onAdd:
+            ({
+              required choice,
+              required sets,
+              required reps,
+              required restSeconds,
+            }) async {
+              if (!context.mounted ||
+                  ModalRoute.of(context)?.isCurrent != true) {
+                return ExerciseAdd.refused;
+              }
+              return onAdd(
+                choice: choice,
+                sets: sets,
+                reps: reps,
+                restSeconds: restSeconds,
+              );
+            },
+        privateIds: privateIds,
+      ),
     ),
   ),
 );
@@ -96,8 +119,8 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
   /// The exercise he picked, or null while the list is open.
   ExerciseChoice? _picked;
 
-  /// The movement the three numbers below were last set for.
-  String? _last;
+  /// The choice whose form he just left, including its load mode.
+  ExerciseChoice? _last;
 
   // The prototype's starting values.
   int? _sets = 3;
@@ -133,12 +156,11 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
     setState(() {
       // Another exercise starts from the same numbers as the first one did;
       // the one he comes back to keeps what he set for it.
-      if (_last != choice.movementId) {
+      if (_last?.movementId != choice.movementId) {
         _sets = 3;
         _reps = 10;
         _rest = defaultRestSeconds;
       }
-      _last = choice.movementId;
       _picked = choice;
       _notice = null;
       _checked = false;
@@ -151,6 +173,7 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
     _list.dispose();
     _list = ScrollController(initialScrollOffset: _listOffset);
     setState(() {
+      _last = _picked;
       _picked = null;
       _notice = null;
     });
@@ -158,7 +181,12 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
 
   Future<void> _add() async {
     final picked = _picked;
-    if (_busy || picked == null) return;
+    if (!mounted ||
+        _busy ||
+        picked == null ||
+        ModalRoute.of(context)?.isCurrent == false) {
+      return;
+    }
     FocusManager.instance.primaryFocus?.unfocus();
     if (!_setsOk || !_repsOk || !_restOk) {
       setState(() {
@@ -185,7 +213,12 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
     }
     if (!mounted) return;
     if (outcome == ExerciseAdd.added) {
-      Navigator.of(context).pop();
+      final route = ModalRoute.of(context);
+      if (route?.isCurrent == true) {
+        Navigator.of(context).pop();
+      } else if (route != null && route.isActive) {
+        route.navigator?.removeRoute(route);
+      }
       return;
     }
     setState(() {
@@ -274,7 +307,9 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
             movementId: customId,
             name: name,
             detail: 'Private exercise',
-            weightMode: WeightMode.required,
+            weightMode: _last?.movementId == customId
+                ? _last!.weightMode
+                : WeightMode.required,
             inWorkout: ids.contains(customId),
           )
         : null;

@@ -338,13 +338,16 @@ class WorkoutKey {
   int get hashCode => Object.hash(day, sessionId);
 }
 
-/// The most recently started session of a day before today that is not
-/// finished. Today's own session is not it: Train shows that one on
-/// today's card, and an earlier one beside it.
+/// An unfinished session from before today, preferring a planned workout.
+/// Train shows today's workout on its own card.
 final earlierOpenSessionProvider = StreamProvider<WorkoutSession?>((ref) {
   final store = ref.watch(localStoreProvider);
   final today = ref.watch(todayDateProvider);
-  return store.workouts.watchOpenSession(store.ownerId, before: today);
+  return store.workouts.watchOpenSession(
+    store.ownerId,
+    before: today,
+    preferPlanned: true,
+  );
 });
 
 /// One exercise of a day that has no session yet: what the plan asks for.
@@ -371,7 +374,7 @@ class WorkoutView {
     required this.planned,
     required this.session,
     required this.lastTimes,
-    required this.durable,
+    required this.store,
     this.supersetLabels = const <String?>[],
     this.notFound = false,
     this.heldOn,
@@ -413,7 +416,9 @@ class WorkoutView {
   final Map<String, LastTime> lastTimes;
 
   /// False where nothing is kept after the app closes (the web preview).
-  final bool durable;
+  bool get durable => store.workouts.durable;
+
+  final LocalStore store;
 
   /// For each exercise of [session], "A1" or "A2" if it is one of the
   /// session's superset, else null: [WorkoutSession.supersetLabels].
@@ -461,6 +466,9 @@ class WorkoutView {
 /// "That did not save", and Finish waits for it, as it would on the page
 /// that made the change. See [failed].
 class WorkoutWrites {
+  WorkoutWrites(this._storeIsCurrent);
+
+  final bool Function() _storeIsCurrent;
   final Map<LocalDate, Future<void>> _waiting = <LocalDate, Future<void>>{};
 
   /// For each session, by its id, the changes to its sets whose last
@@ -746,8 +754,10 @@ abstract final class SetChange {
 /// page; see [WorkoutWrites] for why.
 final workoutWritesProvider = Provider<WorkoutWrites>((ref) {
   // The queues are of the writes to this store.
-  ref.watch(localStoreProvider);
-  return WorkoutWrites();
+  final store = ref.watch(localStoreProvider);
+  return WorkoutWrites(
+    () => ref.mounted && identical(ref.read(localStoreProvider), store),
+  );
 });
 
 /// The exercises and sets he has asked to remove, by id, from the tap until
@@ -885,7 +895,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
 
   /// What [_lastTimes] was looked up for: the session and its movements. A
   /// swap puts another movement in, whose last time is then its own.
-  String? _lastTimesFor;
+  (LocalStore, String)? _lastTimesFor;
   Map<String, LastTime> _lastTimes = const <String, LastTime>{};
 
   /// Build and optimistic updates must always read the same workout.
@@ -921,15 +931,18 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         planned: const <PlannedLine>[],
         session: null,
         lastTimes: const <String, LastTime>{},
-        durable: store.workouts.durable,
+        store: store,
         notFound: true,
       );
     }
     if (session != null) {
-      final lastTimesFor = <String>[
-        session.id,
-        for (final exercise in session.exercises) exercise.movementId,
-      ].join('\n');
+      final lastTimesFor = (
+        store,
+        <String>[
+          session.id,
+          for (final exercise in session.exercises) exercise.movementId,
+        ].join('\n'),
+      );
       if (lastTimesFor != _lastTimesFor) {
         // Looked up once for the session's movements, by movement id.
         _lastTimes = await store.workouts.lastTimes(
@@ -942,7 +955,8 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       return _viewOf(
         _inOrderAsked(session),
         today: today,
-        durable: store.workouts.durable,
+        store: store,
+        lastTimes: _lastTimes,
       );
     }
 
@@ -993,7 +1007,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       ],
       session: null,
       lastTimes: const <String, LastTime>{},
-      durable: store.workouts.durable,
+      store: store,
       heldOn: sessionHeldOn(library, plan, day, order, sessions),
       seen: seen,
     );
@@ -1003,15 +1017,16 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   WorkoutView _viewOf(
     WorkoutSession session, {
     required LocalDate today,
-    required bool durable,
+    required LocalStore store,
+    required Map<String, LastTime> lastTimes,
   }) => WorkoutView(
     day: day,
     today: today,
     planDay: null,
     planned: const <PlannedLine>[],
     session: session,
-    lastTimes: _lastTimes,
-    durable: durable,
+    lastTimes: lastTimes,
+    store: store,
     // From the mark the session holds, not from the program.
     supersetLabels: session.supersetLabels,
   );
@@ -1029,7 +1044,10 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   void _orderChanged() {
     final view = state.value;
     final shown = view?.session;
-    if (shown == null) return;
+    if (shown == null ||
+        !identical(view?.store, ref.read(localStoreProvider))) {
+      return;
+    }
     final held = ref.read(_selectedSession).value;
     if (held == null ||
         held.id != shown.id ||
@@ -1037,7 +1055,12 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         held.ownerId != shown.ownerId)
       return;
     state = AsyncData<WorkoutView>(
-      _viewOf(_inOrderAsked(held), today: view!.today, durable: view.durable),
+      _viewOf(
+        _inOrderAsked(held),
+        today: view!.today,
+        store: view.store,
+        lastTimes: view.lastTimes,
+      ),
     );
   }
 
@@ -1366,13 +1389,19 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// It takes its turn behind every change already made.
   Future<ExerciseAdd> addExercise(
     WorkoutSession session, {
+    required LocalStore store,
     required ExerciseChoice choice,
     required int sets,
     required int reps,
     required int restSeconds,
   }) async {
     // All of it taken from the ref before the first wait: see [_write].
-    final workouts = _workouts;
+    if (!ref.mounted ||
+        !identical(ref.read(localStoreProvider), store) ||
+        session.ownerId != store.ownerId) {
+      return ExerciseAdd.refused;
+    }
+    final writes = ref.read(workoutWritesProvider);
     final newId = ref.read(eventIdProvider);
     final prescription = addedPrescription(
       sets: sets,
@@ -1397,9 +1426,14 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       added: true,
     );
     var added = false;
-    final reached = await _write(() async {
-      added = await workouts.addExercise(session.id, exercise);
-    });
+    final reached = await writes.add(day, () async {
+      if (!writes._storeIsCurrent()) return;
+      added = await store.workouts.addExercise(
+        session.id,
+        exercise,
+        ownerId: store.ownerId,
+      );
+    }, sessionId: session.id);
     if (!reached) return ExerciseAdd.failed;
     return added ? ExerciseAdd.added : ExerciseAdd.refused;
   }

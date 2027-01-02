@@ -467,10 +467,14 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   }
 
   @override
-  Future<bool> addExercise(String sessionId, SessionExercise exercise) async {
+  Future<bool> addExercise(
+    String sessionId,
+    SessionExercise exercise, {
+    required String ownerId,
+  }) async {
     await _held?.future;
     _refuse();
-    return super.addExercise(sessionId, exercise);
+    return super.addExercise(sessionId, exercise, ownerId: ownerId);
   }
 
   @override

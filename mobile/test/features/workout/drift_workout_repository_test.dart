@@ -169,7 +169,10 @@ void main() {
           movementId: privateMovementId('Sled pull'),
           name: 'Sled pull',
         );
-        expect(await first.workouts.addExercise(id, lift), isTrue);
+        expect(
+          await first.workouts.addExercise(id, lift, ownerId: owner),
+          isTrue,
+        );
         await first.workouts.setReps('lift-s0', 8);
         await first.workouts.setWeight('lift-s0', 40);
         await first.close();
@@ -368,10 +371,12 @@ void main() {
       await first.workouts.addExercise(
         's1',
         exercise('curl', position: 0, movementId: 'Barbell Curl'),
+        ownerId: owner,
       );
       await first.workouts.addExercise(
         's1',
         exercise('dips', position: 0, movementId: 'Dips'),
+        ownerId: owner,
       );
       await first.workouts.setReps('dips-s0', 9);
       await first.workouts.removeExercise('curl');
@@ -537,6 +542,7 @@ void main() {
         await workouts.addExercise(
           's1',
           exercise('s1-curl', position: 0, movementId: 'Barbell Curl'),
+          ownerId: ownerA,
         ),
         isTrue,
       );
@@ -544,6 +550,7 @@ void main() {
         await workouts.addExercise(
           's2',
           exercise('s2-curl', position: 0, movementId: 'Barbell Curl'),
+          ownerId: ownerA,
         ),
         isTrue,
       );
@@ -657,11 +664,14 @@ void main() {
         'CREATE TRIGGER refuse_mark BEFORE INSERT ON app_settings '
         "BEGIN SELECT RAISE(ABORT, 'refused by the test'); END;",
       );
-      await expectLater(workouts.addExercise('s1', curl), throwsA(anything));
+      await expectLater(
+        workouts.addExercise('s1', curl, ownerId: ownerA),
+        throwsA(anything),
+      );
       expect(await rows(), before);
       await database.customStatement('DROP TRIGGER refuse_mark');
 
-      expect(await workouts.addExercise('s1', curl), isTrue);
+      expect(await workouts.addExercise('s1', curl, ownerId: ownerA), isTrue);
       final added = await rows();
       expect(added, (before.$1 + 1, before.$2 + curl.sets.length, 1));
 

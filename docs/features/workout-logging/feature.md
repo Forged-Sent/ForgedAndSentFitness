@@ -396,7 +396,7 @@ His note with the answer asks for a way to keep a new order for later weeks too.
 2. **Add an exercise.** Built under [Workout-Q10 B](../../decisions/2026-12-06-workout-add-exercise-and-own-workouts.md). See “Added exercises and personal workouts” below.
 3. **Warm-up and cool-down.** Proposed: the day's warm-up movements (the `warmup` list of each day in `seed/workouts.json`, already in the app's bundled copy) above the first exercise, and the theme's warm-up and cool-down text (`warmup` and `finisher` in `seed/workout-themes.json`, copied into the app the same way, L11) above and below the exercises, as an overview to read: nothing to tick, nothing stored. Each warm-up movement's name opens its exercise page. A timer for a warm-up hold is FNS-009's open item and is not proposed here. FNS-007 leaves applying his restrictions to warm-ups to a feature of its own, with no contract, so the list is shown as the program wrote it and claims nothing about his restrictions. Whose voice the text speaks in: **BLOCKED** on record `2026-12-06-workout-coach-voice`.
 4. **Warm-up sets.** Built under decision `2026-12-06-workout-warm-up-sets`, C. The summary includes them in both totals. See “Warm-up sets” below.
-5. **Personal records.** Whether the summary marks a PR, and what counts as one: **BLOCKED** on record `2026-12-06-workout-personal-records`. Proposed whatever it decides: worked out on his phone from his own finished workouts, by movement, from working sets with reps, never warm-ups; no points.
+5. **Personal records.** [Workout-Q16 B](../../decisions/2026-12-06-workout-personal-records.md) chooses weight and volume records. [Workout-Q19 C](../../decisions/2026-12-06-workout-warm-up-sets.md) excludes warm-up sets from both. Marking records on the summary is a separate change.
 6. **Weight advice.** Whether the page suggests a weight for today: **BLOCKED** on record `2026-12-06-workout-weight-advice`. In no choice does advice use anything about his body.
 7. **Lift notes and history.** A note per lift for next time: **BLOCKED** on record `2026-12-06-workout-lift-notes`. Proposed and not waiting on it: "History" under a lift's "last time" opens every earlier day he logged that movement, newest first, with each working set as logged and warm-up rows marked; read from his own store, nothing to change.
 8. **Auto-fill.** Whether the empty sets after one he typed in are filled for him: **BLOCKED** on record `2026-12-06-workout-auto-fill`. Its pick leaves it to FNS-009's keypad (proposed in pull request #109), which carries the weight to the next set when he taps "Log set".
@@ -419,7 +419,7 @@ His note with the answer asks for a way to keep a new order for later weeks too.
 
 **Planned tests**, for whatever the records choose: both stores for each new row and its rules, with close and reopen on a real SQLite file; widget tests of each new control with a screen reader and at text scale 1.3; the migration from every earlier version; golden images in dark and light for each changed page.
 
-The following sections describe the implemented parts of items 1, 2, 4 and 5.
+The following sections describe the implemented parts of items 1, 2 and 4.
 
 ## Added exercises and personal workouts
 
@@ -463,7 +463,7 @@ Both repositories check finished state and reject private movements on the plan.
 - Nothing limits how many exercises he adds. The prototype stops at 20.
 - After a removal the places of the remaining exercises can have a gap. Their order is kept.
 
-**Tests:** the rules against both stores in `workout_repository_contract.dart`; add, close and reopen on a real SQLite file in `drift_workout_repository_test.dart`; `add_exercise_test.dart` for the list, the sheet, the page, a save that fails or is held, 3.12 times the text size on a 375 by 667 point screen, and six images in dark and light, **not approved**. The device pair is `integration_test/workout_exercise_restart_1_add_test.dart` and `_2_verify_test.dart`; both passed on the Android emulator (Android 16) on 2026-12-15 for library additions and removal in an earlier planned workout build. Device restart for personal workouts and typed exercises is **NOT VERIFIED**. Twelve Train comparison images also changed for the new entry point and await approval.
+**Tests:** the rules against both stores in `workout_repository_contract.dart`; add, close and reopen on a real SQLite file in `drift_workout_repository_test.dart`; `add_exercise_test.dart` for the list, the sheet, the page, a save that fails or is held, 3.12 times the text size on a 375 by 667 point screen, and six images in dark and light, **not approved**. The device pair is `integration_test/workout_exercise_restart_1_add_test.dart` and `_2_verify_test.dart`; both passed on the Android emulator (Android 16) on 2026-12-15 for library additions and removal in an earlier planned workout build. Device restart for personal workouts and typed exercises is **NOT VERIFIED**. Ten Train comparison images also changed for the new entry point and await approval.
 
 **Not verified:** a phone, iOS or a screen reader on a device for the new personal workout flow.
 

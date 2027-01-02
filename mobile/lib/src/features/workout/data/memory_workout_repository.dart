@@ -97,7 +97,9 @@ class MemoryWorkoutRepository implements WorkoutRepository {
         if (owner != ownerId) continue;
         final started = <LocalDate>{
           for (final session in _sessions)
-            if (session.ownerId == ownerId && mondayOf(session.day) == monday)
+            if (session.ownerId == ownerId &&
+                !session.isOwn &&
+                mondayOf(session.day) == monday)
               session.day,
         };
         final left = _weekOrders[key]!.keptFor(started);
@@ -156,12 +158,16 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   Stream<WorkoutSession?> watchOpenSession(
     String ownerId, {
     LocalDate? before,
+    bool preferPlanned = false,
   }) => _watch(() {
     WorkoutSession? latest;
     for (final session in _sessions) {
       if (session.ownerId != ownerId || session.finished) continue;
       if (before != null && session.day.compareTo(before) >= 0) continue;
-      if (latest == null || session.startedAtUtc.isAfter(latest.startedAtUtc)) {
+      if (preferPlanned && latest != null && session.isOwn != latest.isOwn) {
+        if (!session.isOwn) latest = session;
+      } else if (latest == null ||
+          session.startedAtUtc.isAfter(latest.startedAtUtc)) {
         latest = session;
       }
     }
@@ -340,69 +346,74 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   });
 
   @override
-  Future<bool> addExercise(String sessionId, SessionExercise exercise) =>
-      _inTurn(() async {
-        final index = _sessions.indexWhere((s) => s.id == sessionId);
-        // A finished session is locked.
-        if (index < 0 || _sessions[index].finished) return false;
-        final session = _sessions[index];
-        if (exercise.movementId.startsWith('own:') &&
-            (session.sessionType != ownWorkoutType ||
-                exercise.name.isEmpty ||
-                exercise.name.runes.length > ownNameLimit ||
-                exercise.name != cleanWorkoutName(exercise.name) ||
-                exercise.movementId != privateMovementId(exercise.name))) {
-          return false;
-        }
-        if (exercise.warmUpSets.isNotEmpty ||
-            exercise.sets.isEmpty ||
-            exercise.sets.length > maxSets) {
-          return false;
-        }
-        if (session.exercises.any((e) => e.movementId == exercise.movementId)) {
-          return false;
-        }
-        // An id is the only key of an exercise, and of a set.
-        final setIds = <String>{for (final set in exercise.sets) set.id};
-        final taken =
-            setIds.length != exercise.sets.length ||
-            _sessions.any(
-              (s) => s.exercises.any(
-                (e) =>
-                    e.id == exercise.id ||
-                    e.sets.any((set) => setIds.contains(set.id)),
-              ),
-            );
-        if (taken) return false;
-        var position = 0;
-        for (final other in session.exercises) {
-          if (other.position >= position) position = other.position + 1;
-        }
-        _sessions[index] = _withExercises(session, <SessionExercise>[
-          ...session.exercises,
-          SessionExercise(
-            id: exercise.id,
-            position: position,
-            movementId: exercise.movementId,
-            name: exercise.name,
-            prescription: exercise.prescription,
-            measure: exercise.measure,
-            weightMode: exercise.weightMode,
-            restBaseSeconds: exercise.restBaseSeconds,
-            sets: List<SessionSet>.unmodifiable(<SessionSet>[
-              for (var i = 0; i < exercise.sets.length; i++)
-                SessionSet(
-                  id: exercise.sets[i].id,
-                  position: i,
-                  target: exercise.sets[i].target,
-                ),
-            ]),
-            added: true,
+  Future<bool> addExercise(
+    String sessionId,
+    SessionExercise exercise, {
+    required String ownerId,
+  }) => _inTurn(() async {
+    final index = _sessions.indexWhere(
+      (s) => s.id == sessionId && s.ownerId == ownerId,
+    );
+    // A finished session is locked.
+    if (index < 0 || _sessions[index].finished) return false;
+    final session = _sessions[index];
+    if (exercise.movementId.startsWith('own:') &&
+        (session.sessionType != ownWorkoutType ||
+            exercise.name.isEmpty ||
+            exercise.name.runes.length > ownNameLimit ||
+            exercise.name != cleanWorkoutName(exercise.name) ||
+            exercise.movementId != privateMovementId(exercise.name))) {
+      return false;
+    }
+    if (exercise.warmUpSets.isNotEmpty ||
+        exercise.sets.isEmpty ||
+        exercise.sets.length > maxSets) {
+      return false;
+    }
+    if (session.exercises.any((e) => e.movementId == exercise.movementId)) {
+      return false;
+    }
+    // An id is the only key of an exercise, and of a set.
+    final setIds = <String>{for (final set in exercise.sets) set.id};
+    final taken =
+        setIds.length != exercise.sets.length ||
+        _sessions.any(
+          (s) => s.exercises.any(
+            (e) =>
+                e.id == exercise.id ||
+                e.sets.any((set) => setIds.contains(set.id)),
           ),
-        ]);
-        _changes.add(null);
-        return true;
-      });
+        );
+    if (taken) return false;
+    var position = 0;
+    for (final other in session.exercises) {
+      if (other.position >= position) position = other.position + 1;
+    }
+    _sessions[index] = _withExercises(session, <SessionExercise>[
+      ...session.exercises,
+      SessionExercise(
+        id: exercise.id,
+        position: position,
+        movementId: exercise.movementId,
+        name: exercise.name,
+        prescription: exercise.prescription,
+        measure: exercise.measure,
+        weightMode: exercise.weightMode,
+        restBaseSeconds: exercise.restBaseSeconds,
+        sets: List<SessionSet>.unmodifiable(<SessionSet>[
+          for (var i = 0; i < exercise.sets.length; i++)
+            SessionSet(
+              id: exercise.sets[i].id,
+              position: i,
+              target: exercise.sets[i].target,
+            ),
+        ]),
+        added: true,
+      ),
+    ]);
+    _changes.add(null);
+    return true;
+  });
 
   @override
   Future<bool> removeExercise(String exerciseId) => _inTurn(() async {

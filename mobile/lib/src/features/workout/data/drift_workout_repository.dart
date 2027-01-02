@@ -108,7 +108,9 @@ class DriftWorkoutRepository implements WorkoutRepository {
                 ))
                 .get();
         final left = order.keptFor(<LocalDate>{
-          for (final session in sessions) LocalDate.parse(session.day),
+          for (final session in sessions)
+            if (session.sessionType != ownWorkoutType)
+              LocalDate.parse(session.day),
         });
         if (left == order) continue;
         if (left.isPlanned) {
@@ -407,6 +409,10 @@ class DriftWorkoutRepository implements WorkoutRepository {
               restPausedSeconds: Value(exercise.restPausedSeconds),
             ),
         ]);
+        batch.insertAll(_db.appSettings, <AppSettingsCompanion>[
+          for (final exercise in session.exercises)
+            if (exercise.added) _addedMark(exercise.id),
+        ]);
         batch.insertAll(_db.workoutSets, <WorkoutSetsCompanion>[
           for (final exercise in session.exercises)
             for (final set in exercise.sets)
@@ -429,6 +435,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
   Stream<WorkoutSession?> watchOpenSession(
     String ownerId, {
     LocalDate? before,
+    bool preferPlanned = false,
   }) {
     // In one transaction, for the reason [readSession] gives.
     return _watch(
@@ -445,7 +452,13 @@ class DriftWorkoutRepository implements WorkoutRepository {
                             ? const Constant<bool>(true)
                             : t.day.isSmallerThanValue(before.iso)),
                   )
-                  ..orderBy([(t) => OrderingTerm.desc(t.startedAtUtcMs)])
+                  ..orderBy([
+                    if (preferPlanned)
+                      (t) => OrderingTerm.asc(
+                        t.sessionType.equals(ownWorkoutType),
+                      ),
+                    (t) => OrderingTerm.desc(t.startedAtUtcMs),
+                  ])
                   ..limit(1))
                 .getSingleOrNull();
         return row == null ? null : _session(row);
@@ -670,6 +683,9 @@ class DriftWorkoutRepository implements WorkoutRepository {
   static String _addedKey(String exerciseId) =>
       'workout_added_exercise:$exerciseId';
 
+  static AppSettingsCompanion _addedMark(String exerciseId) =>
+      AppSettingsCompanion.insert(key: _addedKey(exerciseId), value: 'true');
+
   /// Which of [exerciseIds] he added.
   Future<Set<String>> _addedAmong(Iterable<String> exerciseIds) async {
     final keys = <String, String>{
@@ -682,11 +698,17 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<bool> addExercise(String sessionId, SessionExercise exercise) {
+  Future<bool> addExercise(
+    String sessionId,
+    SessionExercise exercise, {
+    required String ownerId,
+  }) {
     return _db.transaction(() async {
-      final session = await (_db.select(
-        _db.workoutSessions,
-      )..where((t) => t.id.equals(sessionId))).getSingleOrNull();
+      final session =
+          await (_db.select(_db.workoutSessions)..where(
+                (t) => t.id.equals(sessionId) & t.ownerId.equals(ownerId),
+              ))
+              .getSingleOrNull();
       // A finished session is locked.
       if (session == null || session.finishedAtUtcMs != null) return false;
       if (exercise.movementId.startsWith('own:') &&
@@ -750,12 +772,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
       }
       await _db
           .into(_db.appSettings)
-          .insertOnConflictUpdate(
-            AppSettingsCompanion.insert(
-              key: _addedKey(exercise.id),
-              value: 'true',
-            ),
-          );
+          .insertOnConflictUpdate(_addedMark(exercise.id));
       return true;
     });
   }

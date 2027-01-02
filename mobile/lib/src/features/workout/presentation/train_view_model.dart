@@ -97,6 +97,7 @@ class TrainDay {
 /// Everything Train shows.
 class TrainView {
   const TrainView({
+    required this.store,
     required this.today,
     required this.status,
     required this.message,
@@ -111,6 +112,9 @@ class TrainView {
     this.carriedOverSeen,
     this.canReset = false,
   });
+
+  /// A cached view stays visible only while this store is still active.
+  final LocalStore store;
 
   /// Today's line: also the first card on the page.
   final TrainDay today;
@@ -272,9 +276,8 @@ class DiscardedSessions extends Notifier<Set<String>> {
 }
 
 /// Presentation state for the Train tab: loading, an error, or the view.
-final trainPersonalWorkoutsProvider =
-    StreamProvider.autoDispose<List<WorkoutSummary>>((ref) {
-      final store = ref.watch(localStoreProvider);
+final trainPersonalWorkoutsProvider = StreamProvider.autoDispose
+    .family<List<WorkoutSummary>, LocalStore>((ref, store) {
       final today = ref.watch(todayDateProvider);
       return store.workouts.watchPersonalWorkouts(store.ownerId, today);
     }, retry: (retryCount, error) => null);
@@ -437,6 +440,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     }
 
     return TrainView(
+      store: store,
       today: today,
       status: status,
       message: message,
@@ -676,7 +680,9 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     }
     final problem = ref.read(discardProblemProvider.notifier)..set(null);
     final result = await _discard(session, seen);
-    if (result != DiscardResult.discarded && problem.ref.mounted) {
+    if (result != DiscardResult.discarded &&
+        problem.ref.mounted &&
+        identical(problem.ref.read(localStoreProvider), owner)) {
       problem.set((sessionId: session.id, day: session.day, result: result));
     }
     return result;

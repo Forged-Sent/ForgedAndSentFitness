@@ -24,6 +24,7 @@ import '../data/workout_library.dart';
 import '../domain/workout_session.dart';
 import 'workout_prayer_dialog.dart';
 import 'move_day_dialog.dart';
+import 'store_bound_workout_route.dart';
 import 'train_view_model.dart';
 import 'workout_view_model.dart'
     show
@@ -103,11 +104,11 @@ class TrainPage extends ConsumerWidget {
       ),
     );
     final state = ref.watch(trainViewModelProvider);
-    // While a new value is on its way the last one stays on screen.
-    final view = state.value;
     final today = ref.watch(todayDateProvider);
     final owner = ref.watch(localStoreProvider);
-    final personal = ref.watch(trainPersonalWorkoutsProvider);
+    // During a refresh, keep only this store's previous view on screen.
+    final view = identical(state.value?.store, owner) ? state.value : null;
+    final personal = ref.watch(trainPersonalWorkoutsProvider(owner));
     final discarded = ref.watch(discardedSessionsProvider);
     final personalSessions = [
       for (final session in personal.value ?? const <WorkoutSummary>[])
@@ -330,7 +331,7 @@ class _MyWorkoutsState extends ConsumerState<_MyWorkouts> {
       final name = await showFsDialog<String>(
         context,
         builder: (_) =>
-            _OwnStartStoreDialog(store: owner, child: const _NameWorkout()),
+            StoreBoundWorkoutRoute(store: owner, child: const _NameWorkout()),
       );
       if (identical(_ownDialogRequest, request)) _ownDialogRequest = null;
       if (!_startIsCurrent(request, owner) || name == null) return;
@@ -339,7 +340,7 @@ class _MyWorkoutsState extends ConsumerState<_MyWorkouts> {
       _ownDialogRequest = request;
       final amen = await showFsDialog<bool>(
         context,
-        builder: (_) => _OwnStartStoreDialog(
+        builder: (_) => StoreBoundWorkoutRoute(
           store: owner,
           child: WorkoutPrayerDialog(lines: library.prayerLines),
         ),
@@ -355,7 +356,11 @@ class _MyWorkoutsState extends ConsumerState<_MyWorkouts> {
         widget.onOpen(session.day, session.id);
       }
     } catch (_) {
-      if (_startIsCurrent(request, owner)) {
+      // Leaving Train cancels navigation. A save already attempted still
+      // owes this store an answer when he comes back.
+      if (saving
+          ? mounted && identical(ref.read(localStoreProvider), owner)
+          : _startIsCurrent(request, owner)) {
         setState(
           () => _error =
               'Could not open the workout. Check your workouts before trying again.',
@@ -380,7 +385,10 @@ class _MyWorkoutsState extends ConsumerState<_MyWorkouts> {
     try {
       final confirmed = await showFsDialog<bool>(
         context,
-        builder: (_) => _DiscardDialog(session: session),
+        builder: (_) => StoreBoundWorkoutRoute(
+          store: owner,
+          child: _DiscardDialog(session: session),
+        ),
       );
       if (!mounted ||
           confirmed != true ||
@@ -487,28 +495,6 @@ class _MyWorkoutsState extends ConsumerState<_MyWorkouts> {
         ),
       ],
     );
-  }
-}
-
-/// The dialog's text belongs to the store that opened it, even while covered.
-class _OwnStartStoreDialog extends ConsumerWidget {
-  const _OwnStartStoreDialog({required this.store, required this.child});
-  final LocalStore store;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (identical(ref.watch(localStoreProvider), store)) return child;
-    final route = ModalRoute.of(context);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (context.mounted &&
-          !identical(ref.read(localStoreProvider), store) &&
-          route != null &&
-          route.isActive) {
-        route.navigator?.removeRoute(route);
-      }
-    });
-    return const SizedBox.shrink();
   }
 }
 
@@ -620,8 +606,10 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
     final owner = ref.read(localStoreProvider);
     final sure = await showFsDialog<bool>(
       context,
-      builder: (BuildContext context) =>
-          _DiscardDialog(session: session.summary),
+      builder: (_) => StoreBoundWorkoutRoute(
+        store: owner,
+        child: _DiscardDialog(session: session.summary),
+      ),
     );
     // Android back, and "Keep it", answer no. A Finish confirmed while the
     // question stood comes first: nothing is discarded behind it.

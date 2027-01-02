@@ -23,7 +23,12 @@ import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart
 import 'package:forged_and_sent/src/features/workout/presentation/add_exercise_sheet.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
-    show ExerciseAdd, workoutPlanProvider;
+    show
+        ExerciseAdd,
+        WorkoutKey,
+        workoutPlanProvider,
+        workoutViewModelProvider,
+        workoutWritesProvider;
 
 import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
@@ -554,12 +559,52 @@ void main() {
     workouts.fail = false;
     workouts.gate = null;
     await openTab(tester, 'Train');
+    expect(
+      find.text(
+        'Could not open the workout. Check your workouts before trying again.',
+      ),
+      findsOneWidget,
+    );
     await tapVisible(tester, _key('fs-own-start'));
     await _type(tester, _key('fs-own-name'), 'Garage session');
     await tapVisible(tester, _key('fs-own-next'));
     await tapVisible(tester, prayerAmenButton);
     expect(find.text('GARAGE SESSION'), findsOneWidget);
     expect(workouts.attempts, 2);
+  });
+
+  testWidgets('a late start failure stays with the store that requested it', (
+    tester,
+  ) async {
+    final days = TestDayRepository();
+    final workouts = _HeldOwnStart(days)
+      ..gate = Completer<void>()
+      ..fail = true;
+    final store = _heldStartStore(workouts, days);
+    await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+    await openTab(tester, 'Train');
+    await tapVisible(tester, _key('fs-own-start'));
+    await _type(tester, _key('fs-own-name'), 'Private workout');
+    await tapVisible(tester, _key('fs-own-next'));
+    await tapVisible(tester, prayerAmenButton);
+    expect(workouts.attempts, 1);
+    try {
+      await pumpApp(
+        tester,
+        store: testStore(),
+        clock: TestClock(liftingEvening),
+      );
+    } finally {
+      workouts.gate!.complete();
+    }
+    await tester.pumpAndSettle();
+    expect(_key('fs-own-start'), findsOneWidget);
+    expect(
+      find.text(
+        'Could not open the workout. Check your workouts before trying again.',
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('a start that fails on Train says so and can be retried', (
@@ -651,6 +696,273 @@ void main() {
     await tapVisible(tester, prayerAmenButton);
     expect(find.text('GARAGE SESSION'), findsOneWidget);
     return app;
+  }
+
+  testWidgets('a typed exercise keeps its mode and sets only for the same ID', (
+    tester,
+  ) async {
+    final app = await namedWorkout(tester);
+    await _openSheet(tester);
+    final typed = _key('fs-add-typed');
+    final back = _key('fs-add-exercise-back');
+    final toggle = _key('fs-typed-load');
+    String sets() => tester
+        .widget<EditableText>(
+          find.descendant(of: _setsBox, matching: find.byType(EditableText)),
+        )
+        .controller
+        .text;
+
+    await _type(tester, _search, 'Suitcase march');
+    await tapVisible(tester, typed);
+    await tapVisible(tester, toggle);
+    await _type(tester, _setsBox, '5');
+    await tapVisible(tester, back);
+    await _type(tester, _search, 'Suitcase March');
+    await tapVisible(tester, typed);
+    expect(tester.widget<FsButton>(toggle).label, 'Use a load');
+    expect(sets(), '5');
+    await tapVisible(tester, back);
+    await _type(tester, _search, 'Heel slide');
+    await tapVisible(tester, typed);
+    expect(tester.widget<FsButton>(toggle).label, 'Use bodyweight');
+    expect(sets(), '3');
+    await tapVisible(tester, toggle);
+    await tapVisible(tester, back);
+    await tapVisible(tester, typed);
+    await tapVisible(tester, _add);
+    final sessions = await tester.runAsync(
+      () => app.store.workouts.watchSessionsOn(app.ownerId, _monday).first,
+    );
+    expect(sessions!.single.exercises.single.weightMode, WeightMode.optional);
+  });
+
+  for (final shared in [false, true]) {
+    testWidgets(
+      'store replacement scrubs a covered exercise picker and refuses its '
+      'callback with ${shared ? "different owners in a shared repository" : "the same owner and session ID"}',
+      (tester) async {
+        final app = await namedWorkout(tester);
+        final first = app.store;
+        final replacement = shared
+            ? LocalStore(
+                ownerId: 'next-owner',
+                days: first.days,
+                journal: first.journal,
+                settings: first.settings,
+                workouts: first.workouts,
+                close: first.close,
+              )
+            : testStore();
+        final oldSession = (await tester.runAsync(
+          () => first.workouts.watchSessionsOn(first.ownerId, _monday).first,
+        ))!.single;
+        final nextSession = (await tester.runAsync(
+          () => _seedOwn(
+            replacement,
+            shared ? 'another' : oldSession.id,
+            'Another workout',
+            liftingEvening,
+          ),
+        ))!;
+        await _openSheet(tester);
+        await _type(tester, _search, 'Private exercise draft');
+        await tapVisible(tester, _key('fs-add-typed'));
+        final submit = tester
+            .widget<AddExerciseSheet>(find.byType(AddExerciseSheet))
+            .onAdd;
+        final choice = ExerciseChoice(
+          movementId: 'own:private exercise draft',
+          name: 'Private exercise draft',
+          detail: 'Private exercise',
+          weightMode: WeightMode.optional,
+          inWorkout: false,
+        );
+        unawaited(
+          showDialog<void>(
+            context: tester.element(_form),
+            builder: (_) => const AlertDialog(title: Text('Covering dialog')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          await submit(choice: choice, sets: 3, reps: 10, restSeconds: 90),
+          ExerciseAdd.refused,
+        );
+        await pumpApp(
+          tester,
+          store: replacement,
+          clock: TestClock(liftingEvening),
+        );
+        expect(find.text('Covering dialog'), findsOneWidget);
+        expect(
+          find.byType(AddExerciseSheet, skipOffstage: false),
+          findsNothing,
+        );
+        expect(
+          find.textContaining('PRIVATE EXERCISE DRAFT', skipOffstage: false),
+          findsNothing,
+        );
+        expect(
+          await submit(choice: choice, sets: 3, reps: 10, restSeconds: 90),
+          ExerciseAdd.refused,
+        );
+        await systemBack(tester);
+        expect(_sheet, findsNothing);
+        expect(
+          (await first.workouts.readSessionById(oldSession.id))!.exercises,
+          isEmpty,
+        );
+        expect(
+          (await replacement.workouts.readSessionById(
+            nextSession.id,
+          ))!.exercises,
+          isEmpty,
+        );
+        if (shared) {
+          final container = ProviderScope.containerOf(
+            tester.element(find.byType(WorkoutPage)),
+          );
+          final model = container.read(
+            workoutViewModelProvider(
+              WorkoutKey(_monday, oldSession.id),
+            ).notifier,
+          );
+          expect(
+            await model.addExercise(
+              oldSession,
+              store: replacement,
+              choice: choice,
+              sets: 3,
+              reps: 10,
+              restSeconds: 90,
+            ),
+            ExerciseAdd.refused,
+          );
+        }
+      },
+    );
+  }
+
+  testWidgets(
+    'an exercise queued before a same-owner store change is refused',
+    (tester) async {
+      final app = await namedWorkout(tester);
+      await _openSheet(tester);
+      await _type(tester, _search, 'Queued exercise');
+      await tapVisible(tester, _key('fs-add-typed'));
+      final container = ProviderScope.containerOf(tester.element(_form));
+      final gate = Completer<void>();
+      final waiting = container
+          .read(workoutWritesProvider)
+          .add(_monday, () => gate.future);
+      try {
+        await tapVisible(tester, _add);
+        await pumpApp(
+          tester,
+          store: testStore(),
+          clock: TestClock(liftingEvening),
+        );
+        expect(
+          find.byType(AddExerciseSheet, skipOffstage: false),
+          findsNothing,
+        );
+      } finally {
+        gate.complete();
+      }
+      await waiting;
+      await tester.pumpAndSettle();
+      final sessions = await tester.runAsync(
+        () => app.store.workouts.watchSessionsOn(app.ownerId, _monday).first,
+      );
+      expect(sessions!.single.exercises, isEmpty);
+    },
+  );
+
+  testWidgets('a same-owner store clears the previous workout selected by ID', (
+    tester,
+  ) async {
+    final first = testStore();
+    await tester.runAsync(
+      () => first.workouts.seedSession(
+        newSession(
+          'private',
+          liftingEvening,
+          owner: first.ownerId,
+          exercises: [
+            exercise('private-lift', position: 0, movementId: 'Private lift'),
+          ],
+        ),
+      ),
+    );
+    await pumpApp(tester, store: first, clock: TestClock(liftingEvening));
+    await openTodaysWorkout(tester);
+    expect(find.textContaining('Private lift'), findsWidgets);
+    final replacement = _storeWithFailingPlan();
+    (replacement.workouts as _FailingPlanRepository).failPlanReads = true;
+    await pumpApp(tester, store: replacement, clock: TestClock(liftingEvening));
+    expect(
+      find.textContaining('Private lift', skipOffstage: false),
+      findsNothing,
+    );
+    expect(find.text('This workout is not on this phone.'), findsOneWidget);
+  });
+
+  testWidgets('a replacement plan failure clears a workout started by day', (
+    tester,
+  ) async {
+    await pumpApp(tester, clock: TestClock(liftingEvening));
+    await openTodaysWorkout(tester);
+    await startWorkout(tester);
+    await _openSheet(tester);
+    expect(_search, findsOneWidget);
+    final replacement = _storeWithFailingPlan();
+    (replacement.workouts as _FailingPlanRepository).failPlanReads = true;
+    await pumpApp(tester, store: replacement, clock: TestClock(liftingEvening));
+    expect(_search, findsNothing);
+    expect(find.text('This workout could not be loaded.'), findsOneWidget);
+  });
+
+  for (final partial in [false, true]) {
+    testWidgets('store replacement scrubs private names from the covered '
+        '${partial ? "Fix it" : "Finish anyway"} dialog', (tester) async {
+      final app = await namedWorkout(tester);
+      await _openSheet(tester);
+      await _type(tester, _search, 'Private suitcase march');
+      await tapVisible(tester, _key('fs-add-typed'));
+      await tapVisible(tester, _add);
+      if (partial) await typeNumber(tester, repsField(0, 0), '8');
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+      await tapVisible(tester, finishWorkoutButton);
+      final button = _key(partial ? 'fs-finish-fix' : 'fs-finish-anyway');
+      expect(button, findsOneWidget);
+      final privateIssue = find.textContaining(
+        RegExp('• .*Private suitcase march', caseSensitive: false),
+        skipOffstage: false,
+      );
+      expect(privateIssue, findsWidgets);
+      unawaited(
+        showDialog<void>(
+          context: tester.element(button),
+          builder: (_) => const AlertDialog(title: Text('Covering dialog')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await pumpApp(
+        tester,
+        store: testStore(),
+        clock: TestClock(liftingEvening),
+      );
+      expect(find.text('Covering dialog'), findsOneWidget);
+      expect(privateIssue, findsNothing);
+      await systemBack(tester);
+      await tester.pumpAndSettle();
+      expect(button, findsNothing);
+      final saved = await tester.runAsync(
+        () => app.store.workouts.watchSessionsOn(app.ownerId, _monday).first,
+      );
+      expect(saved!.single.finished, isFalse);
+    });
   }
 
   testWidgets(
@@ -1041,6 +1353,7 @@ void main() {
           await first.workouts.addExercise(
             'pair',
             exercise('curl', position: 2, movementId: 'Barbell Curl'),
+            ownerId: owner,
           ),
           isTrue,
         );
@@ -1621,6 +1934,43 @@ void main() {
       expect(_sheet, findsNothing);
       expect(await _stored(app, tester), hasLength(before + 1));
     });
+
+    testWidgets(
+      'a save that completes under another dialog closes only the picker',
+      (tester) async {
+        final app = await namedWorkout(tester);
+        await _openSheet(tester);
+        await _type(tester, _search, 'Suitcase march');
+        await tapVisible(tester, _key('fs-add-typed'));
+        final workouts = app.store.workouts as TestWorkoutRepository;
+        workouts.hold();
+        try {
+          await tapVisible(tester, _add);
+          unawaited(
+            showDialog<void>(
+              context: tester.element(_form),
+              builder: (_) => const AlertDialog(title: Text('Covering dialog')),
+            ),
+          );
+          await tester.pumpAndSettle();
+        } finally {
+          workouts.release();
+        }
+        await tester.pumpAndSettle();
+        expect(find.text('Covering dialog'), findsOneWidget);
+        expect(
+          find.byType(AddExerciseSheet, skipOffstage: false),
+          findsNothing,
+        );
+        final sessions = await tester.runAsync(
+          () => workouts.watchSessionsOn(app.ownerId, _monday).first,
+        );
+        expect(
+          sessions!.single.exercises.single.movementId,
+          'own:suitcase march',
+        );
+      },
+    );
 
     testWidgets('the workout finished elsewhere while the sheet was open: '
         'the sheet says it was not added', (tester) async {

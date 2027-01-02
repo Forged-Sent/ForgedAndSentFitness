@@ -137,7 +137,13 @@ abstract interface class WorkoutRepository {
   /// With [before], only sessions of a day earlier than that day count.
   /// Train asks for the one before today, so that starting today's
   /// workout does not hide an earlier one that was never finished.
-  Stream<WorkoutSession?> watchOpenSession(String ownerId, {LocalDate? before});
+  /// With [preferPlanned], the most recent open personal workout is used
+  /// only when there is no eligible planned workout.
+  Stream<WorkoutSession?> watchOpenSession(
+    String ownerId, {
+    LocalDate? before,
+    bool preferPlanned = false,
+  });
 
   /// Stores [session] with every exercise and set, in one transaction.
   ///
@@ -183,12 +189,17 @@ abstract interface class WorkoutRepository {
   /// Its sets start empty and its rest timer at its full length.
   ///
   /// Nothing is added, and the answer is false, when the session is
-  /// finished or does not exist, when it already has an exercise of the
+  /// missing, finished or belongs to someone other than [ownerId],
+  /// when it already has an exercise of the
   /// same movement (so a double tap adds one, and "last time" never has two
   /// to choose from), when the exercise has no sets or more than
   /// [maxSets], or when the id of the exercise or of one of its sets is
   /// already in use.
-  Future<bool> addExercise(String sessionId, SessionExercise exercise);
+  Future<bool> addExercise(
+    String sessionId,
+    SessionExercise exercise, {
+    required String ownerId,
+  });
 
   /// Removes an exercise he added, with its sets and its rest timer. True
   /// if it was removed.
