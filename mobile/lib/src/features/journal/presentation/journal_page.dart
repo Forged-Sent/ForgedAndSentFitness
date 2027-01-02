@@ -384,7 +384,8 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       _readingSelfCheck = null;
       _selfCheckReadFailed = false;
     }
-    final anniversary = _view == _JournalView.entries && owned != null
+    final anniversary =
+        _view == _JournalView.entries && filter == null && owned != null
         ? onThisDay(owned, today)
         : null;
     final retry = _retry;
@@ -505,6 +506,8 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                     if (!mounted ||
                         !identical(store, ref.read(localStoreProvider)) ||
                         _view != _JournalView.entries ||
+                        _tagFilter != null ||
+                        today != LocalDate.of(ref.read(clockProvider).now()) ||
                         !_journalIsVisible) {
                       return;
                     }

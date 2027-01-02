@@ -7,6 +7,7 @@ import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
 import 'package:forged_and_sent/src/core/clock.dart' show clockCheckInterval;
 import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/features/journal/domain/journal_entry.dart';
 import 'package:forged_and_sent/src/features/journal/domain/on_this_day.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
@@ -274,6 +275,52 @@ void main() {
       await withEntry(tester, DateTime(2025, 11, 10, 21));
       expect(find.textContaining('On this day'), findsNothing);
       expect(find.textContaining('angry'), findsNothing);
+    });
+
+    testWidgets('a tag filter hides the anniversary and retires Read it', (
+      tester,
+    ) async {
+      final (_, store) = await withEntry(tester, DateTime(2025, 11, 10, 9));
+      await tester.runAsync(
+        () => store.journal.apply(
+          JournalChange.save(
+            id: 'family-save',
+            ownerId: store.ownerId,
+            entryId: 'family',
+            text: 'Synthetic family entry.',
+            source: JournalSource.pen,
+            at: DateTime(2026, 2, 3, 9),
+            prompt: '',
+            tags: {JournalTag.family},
+          ),
+        ),
+      );
+      await openTab(tester, 'Walk');
+      final oldRead = tester.widget<FsButton>(_read).onPressed!;
+      final family = find.widgetWithText(ChoiceChip, 'Family');
+      await tapVisible(tester, family);
+      expect(_card, findsNothing);
+      oldRead();
+      await tester.pumpAndSettle();
+      expect(find.byType(JournalEntryPage), findsNothing);
+      expect(find.text(words), findsNothing);
+      await tapVisible(tester, family);
+      expect(_card, findsOneWidget);
+      await tapVisible(tester, _read);
+      expect(tester.widget<TextField>(entryBox).controller!.text, words);
+    });
+
+    testWidgets('Read it refuses a previous day before the clock tick', (
+      tester,
+    ) async {
+      final (app, _) = await withEntry(tester, DateTime(2025, 11, 10, 9));
+      await openJournal(tester);
+      final read = tester.widget<FsButton>(_read).onPressed!;
+      app.clock.time = DateTime(2026, 11, 11, 0, 0, 1);
+      read();
+      await tester.pumpAndSettle();
+      expect(find.byType(JournalEntryPage), findsNothing);
+      expect(find.byType(JournalPage), findsOneWidget);
     });
 
     testWidgets('a deleted entry never comes back, and it goes as soon as he '
