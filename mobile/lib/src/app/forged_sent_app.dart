@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/clock.dart';
+import '../design/fs_hero_header.dart';
 import '../design/fs_theme.dart';
 import '../features/settings/domain/appearance.dart';
 import '../features/settings/presentation/appearance_card.dart';
 import '../features/workout/application/rest_alert_keeper.dart';
 import 'fs_router.dart';
+import 'help_search_launcher.dart';
 
 /// The app. It must sit under a `ProviderScope` that supplies
 /// `localStoreProvider`; `main` and the tests each do that.
@@ -88,6 +90,11 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
         Appearance.phone => widget.themeMode,
       },
       routerConfig: _router,
+      // Wires the round search button of every header to the help search.
+      builder: (BuildContext context, Widget? child) => FsHeroActionScope(
+        onSearch: openHelpSearch,
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
   }
 }

@@ -11,6 +11,7 @@ import '../../../design/fs_section_head.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../devotional/domain/devotional.dart';
+import '../../help/presentation/help_section_anchor.dart';
 import '../application/preview_points_provider.dart';
 import 'appearance_card.dart';
 
@@ -41,85 +42,139 @@ class SettingsPage extends ConsumerWidget {
     final store = ref.watch(localStoreProvider);
     final note = FsText.bodySmall.copyWith(color: colors.textMuted);
 
+    // One list child, so every help section is laid out and can be revealed
+    // even when large text puts it far below a short screen.
     return ListView(
       padding: EdgeInsets.zero,
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            FsSpacing.page,
-            20,
-            FsSpacing.page,
-            2,
-          ),
-          child: FsPageBar(onBack: onBack),
-        ),
-        const FsHeroHeader(kicker: 'This phone', title: 'Settings'),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            FsSpacing.page,
-            FsSpacing.block,
-            FsSpacing.page,
-            FsSpacing.pageBottom,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              const AppearanceCard(),
-              const SizedBox(height: FsSpacing.block),
-              _PreviewPointsCard(key: ObjectKey(store), store: store),
-              const SizedBox(height: FsSpacing.block),
-              FsCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    const FsSectionHead(title: 'My journal'),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Private. It is not sent to any server, and it is never scored.',
-                      style: note,
-                    ),
-                    const SizedBox(height: 10),
-                    FsButton.ghost(
-                      key: const ValueKey<String>('fs-settings-journal'),
-                      label: 'Open my journal',
-                      onPressed: onOpenJournal,
-                    ),
-                  ],
-                ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                FsSpacing.page,
+                20,
+                FsSpacing.page,
+                2,
               ),
-              const SizedBox(height: FsSpacing.block),
-              FsCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    const FsSectionHead(title: 'Scripture'),
-                    const SizedBox(height: 6),
-                    Text(ScriptureNotices.bsb, style: note),
-                    const SizedBox(height: 6),
-                    Text(ScriptureNotices.esv, style: note),
-                  ],
+              child: FsPageBar(onBack: onBack),
+            ),
+            const FsHeroHeader(
+              kicker: 'This phone',
+              title: 'Settings',
+              actions: <FsHeroAction>[
+                FsHeroAction(
+                  FsHeroActionKind.search,
+                  label: 'Search how the app works',
                 ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                FsSpacing.page,
+                FsSpacing.block,
+                FsSpacing.page,
+                FsSpacing.pageBottom,
               ),
-              const SizedBox(height: FsSpacing.block),
-              FsCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    const FsSectionHead(title: 'This build'),
-                    const SizedBox(height: 10),
-                    FsButton.ghost(
-                      label: 'Build status',
-                      onPressed: onOpenStatus,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const _HelpMark(
+                    section: HelpSection.appearance,
+                    child: AppearanceCard(),
+                  ),
+                  const SizedBox(height: FsSpacing.block),
+                  _HelpMark(
+                    section: HelpSection.previewPoints,
+                    child: _PreviewPointsCard(
+                      key: ObjectKey(store),
+                      store: store,
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: FsSpacing.block),
+                  FsCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        const FsSectionHead(title: 'My journal'),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Private. It is not sent to any server, and it is never scored.',
+                          style: note,
+                        ),
+                        const SizedBox(height: 10),
+                        FsButton.ghost(
+                          key: const ValueKey<String>('fs-settings-journal'),
+                          label: 'Open my journal',
+                          onPressed: onOpenJournal,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: FsSpacing.block),
+                  FsCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        const FsSectionHead(title: 'Scripture'),
+                        const SizedBox(height: 6),
+                        Text(ScriptureNotices.bsb, style: note),
+                        const SizedBox(height: 6),
+                        Text(ScriptureNotices.esv, style: note),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: FsSpacing.block),
+                  FsCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        const FsSectionHead(title: 'This build'),
+                        const SizedBox(height: 10),
+                        FsButton.ghost(
+                          label: 'Build status',
+                          onPressed: onOpenStatus,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ],
     );
   }
+}
+
+/// Marks a section a Help answer can reveal.
+///
+/// Each instance has its own key and registers it as the current one. A
+/// Settings page still animating out can then share the screen with a new one
+/// without two widgets holding the same GlobalKey.
+class _HelpMark extends ConsumerStatefulWidget {
+  const _HelpMark({required this.section, required this.child});
+
+  final HelpSection section;
+  final Widget child;
+
+  @override
+  ConsumerState<_HelpMark> createState() => _HelpMarkState();
+}
+
+class _HelpMarkState extends ConsumerState<_HelpMark> {
+  final GlobalKey _key = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(helpSectionKeysProvider)[widget.section] = _key;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      KeyedSubtree(key: _key, child: widget.child);
 }
 
 class _PreviewPointsCard extends ConsumerStatefulWidget {
