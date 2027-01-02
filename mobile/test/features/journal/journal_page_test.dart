@@ -1573,6 +1573,122 @@ void main() {
   });
 
   group('Read it confirms the entry before opening it', () {
+    testWidgets('failed read hides a deletion already committed before tap', (
+      tester,
+    ) async {
+      final journal = _LaggingRead();
+      final store = testStore(journal: journal);
+      await _seedAnniversary(store);
+      await pumpApp(tester, store: store);
+      await openTab(tester, 'Walk');
+      final gate = Completer<void>();
+      addTearDown(() {
+        if (!gate.isCompleted) gate.complete();
+      });
+      journal.watchGate = gate.future;
+      await journal.apply(_changeAnniversary(store, delete: true));
+      journal.failEntryRead = true;
+      await tapVisible(tester, _readIt);
+      expect(find.text('Private old words.'), findsNothing);
+      expect(find.byType(JournalEntryPage), findsNothing);
+    });
+
+    for (final recovery in ['retry', 'generation', 'return', 'delivery']) {
+      testWidgets(
+        'unrelated write and failed verification recover on $recovery',
+        (tester) async {
+          final journal = _LaggingRead();
+          final store = testStore(journal: journal);
+          await _seedAnniversary(store);
+          await pumpApp(tester, store: store);
+          await openTab(tester, 'Walk');
+          final watch = Completer<void>();
+          final entry = Completer<void>();
+          addTearDown(() {
+            if (!watch.isCompleted) watch.complete();
+            if (!entry.isCompleted) entry.complete();
+          });
+          journal.watchGate = watch.future;
+          journal.entryGate = entry.future;
+          await tapVisible(tester, _readIt);
+          await _seed(
+            tester,
+            store,
+            'other',
+            'Another entry.',
+            at: referenceTime,
+          );
+          journal.failEntryRead = true;
+          entry.complete();
+          await tester.pumpAndSettle();
+          expect(find.text('Private old words.'), findsNothing);
+          journal.failEntryRead = false;
+          journal.entryGate = null;
+          if (recovery == 'retry') {
+            await tapVisible(tester, _readIt);
+            expect(find.byType(JournalEntryPage), findsOneWidget);
+            await openTab(tester, 'Today');
+            await openTab(tester, 'Walk');
+          } else if (recovery == 'generation') {
+            await _seed(
+              tester,
+              store,
+              'another',
+              'Another unrelated entry.',
+              at: referenceTime,
+            );
+          } else if (recovery == 'delivery') {
+            journal.watchGate = null;
+            watch.complete();
+          } else {
+            await openTab(tester, 'Today');
+            await openTab(tester, 'Walk');
+          }
+          await tester.pumpAndSettle();
+          expect(find.text('Private old words.'), findsOneWidget);
+        },
+      );
+    }
+
+    testWidgets('verification interrupted by a tab switch retries on return', (
+      tester,
+    ) async {
+      final journal = _LaggingRead();
+      final store = testStore(journal: journal);
+      await _seedAnniversary(store);
+      await pumpApp(tester, store: store);
+      await openTab(tester, 'Walk');
+      final watch = Completer<void>();
+      final entry = Completer<void>();
+      addTearDown(() {
+        if (!watch.isCompleted) watch.complete();
+        if (!entry.isCompleted) entry.complete();
+      });
+      journal.watchGate = watch.future;
+      journal.failEntryRead = true;
+      await tapVisible(tester, _readIt);
+      expect(find.text('Private old words.'), findsNothing);
+      journal.failEntryRead = false;
+      journal.entryGate = entry.future;
+      await _seed(
+        tester,
+        store,
+        'other-return',
+        'Another entry.',
+        at: referenceTime,
+      );
+      await tester.pump();
+      expect(journal.entryReads, 2);
+      await openTab(tester, 'Today');
+      entry.complete();
+      await tester.pumpAndSettle();
+      journal.entryGate = null;
+      await openTab(tester, 'Walk');
+      await tester.pumpAndSettle();
+      expect(find.text('Private old words.'), findsOneWidget);
+      expect(find.byType(JournalEntryPage), findsNothing);
+    });
+
     testWidgets(
       'a held direct snapshot cannot expose an entry deleted while the watch is held',
       (tester) async {

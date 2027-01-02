@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -87,6 +89,10 @@ class _JournalPageState extends ConsumerState<JournalPage> {
   Object? _openingAnniversary;
   String? _anniversaryMessage;
   (String, int)? _suppressedEntry;
+  (LocalStore, LocalDate, OnThisDay)? _suppression;
+  StreamSubscription<int>? _suppressionChanges;
+  Object? _suppressionVerification;
+  bool _wasJournalVisible = false;
   final _statusKey = GlobalKey();
   Object? _resultMarker;
 
@@ -210,7 +216,62 @@ class _JournalPageState extends ConsumerState<JournalPage> {
         _sameVersion(live.entry, shown.entry);
   }
 
+  @override
+  void dispose() {
+    _suppressionChanges?.cancel();
+    super.dispose();
+  }
+
+  void _clearSuppression() {
+    _suppressionChanges?.cancel();
+    _suppressionChanges = null;
+    _suppressionVerification = null;
+    _suppression = null;
+    _suppressedEntry = null;
+  }
+
+  void _suppress(LocalStore store, LocalDate today, OnThisDay shown) {
+    _clearSuppression();
+    _suppressedEntry = (shown.entry.id, shown.entry.revision);
+    _suppression = (store, today, shown);
+    var last = store.journal.generation(store.ownerId);
+    _suppressionChanges = store.journal.watchGeneration(store.ownerId).listen((
+      next,
+    ) {
+      if (next == last) return;
+      last = next;
+      _verifySuppression();
+    });
+  }
+
+  Future<void> _verifySuppression() async {
+    final suppression = _suppression;
+    if (suppression == null || _openingAnniversary != null) return;
+    final (store, today, shown) = suppression;
+    if (!_canReadAnniversary(store, today)) return;
+    final request = _suppressionVerification = Object();
+    final generation = store.journal.generation(store.ownerId);
+    try {
+      final fresh = await store.journal.entry(store.ownerId, shown.entry.id);
+      if (!mounted ||
+          !identical(_suppressionVerification, request) ||
+          _suppression != suppression ||
+          !_canReadAnniversary(store, today) ||
+          generation != store.journal.generation(store.ownerId))
+        return;
+      if (fresh != null && _sameVersion(fresh, shown.entry)) {
+        setState(() {
+          _clearSuppression();
+          _anniversaryMessage = null;
+        });
+      }
+    } catch (_) {
+      // Keep the row hidden; a later generation, return, or tap can retry.
+    }
+  }
+
   void _cancelAnniversaryRead() {
+    _suppressionVerification = null;
     _openingAnniversary = null;
     _anniversaryMessage = null;
   }
@@ -245,39 +306,26 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     if (!mounted || !identical(_openingAnniversary, request)) return;
     setState(() => _openingAnniversary = null);
     if (!_canReadAnniversary(store, today)) return;
-    if (readFailed && generation == store.journal.generation(store.ownerId)) {
-      setState(
-        () => _anniversaryMessage = 'Could not open this entry. Try again.',
-      );
+    if (readFailed) {
+      setState(() {
+        _suppress(store, today, shown);
+        _anniversaryMessage =
+            generation != store.journal.generation(store.ownerId)
+            ? _changedPrayerMessage
+            : 'Could not open this entry. Try again.';
+      });
     } else if (generation != store.journal.generation(store.ownerId) ||
         current == null ||
         !_sameVersion(current, shown.entry)) {
+      final changedDuringRead =
+          generation != store.journal.generation(store.ownerId);
       setState(() {
-        _suppressedEntry = (shown.entry.id, shown.entry.revision);
+        _suppress(store, today, shown);
         _anniversaryMessage = _changedPrayerMessage;
       });
-      if (generation == store.journal.generation(store.ownerId)) return;
-      // An unrelated write can invalidate the first read. A single fresh
-      // read at the current generation can establish that this entry is
-      // unchanged; never open it automatically after that interruption.
-      final nextGeneration = store.journal.generation(store.ownerId);
-      try {
-        final fresh = await store.journal.entry(store.ownerId, shown.entry.id);
-        if (mounted &&
-            _canReadAnniversary(store, today) &&
-            _suppressedEntry == (shown.entry.id, shown.entry.revision) &&
-            nextGeneration == store.journal.generation(store.ownerId) &&
-            fresh != null &&
-            _sameVersion(fresh, shown.entry)) {
-          setState(() {
-            _suppressedEntry = null;
-            _anniversaryMessage = null;
-          });
-        }
-      } catch (_) {
-        // Keep the stale entry hidden if it cannot be verified.
-      }
+      if (changedDuringRead) unawaited(_verifySuppression());
     } else if (_watchStillShows(store, today, shown)) {
+      _clearSuppression();
       widget.onOpenEntry(current.id);
     }
   }
@@ -354,10 +402,16 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       _openingPrayer = null;
       _message = null;
       _resultMarker = null;
-      _suppressedEntry = null;
+      _clearSuppression();
+      _wasJournalVisible = false;
       _cancelAnniversaryRead();
     }
     final colors = FsColors.of(context);
+    ref.listen(journalEntriesProvider, (_, next) {
+      if (!next.isLoading && !next.hasError && _suppression != null) {
+        unawaited(_verifySuppression());
+      }
+    });
     final entries = ref.watch(journalEntriesProvider);
     final durable = ref.watch(journalDurableProvider);
     final today = ref.watch(todayDateProvider);
@@ -376,8 +430,15 @@ class _JournalPageState extends ConsumerState<JournalPage> {
           (entry) =>
               entry.id == suppressed.$1 && entry.revision <= suppressed.$2,
         )) {
-      _suppressedEntry = null;
+      _clearSuppression();
     }
+    final visible = _journalIsVisible;
+    if (visible && !_wasJournalVisible && _suppression != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_verifySuppression());
+      });
+    }
+    _wasJournalVisible = visible;
     final tags = widget.onBack == null && owned != null
         ? JournalTag.ordered(owned.expand((entry) => entry.tags))
         : const <JournalTag>{};
