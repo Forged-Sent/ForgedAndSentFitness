@@ -194,6 +194,29 @@ void main() {
       expect(find.text('Third entry.'), findsOneWidget);
     });
 
+    testWidgets('before a save, system Back, Back and Close from Today’s pen '
+        'all return to Today', (tester) async {
+      final app = await pumpApp(tester);
+      final routes = <Future<void> Function()>[
+        () => systemBack(tester),
+        () => tapVisible(tester, find.text('‹ BACK')),
+        () => tapVisible(
+          tester,
+          find.byKey(const ValueKey<String>('fs-entry-close')),
+        ),
+      ];
+      for (final leave in routes) {
+        await tester.tap(heroButton(FsHeroActionKind.journal));
+        await tester.pumpAndSettle();
+        await typeInto(tester, entryBox, 'Not saved.');
+        await leave();
+        expect(find.byType(TodayPage), findsOneWidget);
+        expect(find.byType(JournalEntryPage), findsNothing);
+        expect(find.byType(JournalPage), findsNothing);
+      }
+      expect(await app.savedJournal(tester), isEmpty);
+    });
+
     testWidgets('"Write another" gives an empty box, and what he writes there '
         'is an entry of its own', (tester) async {
       final app = await pumpApp(tester);

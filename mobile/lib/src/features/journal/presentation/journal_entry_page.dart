@@ -102,6 +102,11 @@ class JournalEntryPage extends ConsumerStatefulWidget {
   /// whether it is in his journal.
   final void Function(String entryId)? onSaved;
 
+  /// Where Back and Close go before a save. A new entry from the pen returns
+  /// where system Back does; every other page uses [onDone].
+  VoidCallback get _leaveUnsaved =>
+      entryId == null && about == null ? onFinished ?? onDone : onDone;
+
   @override
   ConsumerState<JournalEntryPage> createState() => _JournalEntryPageState();
 }
@@ -119,7 +124,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
       // A matching owner or entry id does not identify a local store.
       return _EntryNotice(
         message: 'Your journal changed. Go back to open it again.',
-        onBack: widget.onDone,
+        onBack: widget._leaveUnsaved,
       );
     }
     return _EntryEditor(page: widget, store: store);
@@ -608,7 +613,7 @@ class _EntryEditorState extends ConsumerState<_EntryEditor> {
   /// The page bar's Back, and Close. They wait while a change is on its way,
   /// also a tap that comes before the page is drawn again after Save.
   void _leave() {
-    if (_active && !_busy) widget.page.onDone();
+    if (_active && !_busy) widget.page._leaveUnsaved();
   }
 
   void _retryRead() {

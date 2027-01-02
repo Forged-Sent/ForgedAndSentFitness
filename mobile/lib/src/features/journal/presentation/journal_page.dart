@@ -83,6 +83,9 @@ class _JournalPageState extends ConsumerState<JournalPage> {
   _PrayerUpdate? _undo;
   Object? _openingPrayer;
   String? _message;
+  (LocalDate, String, int)? _anniversaryKey;
+  Object? _openingAnniversary;
+  String? _anniversaryMessage;
   final _statusKey = GlobalKey();
   Object? _resultMarker;
 
@@ -174,6 +177,83 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     }
   }
 
+  /// Whether the page that showed "On this day" is still the one he is on.
+  bool _canReadAnniversary(LocalStore store, LocalDate today) =>
+      mounted &&
+      identical(_store, store) &&
+      identical(store, ref.read(localStoreProvider)) &&
+      _view == _JournalView.entries &&
+      _tagFilter == null &&
+      today == LocalDate.of(ref.read(clockProvider).now()) &&
+      _journalIsVisible;
+
+  bool _sameVersion(JournalEntry current, JournalEntry shown) =>
+      current.ownerId == shown.ownerId &&
+      current.id == shown.id &&
+      current.revision == shown.revision &&
+      current.day == shown.day &&
+      current.createdAtUtc == shown.createdAtUtc &&
+      current.utcOffset == shown.utcOffset &&
+      current.editedAtUtc == shown.editedAtUtc;
+
+  bool _watchStillShows(LocalStore store, LocalDate today, OnThisDay shown) {
+    final entries = ref.read(journalEntriesProvider);
+    if (entries.isLoading || entries.hasError) return false;
+    final live = onThisDay(
+      entries.value?.where((entry) => entry.ownerId == store.ownerId) ??
+          const <JournalEntry>[],
+      today,
+    );
+    return live != null &&
+        live.ago == shown.ago &&
+        _sameVersion(live.entry, shown.entry);
+  }
+
+  void _cancelAnniversaryRead() {
+    _openingAnniversary = null;
+    _anniversaryMessage = null;
+  }
+
+  Future<void> _readAnniversary(
+    LocalStore store,
+    LocalDate today,
+    OnThisDay shown,
+  ) async {
+    if (_openingAnniversary != null ||
+        !_canReadAnniversary(store, today) ||
+        !_watchStillShows(store, today, shown)) {
+      return;
+    }
+
+    // A write can commit before the list's stream delivers its next value.
+    final request = Object();
+    setState(() {
+      _openingAnniversary = request;
+      _anniversaryMessage = null;
+    });
+    JournalEntry? current;
+    var readFailed = false;
+    try {
+      current = await store.journal.entry(store.ownerId, shown.entry.id);
+    } catch (_) {
+      // Nothing about the failure is logged: it could carry his words.
+      readFailed = true;
+    }
+
+    if (!mounted || !identical(_openingAnniversary, request)) return;
+    setState(() => _openingAnniversary = null);
+    if (!_canReadAnniversary(store, today)) return;
+    if (readFailed) {
+      setState(
+        () => _anniversaryMessage = 'Could not open this entry. Try again.',
+      );
+    } else if (current == null || !_sameVersion(current, shown.entry)) {
+      setState(() => _anniversaryMessage = _changedPrayerMessage);
+    } else if (_watchStillShows(store, today, shown)) {
+      widget.onOpenEntry(current.id);
+    }
+  }
+
   void _undoUpdate(_PrayerUpdate update) {
     if (!_canAct() || !identical(_undo, update)) return;
     final change = update.change;
@@ -246,6 +326,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       _openingPrayer = null;
       _message = null;
       _resultMarker = null;
+      _cancelAnniversaryRead();
     }
     final colors = FsColors.of(context);
     final entries = ref.watch(journalEntriesProvider);
@@ -278,7 +359,10 @@ class _JournalPageState extends ConsumerState<JournalPage> {
           ModalRoute.isCurrentOf(context) == false) {
         return;
       }
-      setState(() => _tagFilter = tag);
+      setState(() {
+        _tagFilter = tag;
+        _cancelAnniversaryRead();
+      });
     }
 
     final list = owned == null
@@ -297,6 +381,15 @@ class _JournalPageState extends ConsumerState<JournalPage> {
         _view == _JournalView.entries && filter == null && owned != null
         ? onThisDay(owned, today)
         : null;
+    // A delayed tap or notice belongs only to the card that issued it.
+    // Leaving and returning to Walk must not resume an old navigation.
+    final key = anniversary == null || !_journalIsVisible
+        ? null
+        : (today, anniversary.entry.id, anniversary.entry.revision);
+    if (key != _anniversaryKey) {
+      _anniversaryKey = key;
+      _cancelAnniversaryRead();
+    }
     final retry = _retry;
     final undo = _undo;
     final canOpenMovedPrayer =
@@ -351,7 +444,10 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                       label: Text(view.label),
                       materialTapTargetSize: MaterialTapTargetSize.padded,
                       selected: _view == view,
-                      onSelected: (_) => setState(() => _view = view),
+                      onSelected: (_) => setState(() {
+                        _view = view;
+                        _cancelAnniversaryRead();
+                      }),
                     ),
                 ],
               ),
@@ -383,28 +479,20 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                 const SizedBox(height: FsSpacing.heroGap),
                 _OnThisDayCard(
                   back: anniversary,
-                  onRead: () {
-                    if (!mounted ||
-                        !identical(store, ref.read(localStoreProvider)) ||
-                        _view != _JournalView.entries ||
-                        _tagFilter != null ||
-                        today != LocalDate.of(ref.read(clockProvider).now()) ||
-                        !_journalIsVisible) {
-                      return;
-                    }
-                    final current = ref.read(journalEntriesProvider);
-                    if (!current.isLoading &&
-                        !current.hasError &&
-                        (current.value?.any(
-                              (entry) =>
-                                  entry.ownerId == store.ownerId &&
-                                  entry.id == anniversary.entry.id,
-                            ) ??
-                            false)) {
-                      widget.onOpenEntry(anniversary.entry.id);
-                    }
-                  },
+                  onRead: _openingAnniversary == null
+                      ? () => _readAnniversary(store, today, anniversary)
+                      : null,
                 ),
+                if (_anniversaryMessage case final message?) ...<Widget>[
+                  const SizedBox(height: FsSpacing.heroGap),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      message,
+                      style: FsText.bodySmall.copyWith(color: colors.text),
+                    ),
+                  ),
+                ],
               ],
               if (_message case final message?) ...<Widget>[
                 const SizedBox(height: FsSpacing.heroGap),
@@ -642,7 +730,7 @@ class _OnThisDayCard extends StatelessWidget {
   const _OnThisDayCard({required this.back, required this.onRead});
 
   final OnThisDay back;
-  final VoidCallback onRead;
+  final VoidCallback? onRead;
 
   @override
   Widget build(BuildContext context) {

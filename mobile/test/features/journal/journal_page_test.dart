@@ -23,6 +23,70 @@ import 'package:forged_and_sent/src/storage/app_database.dart';
 
 import '../../support/fs_test_support.dart';
 
+/// A journal whose list can lag behind what is committed, and whose direct
+/// read can be held or refused.
+class _LaggingRead extends TestJournalRepository {
+  Future<void>? watchGate;
+  Future<void>? entryGate;
+  bool failEntryRead = false;
+  int entryReads = 0;
+
+  @override
+  Stream<List<JournalEntry>> watchEntries(String ownerId) =>
+      super.watchEntries(ownerId).asyncMap((entries) async {
+        await watchGate;
+        return entries;
+      });
+
+  @override
+  Future<JournalEntry?> entry(String ownerId, String entryId) async {
+    entryReads++;
+    if (failEntryRead) throw StateError('The test refused this read.');
+    final snapshot = await super.entry(ownerId, entryId);
+    await entryGate;
+    return snapshot;
+  }
+}
+
+/// An entry from one month before the test's today.
+Future<void> _seedAnniversary(LocalStore store) async {
+  await store.journal.apply(
+    JournalChange.save(
+      id: 'seed-old',
+      ownerId: store.ownerId,
+      entryId: 'old',
+      text: 'Private old words.',
+      source: JournalSource.pen,
+      at: DateTime(2026, 10, 10, 9),
+      tags: const {JournalTag.family},
+    ),
+  );
+}
+
+JournalChange _changeAnniversary(LocalStore store, {required bool delete}) =>
+    delete
+    ? JournalChange.delete(
+        id: 'delete-old',
+        ownerId: store.ownerId,
+        entryId: 'old',
+        at: referenceTime,
+      )
+    : JournalChange.save(
+        id: 'edit-old',
+        ownerId: store.ownerId,
+        entryId: 'old',
+        text: 'Newer words.',
+        source: JournalSource.pen,
+        at: referenceTime,
+      );
+
+final Finder _readIt = find.byKey(
+  const ValueKey<String>('fs-journal-on-this-day-read'),
+);
+
+const String _changedText =
+    'This entry has changed or was removed. Check your journal.';
+
 /// Puts an entry straight into the store, as if saved on [at].
 Future<void> _seed(
   WidgetTester tester,
@@ -1487,6 +1551,194 @@ void main() {
       (await replacement.journal.entry(replacement.ownerId, 'j1'))?.text,
       'Second owner entry.',
     );
+  });
+
+  group('Read it confirms the entry before opening it', () {
+    for (final delete in [false, true]) {
+      testWidgets('a committed write the list has not heard of does not open '
+          'the editor (delete: $delete)', (tester) async {
+        final journal = _LaggingRead();
+        final store = testStore(journal: journal);
+        await _seedAnniversary(store);
+        await pumpApp(tester, store: store);
+        await openTab(tester, 'Walk');
+        final gate = Completer<void>();
+        addTearDown(gate.complete);
+        journal.watchGate = gate.future;
+        await journal.apply(_changeAnniversary(store, delete: delete));
+
+        await tapVisible(tester, _readIt);
+
+        expect(journal.entryReads, 1);
+        expect(find.byType(JournalEntryPage), findsNothing);
+        expect(find.text(_changedText), findsOneWidget);
+      });
+    }
+
+    testWidgets('a refused read says so and can be tried again', (
+      tester,
+    ) async {
+      final journal = _LaggingRead()..failEntryRead = true;
+      final store = testStore(journal: journal);
+      await _seedAnniversary(store);
+      await pumpApp(tester, store: store);
+      await openTab(tester, 'Walk');
+
+      await tapVisible(tester, _readIt);
+      expect(find.byType(JournalEntryPage), findsNothing);
+      expect(
+        find.text('Could not open this entry. Try again.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('refused'), findsNothing);
+
+      journal.failEntryRead = false;
+      await tapVisible(tester, _readIt);
+      expect(_typed(tester), 'Private old words.');
+    });
+
+    testWidgets('an earlier read cannot take over after a round trip', (
+      tester,
+    ) async {
+      final journal = _LaggingRead();
+      final store = testStore(journal: journal);
+      await _seedAnniversary(store);
+      await pumpApp(tester, store: store);
+      await openTab(tester, 'Walk');
+      final gate = Completer<void>();
+      journal.entryGate = gate.future;
+      await tapVisible(tester, _readIt);
+      await openTab(tester, 'Today');
+      await openTab(tester, 'Walk');
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(JournalEntryPage), findsNothing);
+      expect(tester.widget<FsButton>(_readIt).onPressed, isNotNull);
+    });
+
+    testWidgets('a retry notice retires when the anniversary changes', (
+      tester,
+    ) async {
+      final journal = _LaggingRead()..failEntryRead = true;
+      final store = testStore(journal: journal);
+      await _seedAnniversary(store);
+      await pumpApp(tester, store: store);
+      await openTab(tester, 'Walk');
+      await tapVisible(tester, _readIt);
+      const message = 'Could not open this entry. Try again.';
+      expect(find.text(message), findsOneWidget);
+      await journal.apply(_changeAnniversary(store, delete: false));
+      await tester.pumpAndSettle();
+      expect(_readIt, findsOneWidget);
+      expect(find.text(message), findsNothing);
+    });
+
+    testWidgets('a held read cannot open after he goes to another tab', (
+      tester,
+    ) async {
+      final journal = _LaggingRead();
+      final store = testStore(journal: journal);
+      await _seedAnniversary(store);
+      await pumpApp(tester, store: store);
+      await openTab(tester, 'Walk');
+      final gate = Completer<void>();
+      journal.entryGate = gate.future;
+      await tapVisible(tester, _readIt);
+      await openTab(tester, 'Today');
+      gate.complete();
+      await tester.pumpAndSettle();
+      await openTab(tester, 'Walk');
+      expect(find.byType(JournalEntryPage), findsNothing);
+    });
+
+    for (final change in [
+      'nothing',
+      'day',
+      'filter',
+      'view',
+      'store',
+      'edit',
+      'delete',
+    ]) {
+      testWidgets('one held read, then $change', (tester) async {
+        final journal = _LaggingRead();
+        final store = testStore(journal: journal);
+        final replacement = testStore();
+        await _seedAnniversary(store);
+        await _seedAnniversary(replacement);
+        await store.journal.apply(
+          JournalChange.save(
+            id: 'plain',
+            ownerId: store.ownerId,
+            entryId: 'plain',
+            text: 'Untagged.',
+            source: JournalSource.pen,
+            at: referenceTime,
+          ),
+        );
+        final clock = TestClock();
+        final opened = <String>[];
+        Widget page(LocalStore source) => ProviderScope(
+          overrides: [
+            localStoreProvider.overrideWithValue(source),
+            clockProvider.overrideWithValue(clock),
+          ],
+          child: MaterialApp(
+            theme: FsTheme.dark,
+            home: Scaffold(
+              body: JournalPage(
+                onBack: null,
+                onNewEntry: () {},
+                onOpenEntry: opened.add,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpWidget(page(store));
+        await tester.pumpAndSettle();
+        final gate = Completer<void>();
+        journal.entryGate = gate.future;
+        final read = tester.widget<FsButton>(_readIt).onPressed!;
+        read();
+        read();
+        expect(journal.entryReads, 1);
+        await tester.pump();
+        expect(tester.widget<FsButton>(_readIt).onPressed, isNull);
+
+        switch (change) {
+          case 'day':
+            clock.time = DateTime(2026, 11, 11, 8);
+          case 'filter':
+            await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Family'));
+          case 'view':
+            await tapVisible(
+              tester,
+              find.widgetWithText(ChoiceChip, 'Answered'),
+            );
+          case 'store':
+            await tester.pumpWidget(page(replacement));
+          case 'edit':
+            await journal.apply(_changeAnniversary(store, delete: false));
+          case 'delete':
+            await journal.apply(_changeAnniversary(store, delete: true));
+        }
+        await tester.pumpAndSettle();
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(opened, change == 'nothing' ? <String>['old'] : isEmpty);
+
+        if (change != 'nothing') {
+          read();
+          await tester.pumpAndSettle();
+          // A callback from the earlier display does not even read again,
+          // except where the same display is on screen once more.
+          if (change != 'filter' && change != 'view') {
+            expect(journal.entryReads, 1);
+            expect(opened, isEmpty);
+          }
+        }
+      });
+    }
   });
 
   for (final scale in <double>[1.3, 2.0]) {
