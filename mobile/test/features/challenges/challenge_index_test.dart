@@ -84,7 +84,13 @@ void main() {
         }
       }
     }
-    for (final query in ['week 34 Iron Sharpens Iron', 'iron sharp week 34']) {
+    for (final query in [
+      'week 34 Iron Sharpens Iron',
+      'iron sharp week 34',
+      'Iron Sharpens Iron 34',
+      '34 Iron Sharpens Iron',
+      'sharpens iron 34',
+    ]) {
       expect(index.search(query).single.challenge.slot, 'family');
       expect(index.search(query, slot: 'iron'), isEmpty);
     }

@@ -83,12 +83,11 @@ class ChallengeIndex {
                     return entry.title.contains(word) &&
                         hasTitleWord(entry.title);
                   }
-                  // “iron 34” means the Iron slot. In “week 34 Iron
+                  // “iron 34” means the Iron slot. In “34 Iron
                   // Sharpens Iron”, “Sharpens” identifies the Family title.
                   if (numbered && slots.contains(word)) {
                     return word == entry.hit.challenge.slot ||
-                        (week != null &&
-                            entry.title.contains(word) &&
+                        (entry.title.contains(word) &&
                             hasTitleWord(entry.title));
                   }
                   return entry.terms.any((token) => token.startsWith(word));
