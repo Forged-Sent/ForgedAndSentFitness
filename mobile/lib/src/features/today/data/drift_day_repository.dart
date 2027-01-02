@@ -90,6 +90,10 @@ class DriftDayRepository implements DayRepository {
           chainLength: (previous?.chainLength ?? 0) + 1,
           replacesEventId: replaces,
         ),
+        // His creed is private: its checks and undos never enter the outbox.
+        sendState: event.item == DayItems.creed
+            ? SendState.none
+            : SendState.pending,
       );
       await _settle(<String>{event.id});
       return RecordOutcome.applied;
@@ -143,7 +147,7 @@ class DriftDayRepository implements DayRepository {
   /// the same place; the unique index would refuse it if they did.
   Future<void> _insert(
     CompletionEvent event, {
-    SendState sendState = SendState.pending,
+    required SendState sendState,
   }) async {
     final highest = _db.completionEvents.counter.max();
     final last = await (_db.selectOnly(

@@ -3,7 +3,8 @@
 /// sent yet: the sync worker that moves a pending one along is slice 6's
 /// and 7's.
 enum SendState {
-  /// Nothing to send: a plan the app made by itself.
+  /// Nothing to send: a plan the app made by itself, or a check or undo of
+  /// his creed made on this phone, which is private.
   none,
 
   /// Waiting to be sent.
