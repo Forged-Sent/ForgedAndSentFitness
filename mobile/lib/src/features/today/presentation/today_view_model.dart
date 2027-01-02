@@ -193,8 +193,16 @@ final todayViewModelProvider = AsyncNotifierProvider<TodayViewModel, TodayView>(
 );
 
 class TodayViewModel extends AsyncNotifier<TodayView> {
+  Object _sitOutScope = Object();
+
   @override
   Future<TodayView> build() async {
+    ref.listen<LocalStore>(localStoreProvider, (previous, next) {
+      if (!identical(previous, next)) _sitOutScope = Object();
+    });
+    ref.listen<LocalDate>(todayDateProvider, (previous, next) {
+      if (previous != next) _sitOutScope = Object();
+    });
     final date = ref.watch(todayDateProvider);
     final store = ref.watch(localStoreProvider);
     final sitOutState = ref.watch(sitOutHistoryProvider(store));
@@ -251,14 +259,20 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     required LocalDate shownDay,
     LocalDate? returningFrom,
   }) async {
-    if (!ref.mounted || !identical(owner, ref.read(localStoreProvider))) {
+    if (!ref.mounted ||
+        !identical(owner, ref.read(localStoreProvider)) ||
+        shownDay != ref.read(todayDateProvider) ||
+        LocalDate.of(ref.read(clockProvider).now()) != shownDay) {
       return SitOutSave.stale;
     }
+    final scope = _sitOutScope;
     final bool stored;
     try {
       stored = await owner.settings.changeSitOutHistory(owner.ownerId, (now) {
         if (!ref.mounted ||
+            !identical(scope, _sitOutScope) ||
             !identical(owner, ref.read(localStoreProvider)) ||
+            shownDay != ref.read(todayDateProvider) ||
             LocalDate.of(ref.read(clockProvider).now()) != shownDay) {
           return null;
         }

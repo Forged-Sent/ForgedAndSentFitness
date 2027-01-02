@@ -109,8 +109,9 @@ class _SitOutControlState extends ConsumerState<SitOutControl> {
             'The phone’s date is earlier than your last sit-out change.',
           _ => null,
         };
-    if (history == null && !view.sitOutReadFailed)
+    if (history == null && !view.sitOutReadFailed) {
       return const SizedBox.shrink();
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

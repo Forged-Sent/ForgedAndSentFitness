@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:async';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,6 +74,29 @@ void main() {
       addTearDown(db.close);
       return DriftSettingsRepository(db);
     });
+  });
+
+  test('Drift watch ignores unrelated settings writes', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final settings = DriftSettingsRepository(db);
+    final received = <Object>[];
+    final initial = Completer<void>();
+    final subscription = settings.watchSitOutHistory(_owner).listen((history) {
+      received.add(history);
+      if (!initial.isCompleted) initial.complete();
+    });
+    addTearDown(subscription.cancel);
+    await initial.future;
+    await settings.setShowPreviewPoints(true);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(received, hasLength(1));
+    await settings.changeSitOutHistory(
+      _owner,
+      (history) => history.startOn(_start),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(received, hasLength(2));
   });
 
   test(

@@ -15,6 +15,7 @@ import 'package:forged_and_sent/src/features/settings/data/settings_repository.d
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/today/domain/sit_out.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
+import 'package:forged_and_sent/src/features/today/presentation/today_view_model.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 
 import '../../support/event_ids.dart';
@@ -393,6 +394,54 @@ void main() {
       );
     },
   );
+
+  testWidgets('queued confirmation cannot survive A to B to A', (tester) async {
+    final settings = _SitOutSettings()..saveGate = Completer<void>();
+    final first = testStore(settings: settings);
+    final second = _anotherOwner(first);
+    final clock = TestClock(_morning(_date));
+    await pumpApp(tester, store: first, clock: clock);
+    await _startSitOut(tester);
+    await pumpApp(tester, store: second, clock: clock);
+    await pumpApp(tester, store: first, clock: clock);
+    settings.saveGate!.complete();
+    await tester.pumpAndSettle();
+    expect((await _history(tester, first)).spans, isEmpty);
+    expect((await _history(tester, second)).spans, isEmpty);
+  });
+
+  testWidgets('unrelated same-store refresh keeps a queued confirmation', (
+    tester,
+  ) async {
+    final settings = _SitOutSettings()..saveGate = Completer<void>();
+    final store = testStore(settings: settings);
+    final clock = TestClock(_morning(_date));
+    await pumpApp(tester, store: store, clock: clock);
+    await _startSitOut(tester);
+    await settings.setShowPreviewPoints(true);
+    ProviderScope.containerOf(
+      tester.element(find.byType(TodayPage)),
+    ).invalidate(todayViewModelProvider);
+    await tester.pumpAndSettle();
+    settings.saveGate!.complete();
+    await tester.pumpAndSettle();
+    expect((await _history(tester, store)).spans.single.start, _date);
+  });
+
+  testWidgets('queued confirmation cannot survive day A to B to A', (
+    tester,
+  ) async {
+    final settings = _SitOutSettings()..saveGate = Completer<void>();
+    final store = testStore(settings: settings);
+    final clock = TestClock(_morning(_date));
+    await pumpApp(tester, store: store, clock: clock);
+    await _startSitOut(tester);
+    await _advance(tester, clock, _date.addDays(1));
+    await _advance(tester, clock, _date);
+    settings.saveGate!.complete();
+    await tester.pumpAndSettle();
+    expect((await _history(tester, store)).spans, isEmpty);
+  });
 
   testWidgets('an owner switch hides an open return confirmation', (
     tester,

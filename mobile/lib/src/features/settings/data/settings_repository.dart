@@ -194,7 +194,11 @@ class DriftSettingsRepository implements SettingsRepository {
   Stream<SitOutHistory> watchSitOutHistory(String ownerId) {
     final query = _db.select(_db.appSettings)
       ..where((t) => t.key.equals(_sitOutKey(ownerId)));
-    return query.watchSingleOrNull().map((row) => _decodeSitOut(row?.value));
+    return query
+        .watchSingleOrNull()
+        .map((row) => row?.value)
+        .distinct()
+        .map(_decodeSitOut);
   }
 
   @override
