@@ -221,11 +221,38 @@ class WorkoutPage extends ConsumerStatefulWidget {
   /// once, while the entry is in his journal. The words stay there.
   final WroteAboutWorkout? wroteAboutIt;
 
+  // A route can stay alive in Train's background stack. Inspect the workout
+  // page attached to that route, including its local state and writes.
+  static final _pages = Expando<_WorkoutPageState>();
+
+  static bool hasWorkToKeep(Route<dynamic> route) =>
+      _pages[route]?._hasWorkToKeep ?? false;
+
   @override
   ConsumerState<WorkoutPage> createState() => _WorkoutPageState();
 }
 
 class _WorkoutPageState extends ConsumerState<WorkoutPage> {
+  ModalRoute<dynamic>? _route;
+
+  bool get _hasWorkToKeep =>
+      _busy ||
+      _opening ||
+      _reordering ||
+      _finishing ||
+      (widget.finishNow != null && !_finishedOnOpen) ||
+      _unsaved.isNotEmpty ||
+      (_drawn?.live ?? false);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (_route case final previous?) WorkoutPage._pages[previous] = null;
+    _route = route;
+    if (route != null) WorkoutPage._pages[route] = this;
+  }
+
   /// What this page asks for: the workout it was opened by, or what the day
   /// shows, or, once [_byId] is true, the workout it shows.
   WorkoutKey get _key =>
@@ -527,6 +554,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   @override
   void dispose() {
+    if (_route case final route? when WorkoutPage._pages[route] == this) {
+      WorkoutPage._pages[route] = null;
+    }
     // What this page said did not save is forgotten as he leaves it. What
     // failed in the moment he left, or while the line that says so was out
     // of his sight, is not.

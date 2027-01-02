@@ -40,10 +40,14 @@ class ForgedSentApp extends ConsumerStatefulWidget {
 }
 
 class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  final _trainScroll = ScrollController();
+
   late final GoRouter _router = buildFsRouter(
     mode: widget.mode,
     startupError: widget.startupError,
     storageFailed: widget.storageFailed,
+    trainScroll: _trainScroll,
   );
 
   /// Coming back to the app after midnight: Today must not still show
@@ -108,7 +112,34 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
   void _openTrain() {
     if (!mounted) return;
     ref.read(todayDateProvider.notifier).refresh();
-    openTrainFromReminder(_router);
+    final messenger = _messengerKey.currentState;
+    if (openTrainFromReminder(_router)) {
+      if (_trainScroll.hasClients) _trainScroll.jumpTo(0);
+      _dismissTrainReminder();
+    } else if (messenger != null && _deferredTrainReminder == null) {
+      _deferredTrainReminder = messenger.showMaterialBanner(
+        MaterialBanner(
+          content: const Text(
+            'Finish or close what you’re working on, then open Train.',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: _dismissTrainReminder,
+              child: const Text('Dismiss'),
+            ),
+            TextButton(onPressed: _openTrain, child: const Text('Open Train')),
+          ],
+        ),
+      );
+    }
+  }
+
+  ScaffoldFeatureController<MaterialBanner, MaterialBannerClosedReason>?
+  _deferredTrainReminder;
+
+  void _dismissTrainReminder() {
+    _deferredTrainReminder?.close();
+    _deferredTrainReminder = null;
   }
 
   /// A tap on a reminder opens today's reading, also when it is what started
@@ -139,6 +170,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     unawaited(_reminderTaps?.cancel());
     unawaited(_workoutReminderTaps?.cancel());
     _router.dispose();
+    _trainScroll.dispose();
     super.dispose();
   }
 
@@ -152,6 +184,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
       darkTheme: FsTheme.dark,
       themeMode: widget.themeMode,
       routerConfig: _router,
+      scaffoldMessengerKey: _messengerKey,
     );
   }
 }

@@ -1,6 +1,6 @@
 {
   "row": "A workout that is never finished",
-  "change": "After he has used the rest timer with notifications allowed, one local reminder per open workout follows his last saved change by two hours. A tap opens Train. Finish and Discard cancel it. No new prompt or permissions.",
-  "evidence": "open_workout_reminder_test.dart, local_notification_open_workout_reminders_test.dart and the workout repository contract cover eligibility, local activity, relaunch, cancellation and failure. The upgrade regressions failed first, then 394 focused tests passed with SQLite reopen, ownership and permission checks. Delivery on phones and after a reboot is not verified.",
+  "change": "After he has used the rest timer with notifications allowed, one local reminder per open workout follows his last saved change by two hours. A tap opens Train's card and offers Open Train for later when a journal draft, workout edit or dialog needs to stay open. Finish and Discard cancel the reminder. No new prompt or permissions.",
+  "evidence": "open_workout_reminder_test.dart, local_notification_open_workout_reminders_test.dart and the workout repository contract cover eligibility, local activity, relaunch, cancellation and failure. The upgrade regressions failed first, then 394 focused tests passed with SQLite reopen, ownership and permission checks. Reminder widget tests cover Train's card from a cold launch, a locked summary, a missing workout and a scrolled Train page, plus reaching the card after a journal draft, workout edit or Finish dialog. Delivery and taps on phones and after a reboot are not verified.",
   "next": "Reconcile Train, the workout page and Atlas workout-left-open-reminder. Verify delivery, notification taps and cancellation on both phone platforms."
 }

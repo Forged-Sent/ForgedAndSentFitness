@@ -11,10 +11,12 @@ import 'package:forged_and_sent/src/app/open_local_store_native.dart';
 import 'package:forged_and_sent/src/app/shell_destinations.dart';
 import 'package:forged_and_sent/src/core/clock.dart';
 import 'package:forged_and_sent/src/core/event_id.dart';
+import 'package:forged_and_sent/src/design/fs_page_bar.dart';
 import 'package:forged_and_sent/src/features/workout/application/open_workout_reminder_keeper.dart';
 import 'package:forged_and_sent/src/features/workout/application/rest_alert_keeper.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart';
 import 'package:go_router/go_router.dart';
 
@@ -77,6 +79,7 @@ class _RestPrompt extends FakeRestAlerts {
 final Finder _trainCard = find.byKey(
   const ValueKey<String>('fs-train-carried-over'),
 );
+final Finder _openTrain = find.widgetWithText(TextButton, 'Open Train');
 
 Future<WorkoutSession> _seed(LocalStore store, String id, DateTime startedAt) =>
     store.workouts.seedSession(newSession(id, startedAt, owner: store.ownerId));
@@ -462,10 +465,206 @@ void main() {
     );
   }
 
+  for (final finished in <bool>[true, false]) {
+    testWidgets(
+      'a warm tap opens the card instead of a ${finished ? 'locked summary' : 'missing workout'}',
+      (tester) async {
+        final old = (await tester.runAsync(() async {
+          await _seed(store, 'left-open', liftingEvening);
+          final old = newSession(
+            'old',
+            liftingEvening.subtract(const Duration(days: 3)),
+            owner: store.ownerId,
+          );
+          if (finished) {
+            await store.workouts.seedSession(old);
+            await store.workouts.finishSession(old.id, liftingEvening);
+          }
+          return old;
+        }))!;
+        await pumpApp(
+          tester,
+          store: store,
+          clock: TestClock(referenceTime),
+          workoutReminders: phone,
+        );
+        await openTab(tester, 'Train');
+        GoRouter.of(
+          tester.element(find.byType(TrainPage)),
+        ).go(ShellDestinations.sessionPath(old.day, old.id));
+        await tester.pumpAndSettle();
+        expect(
+          finished
+              ? find.textContaining('Locked.')
+              : find.text('This workout is not on this phone.'),
+          findsOneWidget,
+        );
+        await openTab(tester, 'Today');
+
+        phone.responses.add(null);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(WorkoutPage), findsNothing);
+        expect(_trainCard.hitTestable(), findsOneWidget);
+      },
+    );
+  }
+
+  testWidgets('a warm tap brings the card back into view on Train', (
+    tester,
+  ) async {
+    await tester.runAsync(() => _seed(store, 'left-open', liftingEvening));
+    await pumpApp(
+      tester,
+      store: store,
+      clock: TestClock(referenceTime),
+      workoutReminders: phone,
+    );
+    await openTab(tester, 'Train');
+    final list = find.descendant(
+      of: find.byType(TrainPage),
+      matching: find.byType(Scrollable),
+    );
+    await tester.drag(list, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(_trainCard.hitTestable(), findsNothing);
+
+    phone.responses.add(null);
+    await tester.pumpAndSettle();
+    expect(_trainCard.hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('a reminder waits for a Walk journal draft', (tester) async {
+    await tester.runAsync(() => _seed(store, 'left-open', liftingEvening));
+    await pumpApp(
+      tester,
+      store: store,
+      clock: TestClock(referenceTime),
+      workoutReminders: phone,
+    );
+    await openTab(tester, 'Walk');
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('fs-journal-new')),
+    );
+    await tester.enterText(entryBox, 'Keep writing on Walk');
+
+    phone.responses.add(null);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(entryBox).controller!.text,
+      'Keep writing on Walk',
+    );
+    expect(_trainCard, findsNothing);
+
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('fs-entry-save')),
+    );
+    await tapVisible(tester, _openTrain);
+    expect(_trainCard.hitTestable(), findsOneWidget);
+    expect(_openTrain, findsNothing);
+  });
+
+  testWidgets('a reminder leaves the Finish question and workout open', (
+    tester,
+  ) async {
+    await tester.runAsync(() => _seed(store, 'left-open', liftingEvening));
+    await pumpApp(
+      tester,
+      store: store,
+      clock: TestClock(referenceTime),
+      workoutReminders: phone,
+    );
+    await openTab(tester, 'Train');
+    await tapVisible(tester, _trainCard);
+    await showOnWorkoutPage(tester, finishWorkoutButton);
+    await tapVisible(tester, finishWorkoutButton);
+    final goBack = find.byKey(const ValueKey<String>('fs-finish-back'));
+    expect(goBack, findsOneWidget);
+
+    phone.responses.add(null);
+    await tester.pumpAndSettle();
+    expect(goBack.hitTestable(), findsOneWidget);
+    await tapVisible(tester, goBack);
+    expect(find.byType(WorkoutPage), findsOneWidget);
+    tester.widget<FsPageBar>(find.byType(FsPageBar)).onBack();
+    await tester.pumpAndSettle();
+    await tapVisible(tester, _openTrain);
+    expect(_trainCard.hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('a reminder leaves the Settings time picker in place', (
+    tester,
+  ) async {
+    await tester.runAsync(() => _seed(store, 'left-open', liftingEvening));
+    await pumpApp(
+      tester,
+      store: store,
+      clock: TestClock(referenceTime),
+      reminders: FakeReminders(),
+      workoutReminders: phone,
+    );
+    await openSettings(tester);
+    await tapVisible(tester, find.byKey(const ValueKey<String>('fs-reminder')));
+    final time = find.byKey(const ValueKey<String>('fs-reminder-time'));
+    await tapVisible(tester, time);
+
+    phone.responses.add(null);
+    await tester.pumpAndSettle();
+    expect(find.byType(TimePickerDialog), findsOneWidget);
+    await tapVisible(tester, find.text('PM'));
+    await tapVisible(tester, find.text('OK'));
+    expect(find.text('AT 6:00 PM'), findsOneWidget);
+    expect(_trainCard, findsNothing);
+
+    await tapVisible(tester, _openTrain);
+    expect(_trainCard.hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('a warm tap preserves a workout left open in the Train tab', (
+    tester,
+  ) async {
+    await tester.runAsync(() => _seed(store, 'left-open', liftingEvening));
+    await pumpApp(
+      tester,
+      store: store,
+      clock: TestClock(referenceTime),
+      workoutReminders: phone,
+    );
+    await openTab(tester, 'Train');
+    await tapVisible(tester, _trainCard);
+    final reps = repsField(0, 0);
+    await typeNumber(tester, reps, '9');
+    final workout = tester.state(find.byType(WorkoutPage));
+    await openTab(tester, 'Today');
+
+    phone.responses.add(null);
+    await tester.pumpAndSettle();
+    expect(tester.state(find.byType(WorkoutPage)), same(workout));
+    await showOnWorkoutPage(tester, reps);
+    final repsInput = find.descendant(
+      of: reps,
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(repsInput).controller!.text, '9');
+    expect(_openTrain, findsOneWidget);
+
+    tester.widget<FsPageBar>(find.byType(FsPageBar)).onBack();
+    await tester.pumpAndSettle();
+    await tapVisible(tester, _openTrain);
+    expect(_trainCard.hitTestable(), findsOneWidget);
+  });
+
   testWidgets('a warm tap brings the Train journal draft back intact', (
     tester,
   ) async {
     final session = (await tester.runAsync(() async {
+      await _seed(
+        store,
+        'left-open',
+        liftingEvening.subtract(const Duration(days: 3)),
+      );
       final seeded = await _seed(store, 'monday', liftingEvening);
       await store.workouts.finishSession(seeded.id, liftingEvening);
       return seeded;
@@ -494,5 +693,11 @@ void main() {
       tester.widget<TextField>(entryBox).controller!.text,
       'Only in this draft',
     );
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('fs-entry-save')),
+    );
+    await tapVisible(tester, _openTrain);
+    expect(_trainCard.hitTestable(), findsOneWidget);
   });
 }
