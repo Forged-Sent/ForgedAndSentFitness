@@ -145,6 +145,19 @@ void main() {
       );
     }, skip: skipOffWindows);
 
+    testWidgets('reviewing the journal in full, $name', (tester) async {
+      await appWithEntries(tester, themeMode);
+      await openJournal(tester);
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey('fs-journal-review-text')),
+      );
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/journal_text_$name.png'),
+      );
+    }, skip: skipOffWindows);
+
     testWidgets('an entry open to be changed, $name', (tester) async {
       await appWithEntries(tester, themeMode);
       await openJournal(tester);

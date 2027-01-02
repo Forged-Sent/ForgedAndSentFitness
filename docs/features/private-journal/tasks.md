@@ -75,13 +75,13 @@ The step adds two tables and changes none. Removing the feature's screens leaves
 
 ## Journal additions after the original approval
 
-**Tasks 2, 2a, 3, 5 and 7 are implemented under their individual decisions.** Search remains proposed. Export and the Sabbath self-check have decided designs and still need implementation. See [requirements.md](requirements.md).
+**Tasks 2, 2a, 3, 5 and 7 are implemented under their individual decisions. Task 4 has an on-device review.** Search remains proposed. File export, handoff and the Sabbath self-check still need implementation. See [requirements.md](requirements.md).
 
 1. Search: the Journal page reading what it holds; widget tests with deleted entries left out; screen reader and text scale 1.3.
 2. **Implemented.** Check the date and “Read it” on the Journal page under `2026-12-06-journal-on-this-day`. Include leap dates, month ends, restart, deleting the entry and what a screen reader can hear.
 2a. **Implemented.** For `2026-12-06-journal-after-a-save` check the three saved-card actions from the pen and New entry, back navigation, unanswered prayers, failure, deletion and owner changes. Verify that the reading and workout retain their own confirmations.
 3. **Implemented.** Tags and prayer lists under `2026-12-06-journal-tags-and-prayers` use the existing body format column. Check both stores, legacy rows, owner isolation, SQLite reopen, retries and the S2 privacy boundary. Hardware and spoken output remain unverified.
-4. Export, as record `2026-12-06-journal-export` says.
+4. **On-device review implemented.** [Journal text tests](../../../mobile/test/features/journal/journal_text_review_test.dart) cover full entries in date order, deletion, owner and store isolation, loading and failed reads, retry, large text, lazy rows, month navigation, opening the existing editor and returning after an edit or delete, keyboard focus, system Back and the web storage notice. [Journal golden tests](../../../mobile/test/features/journal/journal_golden_test.dart) cover the review in both themes. File creation and share-sheet handoff under `2026-12-06-journal-export` remain pending.
 5. **Implemented.** Native deleted-word cleanup under `2026-12-06-journal-deleted-words`. `deleted_words_test.dart` covers real SQLite bytes after an edit and delete, legacy free space, a blocked rewrite, failed marking, retry on a committed delete or replay, a failed delete and the DELETE journal-mode guard.
 6. The Sabbath self-check, as record `2026-12-06-journal-sabbath-self-check` says.
 7. "Write about this workout", as record `2026-12-06-journal-write-about-a-workout` says. **Built**: see [requirements.md](requirements.md).

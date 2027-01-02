@@ -17,6 +17,7 @@ import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../domain/journal_entry.dart';
 import '../domain/on_this_day.dart';
+import 'journal_review_reader.dart';
 import 'journal_view_model.dart';
 
 /// How many characters of an entry the list shows before "…". The
@@ -80,6 +81,8 @@ class JournalPage extends ConsumerStatefulWidget {
 
 class _JournalPageState extends ConsumerState<JournalPage> {
   _JournalView _view = _JournalView.entries;
+  bool _reviewing = false;
+  int _viewGeneration = 0;
   LocalStore? _store;
   JournalTag? _tagFilter;
   // A live reorder must not transfer keyboard focus to a different tag.
@@ -98,6 +101,32 @@ class _JournalPageState extends ConsumerState<JournalPage> {
   (LocalDate, _JournalView, JournalTag?)? _verificationView;
   final _statusKey = GlobalKey();
   Object? _resultMarker;
+
+  @override
+  void initState() {
+    super.initState();
+    // Clear private state even when the editor covers this route and its
+    // ordinary provider watches are paused.
+    ref.listenManual(localStoreProvider, (_, store) {
+      if (!identical(_store, store)) setState(() => _resetForStore(store));
+    });
+  }
+
+  void _resetForStore(LocalStore store) {
+    _store = store;
+    _view = _JournalView.entries;
+    _reviewing = false;
+    _tagFilter = null;
+    _tagChipKeys.clear();
+    _pending = null;
+    _retry = _undo = null;
+    _message = null;
+    _resultMarker = null;
+    _unverifiedRows.clear();
+    _rowRetries.clear();
+    _verificationView = null;
+    _retireView();
+  }
 
   void _setPrayerStatus(LocalStore source, JournalEntry entry) {
     if (!_canAct() ||
@@ -190,6 +219,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
   /// Whether the page that showed "On this day" is still the one he is on.
   bool _canReadAnniversary(LocalStore store, LocalDate today) =>
       mounted &&
+      !_reviewing &&
       identical(_store, store) &&
       identical(store, ref.read(localStoreProvider)) &&
       _view == _JournalView.entries &&
@@ -397,6 +427,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       _message = 'Updating prayer…';
       _retry = null;
       _undo = null;
+      _openingPrayer = null;
     });
     final actions = ref.read(journalActionsProvider);
     final result = await actions.applyPrayerChange(update.change);
@@ -434,25 +465,47 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     });
   }
 
+  // Review and the list share a route. Retire its old controls and pending
+  // navigation immediately, but keep the prayer update and its Undo.
+  void _retireView() {
+    _viewGeneration++;
+    _openingPrayer = null;
+    _cancelAnniversaryRead();
+  }
+
+  void _setReviewing(bool reviewing) {
+    setState(() {
+      _reviewing = reviewing;
+      _retireView();
+      _verificationView = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = ref.watch(localStoreProvider);
-    if (!identical(_store, store)) {
-      _store = store;
-      _view = _JournalView.entries;
-      _tagFilter = null;
-      _tagChipKeys.clear();
-      _pending = null;
-      _retry = _undo = null;
-      _openingPrayer = null;
-      _message = null;
-      _resultMarker = null;
-      _unverifiedRows.clear();
-      _rowRetries.clear();
-      _verificationView = null;
-      _cancelAnniversaryRead();
-    }
+    if (!identical(_store, store)) _resetForStore(store);
     final colors = FsColors.of(context);
+    bool current(int generation) =>
+        generation == _viewGeneration &&
+        _isCurrentStore(store) &&
+        _journalIsVisible;
+
+    if (_reviewing) {
+      final generation = _viewGeneration;
+      return _JournalTextReview(
+        key: ObjectKey(store),
+        store: store,
+        onClose: () {
+          if (current(generation)) _setReviewing(false);
+        },
+        onOpenEntry: (id) {
+          if (!current(generation)) return false;
+          widget.onOpenEntry(id);
+          return true;
+        },
+      );
+    }
     ref.listen(journalEntriesProvider, (_, next) {
       if (!next.isLoading && !next.hasError) _verifyRows(store);
     });
@@ -486,28 +539,31 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     final filter = _tagFilter;
     final view = _journalIsVisible ? (today, _view, filter) : null;
     if (view != _verificationView) {
+      _retireView();
       _verificationView = view;
       if (view != null && _unverifiedRows.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _verifyRows(store));
       }
     }
+    final generation = _viewGeneration;
+    VoidCallback fromList(VoidCallback action) => () {
+      if (current(generation)) action();
+    };
+
     final options = [
       for (final tag in tags)
         if (tag == filter || owned!.any((entry) => !entry.tags.contains(tag)))
           tag,
     ];
     void selectTag(JournalTag? tag) {
-      if (!mounted ||
-          !identical(store, ref.read(localStoreProvider)) ||
+      if (!current(generation) ||
           !identical(entries, ref.read(journalEntriesProvider)) ||
-          _view != _JournalView.entries ||
-          !TickerMode.valuesOf(context).enabled ||
-          ModalRoute.isCurrentOf(context) == false) {
+          _view != _JournalView.entries) {
         return;
       }
       setState(() {
         _tagFilter = tag;
-        _cancelAnniversaryRead();
+        _retireView();
       });
     }
 
@@ -552,7 +608,10 @@ class _JournalPageState extends ConsumerState<JournalPage> {
               FsSpacing.page,
               2,
             ),
-            child: FsPageBar(onBack: widget.onBack!, trailing: 'Write it down'),
+            child: FsPageBar(
+              onBack: fromList(widget.onBack!),
+              trailing: 'Write it down',
+            ),
           ),
         const FsHeroHeader(kicker: 'Only you can read it', title: 'My journal'),
         Padding(
@@ -571,7 +630,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                   key: const ValueKey<String>('fs-journal-new'),
                   label: 'New entry',
                   semanticLabel: 'New journal entry',
-                  onPressed: widget.onNewEntry,
+                  onPressed: fromList(widget.onNewEntry),
                 ),
               ),
               if (!durable) ...<Widget>[
@@ -590,10 +649,13 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                       label: Text(view.label),
                       materialTapTargetSize: MaterialTapTargetSize.padded,
                       selected: _view == view,
-                      onSelected: (_) => setState(() {
-                        _view = view;
-                        _cancelAnniversaryRead();
-                      }),
+                      onSelected: (_) {
+                        if (!current(generation)) return;
+                        setState(() {
+                          _view = view;
+                          _retireView();
+                        });
+                      },
                     ),
                 ],
               ),
@@ -626,7 +688,9 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                 _OnThisDayCard(
                   back: anniversary,
                   onRead: _openingAnniversary == null
-                      ? () => _readAnniversary(store, today, anniversary)
+                      ? fromList(
+                          () => _readAnniversary(store, today, anniversary),
+                        )
                       : null,
                 ),
                 if (_anniversaryMessage case final message?) ...<Widget>[
@@ -660,9 +724,9 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                         alignment: Alignment.centerLeft,
                         child: FsButton.ghost(
                           label: 'Retry prayer update',
-                          onPressed: () {
+                          onPressed: fromList(() {
                             if (identical(_retry, retry)) _apply(retry);
-                          },
+                          }),
                         ),
                       ),
                     if (undo != null)
@@ -672,13 +736,15 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                           FsButton.ghost(
                             label: 'Undo',
                             semanticLabel: 'Undo prayer update',
-                            onPressed: () => _undoUpdate(undo),
+                            onPressed: fromList(() => _undoUpdate(undo)),
                           ),
                           if (canOpenMovedPrayer)
                             FsButton.ghost(
                               label: 'Open prayer',
                               onPressed: _openingPrayer == null
-                                  ? () => _openMovedPrayer(store, undo)
+                                  ? fromList(
+                                      () => _openMovedPrayer(store, undo),
+                                    )
                                   : null,
                             ),
                         ],
@@ -707,19 +773,20 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                     _EntryRow(
                       entry: entry,
                       when: journalWhen(entry, today),
-                      onOpen: () {
-                        if (mounted &&
-                            _journalIsVisible &&
-                            !_needsVerification(entry) &&
-                            identical(store, ref.read(localStoreProvider))) {
+                      onOpen: fromList(() {
+                        if (!_needsVerification(entry) &&
+                            identical(
+                              entries,
+                              ref.read(journalEntriesProvider),
+                            )) {
                           widget.onOpenEntry(entry.id);
                         }
-                      },
+                      }),
                       onUpdatePrayer:
                           !_prayerBusy &&
                               (retry == null ||
                                   retry.change.entryId != entry.id)
-                          ? () => _setPrayerStatus(store, entry)
+                          ? fromList(() => _setPrayerStatus(store, entry))
                           : null,
                     ),
               if (list?.any(_needsVerification) ?? false) ...<Widget>[
@@ -734,7 +801,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                   alignment: Alignment.centerLeft,
                   child: FsButton.ghost(
                     label: 'Retry entries',
-                    onPressed: () => _verifyRows(store),
+                    onPressed: fromList(() => _verifyRows(store)),
                   ),
                 ),
               ],
@@ -744,23 +811,226 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                   alignment: Alignment.centerLeft,
                   child: FsButton.ghost(
                     label: 'Try again',
-                    onPressed: () {
-                      if (!mounted ||
-                          !identical(store, ref.read(localStoreProvider))) {
-                        return;
-                      }
-                      final current = ref.read(journalEntriesProvider);
-                      if (current.hasError && !current.isLoading) {
+                    onPressed: fromList(() {
+                      final live = ref.read(journalEntriesProvider);
+                      if (identical(entries, live) &&
+                          live.hasError &&
+                          !live.isLoading) {
                         ref.invalidate(journalEntriesProvider);
                       }
-                    },
+                    }),
                   ),
                 ),
               ],
+              const SizedBox(height: FsSpacing.block),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FsButton.ghost(
+                  key: const ValueKey<String>('fs-journal-review-text'),
+                  label: 'Review journal text',
+                  onPressed: fromList(() => _setReviewing(true)),
+                ),
+              ),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A fresh subscription for the active store, with no copied file or handoff.
+class _JournalTextReview extends ConsumerStatefulWidget {
+  const _JournalTextReview({
+    super.key,
+    required this.store,
+    required this.onClose,
+    required this.onOpenEntry,
+  });
+
+  final LocalStore store;
+  final VoidCallback onClose;
+  final bool Function(String id) onOpenEntry;
+
+  @override
+  ConsumerState<_JournalTextReview> createState() => _JournalTextReviewState();
+}
+
+class _JournalTextReviewState extends ConsumerState<_JournalTextReview> {
+  StreamSubscription<List<JournalEntry>>? _subscription;
+  List<JournalEntry>? _entries;
+  bool _failed = false;
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _subscribe();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_subscription?.cancel());
+    super.dispose();
+  }
+
+  bool _isCurrentRead(int generation) =>
+      mounted &&
+      generation == _generation &&
+      identical(widget.store, ref.read(localStoreProvider));
+
+  void _subscribe() {
+    final generation = ++_generation;
+    unawaited(_subscription?.cancel());
+    final store = widget.store;
+    _subscription = store.journal
+        .watchEntries(store.ownerId)
+        .listen(
+          (entries) {
+            if (!_isCurrentRead(generation)) return;
+            setState(() {
+              _failed = false;
+              _entries =
+                  entries
+                      .where((entry) => entry.ownerId == store.ownerId)
+                      .toList()
+                    ..sort((a, b) {
+                      final time = a.createdAtUtc.compareTo(b.createdAtUtc);
+                      return time != 0 ? time : a.id.compareTo(b.id);
+                    });
+            });
+          },
+          onError: (Object _) => _readFailed(generation),
+          onDone: () => _readFailed(generation),
+        );
+  }
+
+  void _readFailed(int generation) {
+    if (!_isCurrentRead(generation)) return;
+    setState(() {
+      _failed = true;
+      _entries = null;
+    });
+  }
+
+  void _retry(int generation) {
+    if (!_isCurrentRead(generation) || !_failed) return;
+    setState(() => _failed = false);
+    _subscribe();
+  }
+
+  bool _openEntry(int generation, JournalEntry entry) {
+    if (!_isCurrentRead(generation)) return false;
+    // A deletion, edit or read failure can arrive before the old button
+    // disappears. Check the live read rather than the row that was rendered.
+    final current = _entries?.any(
+      (candidate) =>
+          candidate.id == entry.id && candidate.revision == entry.revision,
+    );
+    return current == true && widget.onOpenEntry(entry.id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    final generation = _generation;
+    final entries = _entries ?? const <JournalEntry>[];
+    // Announce only the status, never the surrounding journal text.
+    Widget status(String message) =>
+        Semantics(container: true, liveRegion: true, child: Text(message));
+
+    return JournalReviewReader(
+      key: ValueKey(generation),
+      entries: entries,
+      onClose: widget.onClose,
+      onOpenEntry: (entry) => _openEntry(generation, entry),
+      header: Padding(
+        padding: const EdgeInsets.all(FsSpacing.page),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FsPageBar(onBack: widget.onClose, trailing: 'Journal text'),
+            const SizedBox(height: FsSpacing.block),
+            Semantics(
+              header: true,
+              child: Text(
+                'Private journal review',
+                style: FsText.sectionTitle.copyWith(color: colors.text),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'This is a private on-device review. A text file would be unprotected.',
+              style: FsText.bodySmall.copyWith(color: colors.textMuted),
+            ),
+            const SizedBox(height: FsSpacing.block),
+            if (!widget.store.journal.durable)
+              Text(
+                journalNotSavedNotice,
+                style: FsText.bodySmall.copyWith(color: colors.danger),
+              ),
+            if (_failed) ...[
+              status('Could not load journal text.'),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FsButton.ghost(
+                  label: 'Try again',
+                  onPressed: () => _retry(generation),
+                ),
+              ),
+            ] else if (_entries == null)
+              status('Loading journal text…')
+            else if (entries.isEmpty)
+              status('No saved entries yet.'),
+          ],
+        ),
+      ),
+      buildEntry: (entry, last, edit) {
+        final date =
+            '${shortDate(entry.day)}, ${entry.day.year} · ${clockTime(entry.createdAtLocal)}';
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: FsSpacing.heroGap,
+              runSpacing: 6,
+              children: [
+                Text(
+                  date,
+                  style: FsText.heroSubtitle.copyWith(color: colors.highlight),
+                ),
+                Semantics(
+                  container: true,
+                  child: FsButton.ghost(
+                    key: ValueKey<String>('fs-review-edit-${entry.id}'),
+                    label: 'Edit entry',
+                    semanticLabel: 'Edit entry from $date',
+                    onPressed: edit,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            if (entry.prompt.isNotEmpty) ...[
+              Text(
+                entry.prompt,
+                style: FsText.bodySmall.copyWith(color: colors.textMuted),
+              ),
+              const SizedBox(height: 4),
+            ],
+            if (entry.tags.isNotEmpty)
+              Text(
+                'Tags: ${entry.tags.map((tag) => tag.label).join(', ')}',
+                style: FsText.bodySmall.copyWith(color: colors.textMuted),
+              ),
+            Text(entry.text, style: FsText.body.copyWith(color: colors.text)),
+            if (!last)
+              Divider(height: FsSpacing.block * 1.5, color: colors.hairline),
+          ],
+        );
+      },
     );
   }
 }
