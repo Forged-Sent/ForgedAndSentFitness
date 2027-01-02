@@ -24,6 +24,20 @@ class _VolatileJournal extends TestJournalRepository {
   bool get durable => false;
 }
 
+class _HeldPrayerJournal extends TestJournalRepository {
+  Completer<void>? gateEntry;
+  int reads = 0;
+
+  @override
+  Future<JournalEntry?> entry(String ownerId, String entryId) async {
+    reads++;
+    final gate = gateEntry;
+    final snapshot = await super.entry(ownerId, entryId);
+    await gate?.future;
+    return snapshot;
+  }
+}
+
 void main() {
   setUpAll(loadAppFonts);
 
@@ -52,6 +66,151 @@ void main() {
       ),
     );
   }
+
+  group('journal review boundary', () {
+    final prayer = find.widgetWithText(FsButton, 'OPEN PRAYER');
+    final close = find.widgetWithText(FsButton, 'CLOSE');
+    final heading = find.text('Private journal review');
+    const text = 'Synthetic prayer.';
+
+    Future<_HeldPrayerJournal> movePrayer(WidgetTester tester) async {
+      final journal = _HeldPrayerJournal();
+      final store = testStore(journal: journal);
+      await saveFixture(store, 'prayer', DateTime(2025, 11, 10, 12), text, {
+        JournalTag.prayer,
+      });
+      await pumpApp(tester, store: store);
+      await openTab(tester, 'Walk');
+      await tapVisible(tester, find.text('MARK ANSWERED'));
+      expect(prayer, findsOneWidget);
+      return journal;
+    }
+
+    for (final exitFirst in [false, true]) {
+      final when = exitFirst ? 'after closing review' : 'during review';
+      testWidgets('a held Open prayer cannot navigate $when', (tester) async {
+        final journal = await movePrayer(tester);
+        final gate = journal.gateEntry = Completer<void>();
+        await tapVisible(tester, prayer);
+        expect(journal.reads, 1);
+        await tapVisible(tester, openReview);
+        if (exitFirst) await tapVisible(tester, close);
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(entryBox, findsNothing);
+        if (!exitFirst) {
+          expect(heading, findsOneWidget);
+          await tapVisible(tester, close);
+        }
+        expect(find.text('UNDO'), findsOneWidget);
+        await tapVisible(tester, prayer);
+        expect(tester.widget<TextField>(entryBox).controller!.text, text);
+      });
+    }
+
+    testWidgets('a prayer read cannot resume when its list is revisited', (
+      tester,
+    ) async {
+      final journal = await movePrayer(tester);
+      final gate = journal.gateEntry = Completer<void>();
+      await tapVisible(tester, prayer);
+      await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Answered'));
+      await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Entries'));
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(entryBox, findsNothing);
+      await tapVisible(tester, prayer);
+      expect(tester.widget<TextField>(entryBox).controller!.text, text);
+    });
+
+    for (final change in ['review', 'a newer prayer update']) {
+      testWidgets(
+        'an old read cannot release a new Open prayer request after $change',
+        (tester) async {
+          final journal = await movePrayer(tester);
+          final first = journal.gateEntry = Completer<void>();
+          await tapVisible(tester, prayer);
+          if (change == 'review') {
+            await tapVisible(tester, openReview);
+            await tester.binding.handlePopRoute();
+            await tester.pumpAndSettle();
+          } else {
+            await tapVisible(tester, find.text('REOPEN'));
+          }
+          expect(tester.widget<FsButton>(prayer).onPressed, isNotNull);
+          final second = journal.gateEntry = Completer<void>();
+          await tapVisible(tester, prayer);
+          expect(journal.reads, 2);
+          first.complete();
+          await tester.pumpAndSettle();
+          expect(entryBox, findsNothing);
+          expect(tester.widget<FsButton>(prayer).onPressed, isNull);
+          second.complete();
+          await tester.pumpAndSettle();
+          expect(tester.widget<TextField>(entryBox).controller!.text, text);
+        },
+      );
+    }
+
+    testWidgets(
+      'list controls retire on review and cannot revive after Close',
+      (tester) async {
+        final journal = await movePrayer(tester);
+        final oldPrayer = tester.widget<FsButton>(prayer).onPressed!;
+        final oldReview = tester.widget<FsButton>(openReview).onPressed!;
+        final oldRead = tester
+            .widget<FsButton>(
+              find.byKey(const ValueKey('fs-journal-on-this-day-read')),
+            )
+            .onPressed!;
+        final oldRow = tester
+            .widget<InkWell>(
+              find.byKey(const ValueKey('fs-journal-entry-prayer')),
+            )
+            .onTap!;
+        final oldNew = tester
+            .widget<FsButton>(find.byKey(const ValueKey('fs-journal-new')))
+            .onPressed!;
+        final oldUndo = tester
+            .widget<FsButton>(find.widgetWithText(FsButton, 'UNDO'))
+            .onPressed!;
+        final oldReopen = tester
+            .widget<FsButton>(find.widgetWithText(FsButton, 'REOPEN'))
+            .onPressed!;
+        final writes = journal.attempts;
+        Future<void> tryOldActions() async {
+          oldPrayer();
+          oldRead();
+          oldRow();
+          oldNew();
+          oldUndo();
+          oldReopen();
+          await tester.pumpAndSettle();
+          expect(journal.reads, 0);
+          expect(journal.attempts, writes);
+          expect(entryBox, findsNothing);
+        }
+
+        oldReview();
+        await tryOldActions();
+        expect(heading, findsOneWidget);
+        await tryOldActions();
+        final oldClose = tester.widget<FsButton>(close).onPressed!;
+        await tapVisible(tester, close);
+        await tryOldActions();
+        oldReview();
+        await tester.pumpAndSettle();
+        expect(heading, findsNothing);
+        await tapVisible(tester, openReview);
+        oldClose();
+        await tester.pumpAndSettle();
+        expect(heading, findsOneWidget);
+        await tapVisible(tester, close);
+        await tapVisible(tester, find.text('UNDO'));
+        expect(find.text('MARK ANSWERED'), findsOneWidget);
+      },
+    );
+  });
 
   testWidgets('edit from a month returns to the same place on Walk', (
     tester,
