@@ -192,6 +192,14 @@ void _expectEveryWordWhole(WidgetTester tester, Finder within) {
 class _IdentityWorkouts extends TestWorkoutRepository {
   _IdentityWorkouts(super.days);
 
+  Completer<void>? personalRead;
+
+  @override
+  Future<WorkoutSession?> readSessionById(String sessionId) async {
+    if (sessionId == 'list') await personalRead?.future;
+    return super.readSessionById(sessionId);
+  }
+
   Completer<void>? openRead;
   bool refuseOpenRead = false;
 
@@ -713,6 +721,91 @@ void main() {
   });
 
   group('Discard', () {
+    testWidgets('a confirmed personal discard owns the slow lookup', (
+      tester,
+    ) async {
+      final store = _identityStore('test-owner');
+      final workouts = store.workouts as _IdentityWorkouts;
+      await tester.runAsync(() async {
+        await _seedIdentityWorkout(store, 'Earlier workout');
+        await workouts.startSession(
+          NewSession.own(
+            id: 'list',
+            ownerId: store.ownerId,
+            name: 'Listed workout',
+            startedAt: _tuesdayMorning,
+            finishEventId: eid('list-finish'),
+          ),
+        );
+      });
+      await pumpApp(tester, store: store, clock: TestClock(_tuesdayMorning));
+      await openTab(tester, 'Train');
+      expect(tester.widget<FsButton>(_discard).onPressed, isNotNull);
+      final listed = find.byKey(const ValueKey('fs-own-discard-list'));
+      await tapVisible(tester, listed);
+      final held = workouts.personalRead = Completer<void>();
+      addTearDown(() {
+        if (!held.isCompleted) held.complete();
+      });
+      await tapVisible(tester, _confirm);
+      expect(tester.widget<FsButton>(_discard).onPressed, isNull);
+      held.complete();
+      await tester.pumpAndSettle();
+      expect(listed, findsNothing);
+      expect(tester.widget<FsButton>(_discard).onPressed, isNotNull);
+      expect(
+        find.descendant(
+          of: _carriedCard,
+          matching: find.text('Earlier workout'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        (await tester.runAsync(
+          () => workouts.readSessionById('mon'),
+        ))!.finished,
+        isFalse,
+      );
+      expect(
+        await tester.runAsync(() => workouts.readSessionById('list')),
+        isNull,
+      );
+    });
+
+    testWidgets(
+      'a failed personal discard has one notice until retry succeeds',
+      (tester) async {
+        final store = testStore();
+        final workouts = store.workouts as TestWorkoutRepository;
+        await tester.runAsync(
+          () => workouts.startSession(
+            NewSession.own(
+              id: 'list',
+              ownerId: store.ownerId,
+              name: 'Listed workout',
+              startedAt: _tuesdayMorning,
+              finishEventId: eid('list-finish'),
+            ),
+          ),
+        );
+        await pumpApp(tester, store: store, clock: TestClock(_tuesdayMorning));
+        await openTab(tester, 'Train');
+        final discard = find.byKey(const ValueKey('fs-own-discard-list'));
+        final notice = find.textContaining('did not discard');
+        workouts.failWrites = true;
+        await tapVisible(tester, discard);
+        await tapVisible(tester, _confirm);
+        expect(notice, findsOneWidget);
+        expect(find.text(trainDiscardFailedNotice), findsOneWidget);
+        expect(find.text('Listed workout'), findsOneWidget);
+        workouts.failWrites = false;
+        await tapVisible(tester, discard);
+        await tapVisible(tester, _confirm);
+        expect(notice, findsNothing);
+        expect(find.text('Listed workout'), findsNothing);
+      },
+    );
+
     for (final carried in [true, false]) {
       testWidgets('a store change hides the ${carried ? "carried" : "listed"} '
           'personal discard dialog and cached Train titles', (tester) async {

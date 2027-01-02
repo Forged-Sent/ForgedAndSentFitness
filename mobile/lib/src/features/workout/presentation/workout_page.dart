@@ -1622,7 +1622,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
   Object? _pendingPicker;
 
-  bool _canOpenPicker(WorkoutSession session) =>
+  bool _canChangeExercises(WorkoutSession session) =>
       mounted &&
       TickerMode.valuesOf(context).enabled &&
       ModalRoute.of(context)?.isCurrent == true &&
@@ -1633,7 +1633,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
   /// Opens the list he adds an exercise from.
   Future<void> _openAddExercise(WorkoutSession session) async {
-    if (_busy || !_canOpenPicker(session)) return;
+    if (_busy || !_canChangeExercises(session)) return;
     final owner = ref.read(localStoreProvider);
     if (!identical(widget.store, owner) || session.ownerId != owner.ownerId) {
       return;
@@ -1641,7 +1641,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     final request = _pendingPicker = Object();
     bool current() =>
         identical(_pendingPicker, request) &&
-        _canOpenPicker(session) &&
+        _canChangeExercises(session) &&
         identical(ref.read(localStoreProvider), owner);
 
     // The tab stays mounted. Retire the read on the first covered frame,
@@ -1717,16 +1717,33 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
   /// Removes an exercise he added. It is closed from the tap on, on this
   /// page and on one he opens after it: see [ExercisesLeaving].
-  Future<void> _removeExercise(SessionExercise exercise) async {
-    if (ref.read(exercisesLeavingProvider).contains(exercise.id)) return;
+  Future<void> _removeExercise(
+    WorkoutSession session,
+    SessionExercise exercise,
+  ) async {
+    if (!_ownsStore ||
+        _busy ||
+        _reordering ||
+        _shown != session.id ||
+        !_canChangeExercises(session) ||
+        !identical(_writes, ref.read(workoutWritesProvider)) ||
+        ref.read(workoutBeingDiscardedProvider) == session.id ||
+        ref.read(discardedSessionsProvider).contains(session.id) ||
+        ref.read(exercisesLeavingProvider).contains(exercise.id) ||
+        _unsavedInExercise(_unsaved, exercise) ||
+        _swapPending(exercise)) {
+      return;
+    }
     FocusManager.instance.primaryFocus?.unfocus();
     // What he typed in it a moment ago may still be on its way to the
     // store, and may yet fail.
     final typed = _setsAnswered;
     final writes = _writes;
-    final sessionId = _sessionId;
+    final sessionId = session.id;
     final removal = _model.removeExercise(
       exercise,
+      store: widget.store,
+      sessionId: sessionId,
       nothingUnsaved: () async {
         await typed;
         return !_unsavedInExercise(writes.failed(sessionId), exercise);
@@ -1738,13 +1755,14 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
         (ExerciseRemoval outcome) => outcome != ExerciseRemoval.failed,
       ),
     );
-    if (await removal != ExerciseRemoval.removed) {
+    final outcome = await removal;
+    if (!_ownsStore || _shown != sessionId) return;
+    if (outcome != ExerciseRemoval.removed) {
       // It was kept if something he typed on an earlier opening of this
       // page could not be stored: the page says so.
       _takeEarlierFailures();
       return;
     }
-    if (!mounted) return;
     // A rest timer or a set that did not save is gone with the exercise:
     // there is nothing left to try again.
     setState(() {
@@ -2626,7 +2644,8 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
                 sessionId: session.id,
                 unsaved: _unsaved,
                 onRemove: _removeSet,
-                onRemoveExercise: _removeExercise,
+                onRemoveExercise: () =>
+                    _removeExercise(session, session.exercises[i]),
                 takes: (SessionSet set) =>
                     _takes(session, session.exercises[i], set),
                 leaving: _leaving.contains(session.exercises[i].id),

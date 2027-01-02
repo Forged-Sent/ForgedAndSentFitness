@@ -1483,14 +1483,34 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// [ExerciseRemoval.failed], so that he is told.
   Future<ExerciseRemoval> removeExercise(
     SessionExercise exercise, {
+    required LocalStore store,
+    required String sessionId,
     required Future<bool> Function() nothingUnsaved,
   }) async {
-    final workouts = _workouts;
+    bool removableIn(WorkoutSession? session) =>
+        session != null &&
+        session.id == sessionId &&
+        session.ownerId == store.ownerId &&
+        session.day == day &&
+        !session.finished &&
+        session.exercises.any(
+          (row) =>
+              row.id == exercise.id &&
+              row.movementId == exercise.movementId &&
+              row.canBeRemoved,
+        );
+    if (!ref.mounted ||
+        !identical(ref.read(localStoreProvider), store) ||
+        !exercise.canBeRemoved ||
+        !removableIn(ref.read(_selectedSession).value) ||
+        ref.read(exercisesLeavingProvider).contains(exercise.id)) {
+      return ExerciseRemoval.kept;
+    }
+    final writes = ref.read(workoutWritesProvider);
+    final workouts = store.workouts;
     final alerts = _alerts;
     final leaving = ref.read(exercisesLeavingProvider.notifier);
     leaving._add(exercise.id);
-    final writes = _writes;
-    final sessionId = state.value?.session?.id;
     final changes = <String>{
       for (final set in exercise.sets) ...<String>[
         SetChange.reps(set.id),
@@ -1500,17 +1520,23 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     };
     var removed = false;
     var lost = false;
-    final reached = await _write(() async {
-      if (!await nothingUnsaved()) return;
+    final reached = await writes.add(day, () async {
+      if (!await nothingUnsaved() || !writes._storeIsCurrent()) return;
       lost = writes.failed(sessionId).any(changes.contains);
-      if (!lost) removed = await workouts.removeExercise(exercise.id);
-    });
-    if (!removed) leaving._stays(exercise.id);
+      if (lost) return;
+      // The queue can outlive the page. Check the source after earlier writes
+      // settle, without reading a disposed or repurposed view model.
+      final current = await workouts.readSessionById(sessionId);
+      if (!writes._storeIsCurrent() || !removableIn(current)) return;
+      removed = await workouts.removeExercise(exercise.id);
+    }, sessionId: sessionId);
+    // The notifier can now belong to a new store with the same IDs.
+    if (!removed && writes._storeIsCurrent()) leaving._stays(exercise.id);
     if (!reached || lost) return ExerciseRemoval.failed;
     if (!removed) return ExerciseRemoval.kept;
-    _rest.remove(exercise.id);
+    writes._rests.remove(exercise.id);
     // A rest that was running for it goes with it, and its alert too.
-    unawaited(alerts.sync());
+    if (writes._storeIsCurrent()) unawaited(alerts.sync());
     return ExerciseRemoval.removed;
   }
 

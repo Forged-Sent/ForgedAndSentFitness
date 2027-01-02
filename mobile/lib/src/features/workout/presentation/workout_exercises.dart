@@ -269,7 +269,7 @@ class _LiveExercise extends StatelessWidget {
   final void Function(SessionExercise exercise, SessionSet set) onRemove;
 
   /// Called when he tapped "Remove exercise" on one he added.
-  final void Function(SessionExercise exercise) onRemoveExercise;
+  final VoidCallback onRemoveExercise;
 
   /// Opens the list of lifts he can do in place of this one. Null where
   /// "Alt" is not offered.
@@ -344,7 +344,15 @@ class _LiveExercise extends StatelessWidget {
               onRemove:
                   exercise.canBeRemoved &&
                       !_unsavedInExercise(unsaved, exercise)
-                  ? () => onRemoveExercise(exercise)
+                  ? () {
+                      if (!context.mounted ||
+                          !identical(context.widget, this) ||
+                          closed ||
+                          leaving) {
+                        return;
+                      }
+                      onRemoveExercise();
+                    }
                   : null,
             )
           : null,

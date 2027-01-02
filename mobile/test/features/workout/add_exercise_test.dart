@@ -25,7 +25,9 @@ import 'package:forged_and_sent/src/features/workout/presentation/workout_page.d
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
     show
         ExerciseAdd,
+        ExerciseRemoval,
         WorkoutKey,
+        exercisesLeavingProvider,
         workoutPlanProvider,
         workoutViewModelProvider,
         workoutWritesProvider;
@@ -2066,6 +2068,201 @@ void main() {
   });
 
   group('removing an exercise he added', () {
+    Future<LocalStore> matchingStore(WidgetTester tester) async {
+      final store = testStore();
+      await tester.runAsync(() async {
+        await store.workouts.seedSession(
+          newSession('pair', liftingEvening, owner: store.ownerId),
+        );
+        expect(
+          await store.workouts.addExercise(
+            'pair',
+            exercise('curl', position: 2, movementId: 'Barbell Curl'),
+            ownerId: store.ownerId,
+          ),
+          isTrue,
+        );
+      });
+      return store;
+    }
+
+    Future<VoidCallback> openRemoval(
+      WidgetTester tester,
+      LocalStore store,
+    ) async {
+      await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await showOnWorkoutPage(tester, _removeExercise(2));
+      return tester.widget<FsButton>(_removeExercise(2)).onPressed!;
+    }
+
+    testWidgets('the model refuses a Remove exercise for a different store, '
+        'workout or movement before starting a write', (tester) async {
+      final store = await matchingStore(tester);
+      final other = await matchingStore(tester);
+      await openRemoval(tester, store);
+      final container = ProviderScope.containerOf(
+        tester.element(_removeExercise(2)),
+        listen: false,
+      );
+      final model = container.read(
+        workoutViewModelProvider(const WorkoutKey(_monday)).notifier,
+      );
+      final row = (await store.workouts.readSessionById(
+        'pair',
+      ))!.exercises.last;
+      final swapped = exercise(
+        'curl',
+        position: 2,
+        movementId: 'Row',
+        added: true,
+      );
+      for (final (source, id, target) in [
+        (other, 'pair', row),
+        (store, 'different', row),
+        (store, 'pair', swapped),
+      ]) {
+        var asked = false;
+        expect(
+          await model.removeExercise(
+            target,
+            store: source,
+            sessionId: id,
+            nothingUnsaved: () async {
+              asked = true;
+              return true;
+            },
+          ),
+          ExerciseRemoval.kept,
+        );
+        expect(asked, isFalse);
+      }
+      expect(container.read(exercisesLeavingProvider), isEmpty);
+      for (final source in [store, other]) {
+        expect((source.workouts as TestWorkoutRepository).exerciseRemovals, 0);
+      }
+    });
+
+    for (final queued in [false, true]) {
+      testWidgets('a retained Remove exercise cannot delete across matching '
+          'stores (queued: $queued)', (tester) async {
+        final first = await matchingStore(tester);
+        final next = await matchingStore(tester);
+        final remove = await openRemoval(tester, first);
+        final container = ProviderScope.containerOf(
+          tester.element(_removeExercise(2)),
+          listen: false,
+        );
+        final scope = tester.widget<ProviderScope>(find.byType(ProviderScope));
+        final writes = container.read(workoutWritesProvider);
+        final gate = Completer<void>();
+        if (queued) {
+          unawaited(writes.add(_monday, () => gate.future));
+          remove();
+          await tester.pump();
+        }
+        container.updateOverrides([
+          localStoreProvider.overrideWithValue(next),
+          ...scope.overrides.skip(1),
+        ]);
+        // Before the old rows are disposed the two stores, even their set
+        // IDs, look identical. No action belongs to the replacement.
+        if (!queued) remove();
+        await tester.pumpAndSettle();
+        gate.complete();
+        await tester.pumpAndSettle();
+        await writes.settled(_monday);
+        for (final store in [first, next]) {
+          expect((store.workouts as TestWorkoutRepository).exerciseRemovals, 0);
+          final session = await store.workouts.readSessionById('pair');
+          expect(session!.exercises.last.id, 'curl');
+        }
+        await showOnWorkoutPage(tester, _removeExercise(2));
+        await tester.tap(_removeExercise(2));
+        await tester.pumpAndSettle();
+        expect(
+          (await next.workouts.readSessionById('pair'))!.exercises,
+          hasLength(2),
+        );
+        expect(
+          (await first.workouts.readSessionById('pair'))!.exercises,
+          hasLength(3),
+        );
+      });
+    }
+
+    testWidgets('a retained Remove exercise failure cannot unlock a matching '
+        'removal in a replacement store', (tester) async {
+      final first = await matchingStore(tester);
+      final next = await matchingStore(tester);
+      final original = first.workouts as TestWorkoutRepository;
+      final replacement = next.workouts as TestWorkoutRepository;
+      final remove = await openRemoval(tester, first);
+      original.hold();
+      remove();
+      await tester.pumpAndSettle();
+      expect(original.exerciseRemovals, 1);
+      await pumpApp(tester, store: next, clock: TestClock(liftingEvening));
+      await showOnWorkoutPage(tester, _removeExercise(2));
+      final container = ProviderScope.containerOf(
+        tester.element(_removeExercise(2)),
+        listen: false,
+      );
+      replacement.hold();
+      await tester.tap(_removeExercise(2));
+      await tester.pumpAndSettle();
+      expect(replacement.exerciseRemovals, 1);
+      expect(container.read(exercisesLeavingProvider), contains('curl'));
+      original.failNextWrite = true;
+      original.release();
+      await tester.pumpAndSettle();
+      expect(container.read(exercisesLeavingProvider), contains('curl'));
+      expect(_saveFailed, findsNothing);
+      replacement.release();
+      await tester.pumpAndSettle();
+      expect(
+        (await replacement.readSessionById('pair'))!.exercises,
+        hasLength(2),
+      );
+      expect((await original.readSessionById('pair'))!.exercises, hasLength(3));
+    });
+
+    for (final detour in [
+      'disposed page',
+      'different tab',
+      'covering dialog',
+    ]) {
+      testWidgets('a retained Remove exercise ignores a $detour', (
+        tester,
+      ) async {
+        final store = await matchingStore(tester);
+        final remove = await openRemoval(tester, store);
+        switch (detour) {
+          case 'disposed page':
+            await systemBack(tester);
+            expect(find.byType(WorkoutPage, skipOffstage: false), findsNothing);
+          case 'different tab':
+            await openTab(tester, 'Today');
+          case 'covering dialog':
+            unawaited(
+              showDialog<void>(
+                context: tester.element(_removeExercise(2)),
+                builder: (_) =>
+                    const AlertDialog(title: Text('Covering dialog')),
+              ),
+            );
+            await tester.pumpAndSettle();
+        }
+        remove();
+        await tester.pumpAndSettle();
+        expect((store.workouts as TestWorkoutRepository).exerciseRemovals, 0);
+        expect(
+          (await store.workouts.readSessionById('pair'))!.exercises.last.id,
+          'curl',
+        );
+      });
+    }
+
     testWidgets('"Remove exercise" takes it out of the workout; an exercise '
         'of the plan has none', (tester) async {
       final (app, index) = await _withCurl(tester);

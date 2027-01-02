@@ -254,7 +254,7 @@ class WorkoutBeingDiscarded extends Notifier<String?> {
   void _finish(
     LocalStore store,
     Object operation,
-    WorkoutSession session,
+    WorkoutSummary session,
     DiscardResult? result,
   ) {
     if (!_isCurrent(store, operation)) return;
@@ -282,7 +282,7 @@ class WorkoutBeingDiscarded extends Notifier<String?> {
   void _releaseOnceGone(
     LocalStore store,
     Object operation,
-    WorkoutSession session,
+    WorkoutSummary session,
   ) {
     ProviderSubscription<AsyncValue<List<WorkoutSession>>>? reading;
     var gone = false;
@@ -695,25 +695,37 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
         summary.ownerId != owner.ownerId) {
       return DiscardResult.failed;
     }
-    final WorkoutSession? session;
+    // Reserve the same operation as the carried-over card before the
+    // lookup. A second confirmation cannot take its place while we wait.
+    final discarding = ref.read(workoutBeingDiscardedProvider.notifier);
+    final operation = discarding._begin(owner, summary.id);
+    if (operation == null) return DiscardResult.failed;
+    bool current() => discarding._isCurrent(owner, operation);
+    var result = DiscardResult.failed;
     try {
-      session = await owner.workouts.readSessionById(summary.id);
-    } catch (_) {
-      return DiscardResult.failed;
+      final WorkoutSession? session;
+      try {
+        session = await owner.workouts.readSessionById(summary.id);
+      } catch (_) {
+        return result;
+      }
+      if (!current() || !_owns(owner)) return result;
+      if (session == null) {
+        result = DiscardResult.discarded;
+      } else if (session.isOwn &&
+          session.ownerId == owner.ownerId &&
+          session.day == summary.day &&
+          session.id == summary.id) {
+        if (session.finished) {
+          result = DiscardResult.finished;
+        } else if (!ref.read(workoutsFinishingProvider).contains(session.id)) {
+          result = await _discard(owner, session, null, current);
+        }
+      }
+      return result;
+    } finally {
+      discarding._finish(owner, operation, summary, result);
     }
-    if (!ref.mounted ||
-        !identical(owner, ref.read(localStoreProvider)) ||
-        ref.read(workoutBeingDiscardedProvider) != null) {
-      return DiscardResult.failed;
-    }
-    if (session == null) return DiscardResult.discarded;
-    if (!session.isOwn ||
-        session.ownerId != owner.ownerId ||
-        session.day != summary.day) {
-      return DiscardResult.failed;
-    }
-    if (session.finished) return DiscardResult.finished;
-    return discard(owner, session, null);
   }
 
   /// Discards [session], a workout begun on an earlier day and not
@@ -755,7 +767,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       );
       return result;
     } finally {
-      discarding._finish(store, operation, session, result);
+      discarding._finish(store, operation, session.summary, result);
     }
   }
 

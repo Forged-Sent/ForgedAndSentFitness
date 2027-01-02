@@ -159,6 +159,9 @@ class TrainPage extends ConsumerWidget {
         problem != null &&
         problem.sessionId != carried?.id &&
         (problem.result == DiscardResult.finished ||
+            personalSessions.any(
+              (s) => s.id == problem.sessionId && !s.finished,
+            ) ||
             (named != null &&
                 named.ownerId == owner.ownerId &&
                 !named.finished));
@@ -181,22 +184,20 @@ class TrainPage extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
+              if (problemHere) ...<Widget>[
+                FsCard(
+                  child: _DiscardProblemLine(
+                    problem.result,
+                    elsewhere: problem.day == today ? null : problem.day,
+                  ),
+                ),
+                const SizedBox(height: FsSpacing.block),
+              ],
               if (view == null)
                 !state.isLoading && state.hasError
                     ? _LoadFailedCard(onRetry: retry)
                     : const _LoadingCard()
               else ...<Widget>[
-                if (problemHere) ...<Widget>[
-                  FsCard(
-                    child: _DiscardProblemLine(
-                      problem.result,
-                      elsewhere: problem.sessionId == view.todaySession?.id
-                          ? null
-                          : problem.day,
-                    ),
-                  ),
-                  const SizedBox(height: FsSpacing.block),
-                ],
                 if (carried != null) ...<Widget>[
                   _CarriedOverCard(
                     key: ValueKey((store, 'carried-over')),
@@ -430,17 +431,10 @@ class _MyWorkoutsState extends ConsumerState<_MyWorkouts> {
       }
       // The row may have left the list because Finish won the race.
       // Recheck the confirmed ID in this store to report that outcome.
-      final result = await ref
+      // Train owns the notice even when the row disappears.
+      await ref
           .read(trainViewModelProvider.notifier)
           .discardOwn(session, owner);
-      if (!mounted || !identical(owner, ref.read(localStoreProvider))) return;
-      setState(() {
-        _error = switch (result) {
-          DiscardResult.failed => trainDiscardFailedNotice,
-          DiscardResult.finished => trainDiscardFinishedNotice,
-          DiscardResult.discarded => null,
-        };
-      });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
