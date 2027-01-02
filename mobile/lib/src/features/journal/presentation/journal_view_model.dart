@@ -5,7 +5,12 @@ import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../core/event_id.dart';
 import '../../../core/local_date.dart';
+import '../../workout/data/workout_library.dart' show workoutLibraryProvider;
+import '../../workout/domain/workout_plan.dart' show PlanDayKind;
+import '../../workout/presentation/workout_view_model.dart'
+    show storedPlanProvider;
 import '../domain/journal_entry.dart';
+import '../domain/self_check.dart';
 
 /// What every journal screen says where nothing is kept after the app
 /// closes (the web preview).
@@ -63,6 +68,28 @@ final journalHasEntryProvider = Provider.autoDispose.family<bool, String>((
       (entries.value?.any((entry) => entry.id == entryId) ?? false);
 });
 
+/// The weekly rest day of an active stored plan.
+final sabbathTodayProvider = Provider<bool>(
+  (ref) => ref.watch(sabbathOnProvider(ref.watch(todayDateProvider))),
+);
+
+final sabbathOnProvider = Provider.autoDispose.family<bool, LocalDate>((
+  ref,
+  day,
+) {
+  final storedPlan = ref.watch(storedPlanProvider);
+  final workoutLibrary = ref.watch(workoutLibraryProvider);
+  if (storedPlan.hasError ||
+      storedPlan.isLoading ||
+      workoutLibrary.hasError ||
+      workoutLibrary.isLoading)
+    return false;
+  final plan = storedPlan.value;
+  return plan != null &&
+      day.weekday == plan.restWeekday &&
+      workoutLibrary.value?.dayFor(plan, day).kind == PlanDayKind.rest;
+});
+
 /// Whether what he writes survives closing the app.
 final journalDurableProvider = Provider<bool>(
   (ref) => ref.watch(localStoreProvider).journal.durable,
@@ -79,6 +106,7 @@ String journalWhen(JournalEntry entry, LocalDate today) {
       : shortDate(entry.day);
   return switch (entry.source) {
     JournalSource.devotional => '$day · Devotional',
+    JournalSource.watch => '$day · Sabbath self-check',
     JournalSource.workout => '$day · Workout',
     JournalSource.pen =>
       entry.day == today ? '$day · ${clockTime(entry.createdAtLocal)}' : day,
@@ -330,6 +358,8 @@ enum EntrySave {
   separate,
 }
 
+enum SelfCheckSave { saved, failed, separate, confirmAnother }
+
 enum EntryDelete { deleted, changed, failed }
 
 /// Saves and deletes from the entry page.
@@ -444,6 +474,118 @@ class JournalActions {
     }
   }
 
+  Future<void> _selfCheckTurn = Future<void>.value();
+
+  /// Links late saves to their eligible Sabbath while this store is open.
+  /// The entry retains its actual save date. Only live entries count, so
+  /// an attempted write with a lost answer is harmless until it is read.
+  final Map<String, LocalDate> _lateSelfCheckSabbaths = {};
+
+  /// Serializes the fresh read and write for forms open on different tabs.
+  Future<SelfCheckSave> saveSelfCheck({
+    required LocalStore store,
+    required bool Function() isCurrent,
+    required String changeId,
+    required String entryId,
+    required String text,
+    required JournalMoment at,
+    required LocalDate sabbath,
+    required Set<String> knownChanges,
+    required bool confirmedAnother,
+  }) {
+    final result = _selfCheckTurn.then((_) async {
+      if (!_ref.mounted ||
+          !isCurrent() ||
+          !identical(store, _ref.read(localStoreProvider))) {
+        return SelfCheckSave.failed;
+      }
+      try {
+        final entries = await _ref.refresh(journalEntriesProvider.future);
+        if (!_ref.mounted ||
+            !isCurrent() ||
+            !identical(store, _ref.read(localStoreProvider))) {
+          return SelfCheckSave.failed;
+        }
+        final checks = entries.where(
+          (entry) =>
+              entry.ownerId == store.ownerId &&
+              entry.source == JournalSource.watch,
+        );
+        final liveIds = checks.map((entry) => entry.id).toSet();
+        _lateSelfCheckSabbaths.removeWhere((id, _) => !liveIds.contains(id));
+        if (!confirmedAnother &&
+            checks.any(
+              (entry) =>
+                  entry.id != entryId &&
+                  (entry.day == sabbath ||
+                      entry.day == at.day ||
+                      _lateSelfCheckSabbaths[entry.id] == sabbath),
+            )) {
+          return SelfCheckSave.confirmAnother;
+        }
+        if (at.day != sabbath) _lateSelfCheckSabbaths[entryId] = sabbath;
+        final change = JournalChange.saveAt(
+          id: changeId,
+          ownerId: store.ownerId,
+          entryId: entryId,
+          text: text,
+          at: at,
+          source: JournalSource.watch,
+          prompt: SelfCheck.prompt,
+          knownChanges: knownChanges,
+        );
+        final outcome = await store.journal.apply(change);
+        if (outcome == JournalOutcome.applied) return SelfCheckSave.saved;
+        if (outcome != JournalOutcome.duplicate) return SelfCheckSave.separate;
+
+        // A duplicate confirms the event was stored, not that the entry
+        // still contains this draft. Verify it against a fresh direct read.
+        if (!_ref.mounted ||
+            !isCurrent() ||
+            !identical(store, _ref.read(localStoreProvider))) {
+          return SelfCheckSave.failed;
+        }
+        final generation = store.journal.generation(store.ownerId);
+        final history = await store.journal.changesFor(store.ownerId, entryId);
+        if (!_ref.mounted ||
+            !isCurrent() ||
+            !identical(store, _ref.read(localStoreProvider)) ||
+            generation != store.journal.generation(store.ownerId)) {
+          return SelfCheckSave.failed;
+        }
+        final current = await store.journal.entry(store.ownerId, entryId);
+        if (!_ref.mounted ||
+            !isCurrent() ||
+            !identical(store, _ref.read(localStoreProvider)) ||
+            generation != store.journal.generation(store.ownerId)) {
+          return SelfCheckSave.failed;
+        }
+        return current != null &&
+                current.id == entryId &&
+                current.ownerId == store.ownerId &&
+                current.source == JournalSource.watch &&
+                current.prompt == SelfCheck.prompt &&
+                current.day == at.day &&
+                current.createdAtUtc.millisecondsSinceEpoch ==
+                    at.utc.millisecondsSinceEpoch &&
+                current.utcOffset.inMinutes == at.offset.inMinutes &&
+                history.any(
+                  (saved) =>
+                      saved.id == changeId &&
+                      saved.kind == JournalChangeKind.save &&
+                      saved.revision == current.revision,
+                ) &&
+                current.text == text
+            ? SelfCheckSave.saved
+            : SelfCheckSave.separate;
+      } catch (_) {
+        return SelfCheckSave.failed;
+      }
+    });
+    _selfCheckTurn = result.then<void>((_) {});
+    return result;
+  }
+
   /// Deletes the entry only if it still matches the editor's version.
   Future<EntryDelete> delete({
     required String changeId,
@@ -473,4 +615,9 @@ class JournalActions {
   }
 }
 
-final journalActionsProvider = Provider<JournalActions>(JournalActions.new);
+final journalActionsProvider = Provider<JournalActions>((ref) {
+  // The pending turn and late self-check associations belong to this
+  // store's lifetime and cannot follow a profile replacement.
+  ref.watch(localStoreProvider);
+  return JournalActions(ref);
+});

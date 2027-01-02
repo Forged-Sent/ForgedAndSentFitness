@@ -302,6 +302,8 @@ flutter test integration_test/settings_restart_2_verify_test.dart -d <device id>
 
 The Journal return flows also have two opt-in restart pairs. Run each pair on a fresh install, keeping the first run's data. `journal_on_this_day_restart_1_write_test.dart` and `journal_on_this_day_restart_2_year_later_test.dart` reopen on Walk with a test clock one year later. `journal_saved_card_restart_1_save_test.dart` and `journal_saved_card_restart_2_verify_test.dart` check entries created through Write another and reopened from storage. The new pairs have not been run on a device.
 
+The private Sabbath self-check also has an opt-in restart pair. On a fresh install, run `sabbath_self_check_restart_1_answer_test.dart` keeping app data, then `sabbath_self_check_restart_2_verify_test.dart` on the same real day. The pair uses a test clock on the plan’s Sabbath. Device runs are pending.
+
 ### What only a real phone can settle
 
 None of this can be settled on a simulator or an emulator, so each stays not verified until someone does it by hand. A debug build is enough, and nothing leaves the phone. Each list takes about five minutes.

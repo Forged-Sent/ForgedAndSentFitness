@@ -71,11 +71,11 @@ Part of [FNS-003](requirements.md). Approved by the maintainer on 2026-11-19; th
 
 The step adds two tables and changes none. Removing the feature's screens leaves the tables unused. A build older than this one was written for a version 1 database and has no rule for a version 2 file: it cannot open one, and it leaves the file as it was, so this build opens it again with everything in it (`schema_migration_test.dart`). On a phone that older build would start without storage and say nothing is saved. Do not ship an older build over this one.
 
-**Rollback restriction:** A single saved v2 entry, even without tags, can make the entire journal stream unreadable to an older app. Never release an older reader over this change. The data remains intact and is readable again with the current app.
+**Rollback restriction:** A single saved v2 entry, even without tags, can make the entire journal stream unreadable to an older app. Never roll back to a reader without v2 support. After the first Sabbath self-check is saved, even a build that reads v2 bodies must also recognize the `watch` journal source. A reader that rejects that source can fail to load the whole journal. Never roll back to a build without both capabilities after a self-check has been saved. The data remains intact and is readable again with the current app.
 
 ## Journal additions after the original approval
 
-**Tasks 2, 2a, 3, 5 and 7 are implemented under their individual decisions.** Search remains proposed. Export and the Sabbath self-check have decided designs and still need implementation. See [requirements.md](requirements.md).
+**Tasks 2, 2a, 3, 5 and 7 are implemented under their individual decisions.** Task 6 implements the private save. Search remains proposed. Export and the self-check’s share step have decided designs and still need implementation. See [requirements.md](requirements.md).
 
 1. Search: the Journal page reading what it holds; widget tests with deleted entries left out; screen reader and text scale 1.3.
 2. **Implemented.** Check the date and “Read it” on the Journal page under `2026-12-06-journal-on-this-day`. Include leap dates, month ends, restart, deleting the entry and what a screen reader can hear.
@@ -83,6 +83,6 @@ The step adds two tables and changes none. Removing the feature's screens leaves
 3. **Implemented.** Tags and prayer lists under `2026-12-06-journal-tags-and-prayers` use the existing body format column. Check both stores, legacy rows, owner isolation, SQLite reopen, retries and the S2 privacy boundary. Hardware and spoken output remain unverified.
 4. Export, as record `2026-12-06-journal-export` says.
 5. **Implemented.** Native deleted-word cleanup under `2026-12-06-journal-deleted-words`. `deleted_words_test.dart` covers real SQLite bytes after an edit and delete, legacy free space, a blocked rewrite, failed marking, retry on a committed delete or replay, a failed delete and the DELETE journal-mode guard.
-6. The Sabbath self-check, as record `2026-12-06-journal-sabbath-self-check` says.
+6. **Private save implemented.** Under `2026-12-06-journal-sabbath-self-check`, check the weekly Sabbath gate, two tabs, first Save after midnight, competing drafts saved on different dates, deletion and a new Sabbath, timestamp retention across retries and timezone changes, and SQLite reopen. The rest of choice B still needs platform approval and tests for the exact preview, confirmation, cancellation and failure. There is no clipboard fallback.
 7. "Write about this workout", as record `2026-12-06-journal-write-about-a-workout` says. **Built**: see [requirements.md](requirements.md).
 8. Each task updates the parity row, this contract's status fields and the Atlas items in the same pull request.

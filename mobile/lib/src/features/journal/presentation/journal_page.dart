@@ -13,6 +13,7 @@ import '../../../design/fs_card.dart';
 import '../../../design/fs_hero_header.dart';
 import '../../../design/fs_label_caps.dart';
 import '../../../design/fs_page_bar.dart';
+import '../../../design/fs_section_head.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../domain/journal_entry.dart';
@@ -66,6 +67,7 @@ class JournalPage extends ConsumerStatefulWidget {
     required this.onBack,
     required this.onNewEntry,
     required this.onOpenEntry,
+    this.onSelfCheck,
   });
 
   /// Where Back goes. Null on the Walk tab, where this is the tab's first
@@ -73,6 +75,7 @@ class JournalPage extends ConsumerStatefulWidget {
   final VoidCallback? onBack;
   final VoidCallback onNewEntry;
   final ValueChanged<String> onOpenEntry;
+  final VoidCallback? onSelfCheck;
 
   @override
   ConsumerState<JournalPage> createState() => _JournalPageState();
@@ -80,6 +83,9 @@ class JournalPage extends ConsumerStatefulWidget {
 
 class _JournalPageState extends ConsumerState<JournalPage> {
   _JournalView _view = _JournalView.entries;
+  Object? _readingSelfCheck;
+  String? _selectedSelfCheckId;
+  bool _selfCheckReadFailed = false;
   LocalStore? _store;
   JournalTag? _tagFilter;
   // A live reorder must not transfer keyboard focus to a different tag.
@@ -98,6 +104,66 @@ class _JournalPageState extends ConsumerState<JournalPage> {
   (LocalDate, _JournalView, JournalTag?)? _verificationView;
   final _statusKey = GlobalKey();
   Object? _resultMarker;
+
+  Iterable<JournalEntry>? _currentSelfChecks(LocalStore store, LocalDate day) {
+    if (!mounted ||
+        !identical(store, ref.read(localStoreProvider)) ||
+        _view != _JournalView.entries ||
+        !_journalIsVisible ||
+        LocalDate.of(ref.read(clockProvider).now()) != day ||
+        !ref.read(sabbathOnProvider(day))) {
+      return null;
+    }
+    final entries = ref.read(journalEntriesProvider);
+    if (entries.isLoading || entries.hasError) return null;
+    return entries.value?.where(
+      (entry) =>
+          entry.ownerId == store.ownerId &&
+          entry.day == day &&
+          entry.source == JournalSource.watch,
+    );
+  }
+
+  void _startSelfCheck(LocalStore store, LocalDate day) {
+    if (_currentSelfChecks(store, day)?.isEmpty == true) {
+      widget.onSelfCheck?.call();
+    }
+  }
+
+  Future<void> _readSelfCheck(
+    LocalStore store,
+    LocalDate day,
+    String id,
+  ) async {
+    bool current() => _currentSelfChecks(store, day)?.firstOrNull?.id == id;
+
+    if (_readingSelfCheck != null || !current()) return;
+    final request = Object();
+    setState(() {
+      _readingSelfCheck = request;
+      _selfCheckReadFailed = false;
+    });
+    try {
+      final entry = await store.journal.entry(store.ownerId, id);
+      if (!identical(_readingSelfCheck, request) ||
+          !current() ||
+          entry == null ||
+          entry.ownerId != store.ownerId ||
+          entry.id != id ||
+          entry.day != day ||
+          entry.source != JournalSource.watch)
+        return;
+      widget.onOpenEntry(id);
+    } catch (_) {
+      if (identical(_readingSelfCheck, request) && current()) {
+        setState(() => _selfCheckReadFailed = true);
+      }
+    } finally {
+      if (mounted && identical(_readingSelfCheck, request)) {
+        setState(() => _readingSelfCheck = null);
+      }
+    }
+  }
 
   void _setPrayerStatus(LocalStore source, JournalEntry entry) {
     if (!_canAct() ||
@@ -439,6 +505,9 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     final store = ref.watch(localStoreProvider);
     if (!identical(_store, store)) {
       _store = store;
+      _readingSelfCheck = null;
+      _selectedSelfCheckId = null;
+      _selfCheckReadFailed = false;
       _view = _JournalView.entries;
       _tagFilter = null;
       _tagChipKeys.clear();
@@ -451,6 +520,11 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       _rowRetries.clear();
       _verificationView = null;
       _cancelAnniversaryRead();
+    }
+    if (!TickerMode.valuesOf(context).enabled ||
+        ModalRoute.isCurrentOf(context) != true) {
+      _readingSelfCheck = null;
+      _selfCheckReadFailed = false;
     }
     final colors = FsColors.of(context);
     ref.listen(journalEntriesProvider, (_, next) {
@@ -523,6 +597,23 @@ class _JournalPageState extends ConsumerState<JournalPage> {
             _JournalView.prayingFor => JournalPrayers.prayingFor(owned),
             _JournalView.answered => JournalPrayers.answered(owned),
           };
+    final sabbath = ref.watch(sabbathTodayProvider);
+    final showSelfCheck =
+        widget.onSelfCheck != null &&
+        sabbath &&
+        owned != null &&
+        !entries.isLoading &&
+        _view == _JournalView.entries;
+    final savedSelfCheck = owned
+        ?.where(
+          (entry) => entry.day == today && entry.source == JournalSource.watch,
+        )
+        .firstOrNull;
+    if (_selectedSelfCheckId != savedSelfCheck?.id) {
+      _selectedSelfCheckId = savedSelfCheck?.id;
+      _readingSelfCheck = null;
+      _selfCheckReadFailed = false;
+    }
     final anniversary =
         _view == _JournalView.entries && filter == null && owned != null
         ? onThisDay(owned, today)
@@ -538,6 +629,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     }
     final retry = _retry;
     final undo = _undo;
+    final readRequest = _readingSelfCheck;
     final canOpenMovedPrayer =
         undo != null && (owned?.any(undo.matchesMovedPrayer) ?? false);
 
@@ -565,6 +657,27 @@ class _JournalPageState extends ConsumerState<JournalPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
+              if (showSelfCheck) ...[
+                const SizedBox(height: FsSpacing.heroGap),
+                _SelfCheckCard(
+                  done: savedSelfCheck != null,
+                  durable: durable,
+                  readFailed: _selfCheckReadFailed,
+                  reading: readRequest != null,
+                  onCancelRead: readRequest == null
+                      ? null
+                      : () {
+                          if (mounted &&
+                              identical(_readingSelfCheck, readRequest)) {
+                            setState(() => _readingSelfCheck = null);
+                          }
+                        },
+                  onRead: savedSelfCheck == null
+                      ? null
+                      : () => _readSelfCheck(store, today, savedSelfCheck.id),
+                  onStart: () => _startSelfCheck(store, today),
+                ),
+              ],
               Align(
                 alignment: Alignment.centerLeft,
                 child: FsButton.ghost(
@@ -591,6 +704,10 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                       materialTapTargetSize: MaterialTapTargetSize.padded,
                       selected: _view == view,
                       onSelected: (_) => setState(() {
+                        if (_view != view) {
+                          _readingSelfCheck = null;
+                          _selfCheckReadFailed = false;
+                        }
                         _view = view;
                         _cancelAnniversaryRead();
                       }),
@@ -926,6 +1043,100 @@ class _OnThisDayCard extends StatelessWidget {
               onPressed: onRead,
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Be watchful", at the top of the Journal page on his Sabbath: it opens
+/// the self-check, or says that today's is done.
+class _SelfCheckCard extends StatelessWidget {
+  const _SelfCheckCard({
+    required this.done,
+    required this.durable,
+    required this.readFailed,
+    required this.reading,
+    required this.onCancelRead,
+    required this.onStart,
+    required this.onRead,
+  });
+
+  final bool done;
+  final bool durable;
+  final bool readFailed;
+  final bool reading;
+  final VoidCallback? onCancelRead;
+  final VoidCallback onStart;
+  final VoidCallback? onRead;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    return FsCard(
+      key: const ValueKey<String>('fs-self-check-card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const FsSectionHead(title: 'Be watchful'),
+          const SizedBox(height: 8),
+          // Always in the tree, so a screen reader announces that it is done.
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(
+              !done
+                  ? 'Three honest questions about your week. Only you can read '
+                        'your answers.'
+                  : durable
+                  ? 'Done today. Saved to your journal.'
+                  : 'Done today. It is not kept when the app closes.',
+              key: const ValueKey<String>('fs-self-check-state'),
+              style: FsText.body.copyWith(color: colors.text),
+            ),
+          ),
+          if (!done) ...<Widget>[
+            const SizedBox(height: 10),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Semantics(
+                container: true,
+                child: FsButton.mini(
+                  key: const ValueKey<String>('fs-self-check-start'),
+                  label: 'Start',
+                  semanticLabel: 'Start the Sabbath self-check',
+                  onPressed: onStart,
+                ),
+              ),
+            ),
+          ] else ...<Widget>[
+            if (reading)
+              Semantics(
+                liveRegion: true,
+                child: const Text('Opening your saved answers…'),
+              ),
+            if (readFailed)
+              Semantics(
+                liveRegion: true,
+                child: const Text(
+                  'Could not open your saved answers. Try again.',
+                ),
+              ),
+            const SizedBox(height: 10),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FsButton.mini(
+                key: ValueKey<String>(
+                  reading ? 'fs-self-check-cancel-read' : 'fs-self-check-read',
+                ),
+                label: reading ? 'Cancel' : 'Read answers',
+                semanticLabel: reading
+                    ? 'Cancel opening saved answers'
+                    : 'Read your saved Sabbath answers',
+                onPressed: reading ? onCancelRead : onRead,
+              ),
+            ),
+          ],
         ],
       ),
     );

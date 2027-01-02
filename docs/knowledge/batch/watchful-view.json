@@ -1,0 +1,6 @@
+{
+  "row": "S2 Private journal",
+  "change": "On his Sabbath the completed Be watchful card opens his latest saved answers as a private journal entry. The card shows none of his words.",
+  "evidence": "self_check_test.dart covers navigation, duplicate entries, stale callbacks, store changes, read failure, cancellation and retry, Back and larger text. Device verification remains NOT VERIFIED.",
+  "next": "Review the privacy boundary and verify on Android and iPhone hardware."
+}

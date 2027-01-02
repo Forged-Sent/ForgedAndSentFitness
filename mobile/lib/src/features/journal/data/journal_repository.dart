@@ -47,7 +47,8 @@ abstract interface class JournalRepository {
   Future<JournalOutcome> apply(JournalChange change);
 
   /// Every stored change for one entry, oldest first, as (change id, kind,
-  /// revision). For tests and for later sync; no screen reads it.
+  /// revision). Self-check retries use it to verify the saved revision; it
+  /// also supports tests and later sync. It contains no entry text.
   Future<List<StoredJournalChange>> changesFor(String ownerId, String entryId);
 }
 
