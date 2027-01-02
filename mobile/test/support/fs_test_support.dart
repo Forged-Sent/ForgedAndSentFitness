@@ -512,13 +512,15 @@ Future<void> writeItDown(WidgetTester tester, String text) async {
 LocalStore testStore({
   TestDayRepository? days,
   TestJournalRepository? journal,
+  SettingsRepository? settings,
 }) {
   final dayStore = days ?? TestDayRepository();
   return LocalStore(
     ownerId: 'local-test',
     days: dayStore,
     journal: journal ?? TestJournalRepository(),
-    settings: MemorySettingsRepository(),
+    // A man past his first steps, unless the test is about them.
+    settings: settings ?? MemorySettingsRepository(firstOrdersGone: true),
     workouts: TestWorkoutRepository(dayStore),
     close: () async {},
   );
@@ -823,6 +825,7 @@ Future<AppHarness> pumpApp(
   TestClock? clock,
   DevotionalLibrary? library,
   RestAlerts? restAlerts,
+  Future<WorkoutLibrary> Function()? program,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -856,7 +859,7 @@ Future<AppHarness> pumpApp(
           ),
         ),
         workoutLibraryProvider.overrideWith(
-          (ref) async => loadBundledWorkoutLibrary(),
+          (ref) async => program?.call() ?? loadBundledWorkoutLibrary(),
         ),
       ],
       child: ForgedSentApp(

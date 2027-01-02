@@ -403,6 +403,7 @@ class WorkoutSession {
 
   /// What Train lists of this workout.
   WorkoutSummary get summary => WorkoutSummary(
+    finishUtcOffset: finishUtcOffset,
     id: id,
     ownerId: ownerId,
     day: day,
@@ -691,6 +692,7 @@ enum FinishOutcome {
 /// whole workouts; the workout page reads the whole one by its id.
 class WorkoutSummary {
   const WorkoutSummary({
+    this.finishUtcOffset,
     required this.id,
     required this.ownerId,
     required this.day,
@@ -709,6 +711,21 @@ class WorkoutSummary {
   final DateTime? finishedAtUtc;
 
   bool get finished => finishedAtUtc != null;
+
+  /// The offset of the phone's clock from UTC when the workout was finished,
+  /// as the session holds it. Null while it is in progress.
+  final Duration? finishUtcOffset;
+
+  /// The local day the workout was finished on, by the phone's clock then, or
+  /// null while it is in progress. It can differ from [day], the day it was
+  /// started on. Worked out from the stored instant and offset, as
+  /// [WorkoutSession.finishedAtWallClock] is.
+  LocalDate? get finishedOn {
+    final at = finishedAtUtc;
+    return at == null
+        ? null
+        : LocalDate.of(at.add(finishUtcOffset ?? Duration.zero));
+  }
 
   /// The time on the phone's clock when the workout started.
   DateTime get startedAtWallClock => startedAtUtc.add(startUtcOffset);

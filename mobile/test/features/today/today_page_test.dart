@@ -3,10 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/core/date_text.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
+import 'package:forged_and_sent/src/design/fs_hero_header.dart';
 import 'package:forged_and_sent/src/design/fs_progress_ring.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
+import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/today/data/personal_habits_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/personal_habit.dart';
@@ -129,6 +133,77 @@ void main() {
       }
     });
   }
+
+  testWidgets('retained First Orders cannot act on the replacement store', (
+    tester,
+  ) async {
+    final old = await pumpApp(
+      tester,
+      store: testStore(settings: MemorySettingsRepository()),
+    );
+    final step = find.byKey(const ValueKey('fs-first-order-devotional'));
+    final close = find.byKey(const ValueKey('fs-first-orders-close'));
+    final oldStep = tester.widget<FsBoxRow>(step).onTap!;
+    final oldClose = tester.widget<FsButton>(close).onPressed!;
+
+    final replacement = await pumpApp(
+      tester,
+      store: testStore(settings: MemorySettingsRepository()),
+    );
+    expect(replacement.ownerId, old.ownerId);
+    oldClose();
+    await tester.pumpAndSettle();
+    expect(
+      await tester.runAsync(
+        () => replacement.store.settings.watchFirstOrdersGone().first,
+      ),
+      isFalse,
+    );
+    expect(close, findsOneWidget);
+    oldStep();
+    await tester.pumpAndSettle();
+    expect(find.byType(DevotionalPage), findsNothing);
+    await tapVisible(tester, step);
+    expect(find.byType(DevotionalPage), findsOneWidget);
+  });
+
+  testWidgets('a day error cannot cross a store replacement', (tester) async {
+    await pumpApp(tester, store: testStore(days: _UnreadableDays()));
+    final error = find.text('Today could not be loaded.');
+    final retry = find.ancestor(
+      of: find.text('TRY AGAIN'),
+      matching: find.byType(FsButton),
+    );
+    expect(error, findsOneWidget);
+    final oldRetry = tester.widget<FsButton>(retry).onPressed!;
+    final held = _HeldTodayRepository()..fail = true;
+    try {
+      await pumpApp(tester, store: testStore(days: held));
+      expect(find.text('Loading today…'), findsOneWidget);
+      expect(error, findsNothing);
+      expect(retry, findsNothing);
+      oldRetry();
+      await tester.pumpAndSettle();
+      expect(find.text('Loading today…'), findsOneWidget);
+
+      held.ready.complete();
+      await tester.pumpAndSettle();
+      expect(error, findsOneWidget);
+      final retryFromB = tester.widget<FsButton>(retry).onPressed!;
+      held.fail = false;
+      await tapVisible(tester, retry);
+      expect(_ring(tester).done, 0);
+      expect(error, findsNothing);
+
+      held.fail = true;
+      retryFromB();
+      await tester.pumpAndSettle();
+      expect(error, findsNothing);
+      expect(_ring(tester).done, 0);
+    } finally {
+      if (!held.ready.isCompleted) held.ready.complete();
+    }
+  });
 
   testWidgets('the mission line breaks where the prototype breaks it', (
     tester,
@@ -417,6 +492,157 @@ void main() {
       expect(find.text('STREAK: 1 DAY'), findsOneWidget);
     });
 
+    /// The date in the header, also where he has scrolled past it.
+    String headerDate(WidgetTester tester) => tester
+        .widget<FsHeroHeader>(find.byType(FsHeroHeader, skipOffstage: false))
+        .kicker!;
+    final tuesday = heroDateLine(const LocalDate(2026, 11, 10));
+    final wednesday = heroDateLine(const LocalDate(2026, 11, 11));
+
+    /// Draws frame after frame until the page has [date], and in each of
+    /// them the devotional is checked only under Tuesday's.
+    Future<void> turnTo(WidgetTester tester, String date) async {
+      for (var i = 0; i < 20; i++) {
+        await tester.pump();
+        final shown = headerDate(tester);
+        if (box('t_devo').evaluate().isNotEmpty) {
+          expect(_row(tester, 't_devo').checked, shown == tuesday);
+        } else {
+          expect(shown, wednesday);
+        }
+        if (shown == date) return;
+      }
+      fail('The page never had $date.');
+    }
+
+    /// Midnight passes, and the new day is not read yet.
+    Future<void> passMidnight(WidgetTester tester, _SlowNewDay days) async {
+      days.clock.time = DateTime(2026, 11, 11, 0, 0, 5);
+      await tester.pump(const Duration(hours: 16, minutes: 31));
+    }
+
+    testWidgets(
+      'while the new day is read loading hides yesterday; then the new day appears',
+      (tester) async {
+        final days = _SlowNewDay();
+        await pumpApp(
+          tester,
+          store: testStore(days: days),
+          clock: days.clock,
+        );
+        await completeDevotional(tester);
+        await scrollTodayToTop(tester);
+
+        void yesterdayWhole() {
+          expect(find.text('TUESDAY, NOVEMBER 10'), findsOneWidget);
+          expect(find.text('WEDNESDAY, NOVEMBER 11'), findsNothing);
+          expect(_row(tester, 't_devo').checked, isTrue);
+          expect(_ring(tester).done, 1);
+        }
+
+        yesterdayWhole();
+        final oldTap = _row(tester, 't_devo').onTap!;
+        await passMidnight(tester, days);
+        await tester.pump();
+        expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
+        expect(find.text('Loading today…'), findsOneWidget);
+        expect(find.byType(FsProgressRing), findsNothing);
+        expect(box('t_devo'), findsNothing);
+        oldTap();
+        await tester.pump();
+        expect(find.byType(DevotionalPage), findsNothing);
+        days.answer();
+        await tester.pumpAndSettle();
+        expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
+        expect(find.text('TUESDAY, NOVEMBER 10'), findsNothing);
+        expect(_row(tester, 't_devo').checked, isFalse);
+        expect(_ring(tester).done, 0);
+      },
+    );
+
+    testWidgets('the new day cannot be read: the page has its date, nothing '
+        'of yesterday, and "Try again" reads it', (tester) async {
+      final days = _SlowNewDay();
+      await pumpApp(
+        tester,
+        store: testStore(days: days),
+        clock: days.clock,
+      );
+      await completeDevotional(tester);
+      await scrollTodayToTop(tester);
+      await passMidnight(tester, days);
+      days.fail();
+
+      void nothingOfYesterday() {
+        expect(find.text('TUESDAY, NOVEMBER 10'), findsNothing);
+        expect(find.byType(FsProgressRing), findsNothing);
+        expect(find.text('STREAK: 1 DAY'), findsNothing);
+        expect(box('t_devo'), findsNothing);
+      }
+
+      await turnTo(tester, wednesday);
+      nothingOfYesterday();
+      expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      nothingOfYesterday();
+
+      expect(days.reads, hasLength(1));
+      await tester.tap(find.text('TRY AGAIN'));
+      await tester.pump();
+      nothingOfYesterday();
+      await tester.pump(const Duration(seconds: 1));
+      nothingOfYesterday();
+      expect(days.reads, hasLength(2));
+      days.answer();
+      await tester.pumpAndSettle();
+      expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
+      expect(_row(tester, 't_devo').checked, isFalse);
+    });
+
+    testWidgets('midnight leaves him where he was: the place on the page, '
+        'the box the keyboard is on, and a tap that is on its way', (
+      tester,
+    ) async {
+      final days = _SlowNewDay();
+      await pumpApp(
+        tester,
+        store: testStore(days: days),
+        clock: days.clock,
+      );
+      await completeDevotional(tester);
+      final row = box('t_devo');
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      final position = tester.state<ScrollableState>(todayScrollable).position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pump();
+      final place = position.pixels;
+      expect(place, greaterThan(0));
+      final focus = Focus.of(
+        tester.element(
+          find.descendant(of: row, matching: find.byType(Text)).first,
+        ),
+      )..requestFocus();
+      await tester.pump();
+      expect(focus.hasPrimaryFocus, isTrue);
+      final finger = await tester.startGesture(tester.getCenter(row));
+
+      await passMidnight(tester, days);
+      await tester.pump();
+      expect(headerDate(tester), wednesday);
+      expect(box('t_devo'), findsNothing);
+      days.answer();
+      await tester.pumpAndSettle();
+      expect(_row(tester, 't_devo').checked, isFalse);
+      expect(position.pixels, place);
+      expect(focus.hasPrimaryFocus, isTrue);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(DevotionalPage), findsNothing);
+      await tapVisible(tester, row);
+      expect(find.byType(DevotionalPage), findsOneWidget);
+    });
+
     testWidgets('a day missed in between ends the streak', (tester) async {
       final app = await pumpApp(tester);
       await completeDevotional(tester);
@@ -699,4 +925,30 @@ class _UnreadableDays extends TestDayRepository {
   Stream<DayRecord> watchDay(String ownerId, LocalDate day) => unreadable
       ? Stream<DayRecord>.error(StateError('The test refused this read.'))
       : super.watchDay(ownerId, day);
+}
+
+/// November 11 is read only when the test says so. Each time it is asked
+/// for is a read of its own.
+class _SlowNewDay extends TestDayRepository {
+  final TestClock clock = TestClock();
+  final List<StreamController<DayRecord>> reads =
+      <StreamController<DayRecord>>[];
+
+  @override
+  Stream<DayRecord> watchDay(String ownerId, LocalDate day) {
+    if (day != const LocalDate(2026, 11, 11)) {
+      return super.watchDay(ownerId, day);
+    }
+    reads.add(StreamController<DayRecord>());
+    return reads.last.stream;
+  }
+
+  void answer() => reads.last.add(
+    const DayRecord(ownerId: 'local-test', day: LocalDate(2026, 11, 11)),
+  );
+
+  /// This read has failed and is over: only another one can answer.
+  void fail() => reads.last
+    ..addError(StateError('The test refused this.'))
+    ..close();
 }

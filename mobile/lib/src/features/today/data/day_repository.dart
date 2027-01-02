@@ -15,6 +15,16 @@ abstract interface class DayRepository {
   /// again after every change.
   Stream<DayRecord> watchDay(String ownerId, LocalDate day);
 
+  /// One owner's boxes on one local day as they are stored at this moment,
+  /// each as rule R2 has worked it out: one read.
+  ///
+  /// For a check that has to see every change already stored, such as
+  /// whether the day is still full. Whoever listens to [watchDay] hears of a
+  /// change a moment after it is stored, so what he last heard can be a
+  /// change behind; and the event stored last is not always the one that
+  /// counts.
+  Future<DayRecord> readDay(String ownerId, LocalDate day);
+
   /// For every day that has a done box, the items done on it. The streak is
   /// worked out from this.
   Stream<Map<LocalDate, Set<String>>> watchDoneByDay(String ownerId);
@@ -58,8 +68,8 @@ abstract interface class DayRepository {
   /// nothing of it is stored.
   Future<int> storeArrived(String ownerId, List<CompletionEvent> events);
 
-  /// Every stored event for one box on one day, oldest first. For tests and
-  /// for later sync; no screen reads it.
+  /// Every stored event for one box on one day, oldest first. Today asks
+  /// it whether a box is still checked, and when a workout was finished.
   Future<List<CompletionEvent>> eventsFor(
     String ownerId,
     LocalDate day,

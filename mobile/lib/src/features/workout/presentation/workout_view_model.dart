@@ -278,6 +278,45 @@ final dayWithoutWorkoutProvider = FutureProvider<String?>((ref) async {
   }
 });
 
+/// Whether he could start a workout today, for Today's first steps: today is
+/// a training day of his plan or, for a member with no plan yet, of the one
+/// Train gives him when he first opens it. Asking never makes him a plan.
+/// Null if the plan or the program cannot be read: then it is not known.
+final canTrainTodayProvider = FutureProvider<bool?>((ref) async {
+  final today = ref.watch(todayDateProvider);
+  try {
+    final plan =
+        await ref.watch(storedPlanProvider.future) ??
+        WorkoutPlan.startingFor(today);
+    final library = await ref.watch(workoutLibraryProvider.future);
+    // The day he sees is the one the week's order gives it, after any
+    // trades, and brought into line with workouts already started.
+    final monday = mondayOf(today);
+    final stored = await ref.watch(storedWeekOrderProvider(monday).future);
+    final sessions = await Future.wait(
+      weekSessionsOf(
+        (LocalDate day) => ref.watch(sessionForDayProvider(day).future),
+        monday,
+      ),
+    );
+    final order = weekOrderUnder(
+      library,
+      plan,
+      today,
+      stored,
+      sessions: sessions,
+    );
+    // Today's session, begun on another day of the week, is not offered
+    // twice: Train shows it as already started.
+    if (sessionHeldOn(library, plan, today, order, sessions) != null) {
+      return false;
+    }
+    return library.dayFor(plan, today, order).isTrain;
+  } catch (_) {
+    return null;
+  }
+});
+
 /// The workout one local day shows, straight from the store: see
 /// `WorkoutRepository.watchSession` for which, when a day has more than one.
 final sessionForDayProvider = StreamProvider.family<WorkoutSession?, LocalDate>(

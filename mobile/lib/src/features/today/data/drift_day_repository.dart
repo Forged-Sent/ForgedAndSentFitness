@@ -36,6 +36,19 @@ class DriftDayRepository implements DayRepository {
   }
 
   @override
+  Future<DayRecord> readDay(String ownerId, LocalDate day) async {
+    final query = _db.select(_db.dayStates)
+      ..where((t) => t.ownerId.equals(ownerId) & t.day.equals(day.iso));
+    return DayRecord(
+      ownerId: ownerId,
+      day: day,
+      items: <String, ItemState>{
+        for (final row in await query.get()) row.item: _state(row),
+      },
+    );
+  }
+
+  @override
   Stream<Map<LocalDate, Set<String>>> watchDoneByDay(String ownerId) {
     final query = _db.select(_db.dayStates)
       ..where((t) => t.ownerId.equals(ownerId) & t.done.equals(true));

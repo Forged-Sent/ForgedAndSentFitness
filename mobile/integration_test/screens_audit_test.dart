@@ -293,6 +293,18 @@ Future<void> _walk(WidgetTester tester) async {
     shots: false,
   );
   await openTab('Today');
+  final fullDay = find.byKey(const ValueKey<String>('fs-full-day-dialog'));
+  await waitFor(
+    tester,
+    () => fullDay.evaluate().isNotEmpty,
+    what: 'the dialog of a full day',
+  );
+  await auditPage(
+    tester,
+    'today-full-day-dialog',
+    scrollable: find.descendant(of: fullDay, matching: find.byType(Scrollable)),
+  );
+  await closeFullDayDialog(tester);
   await openTab('Today');
   expect(find.byType(TodayPage), findsOneWidget);
   await auditPage(

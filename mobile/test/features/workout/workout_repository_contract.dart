@@ -2364,6 +2364,12 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         );
         final before = await workouts.watchSummariesBefore(ownerA, nov12).first;
         expect(before.map((s) => s.id), <String>['a1', 'b1', 'b2']);
+        // The day it was finished, from the stored finish: no whole workout.
+        expect(before.first.finishedOn, const LocalDate(2026, 11, 9));
+        expect(
+          before.first.finishUtcOffset,
+          DateTime(2026, 11, 9, 6, 40).timeZoneOffset,
+        );
         // What Train lists, and nothing of the exercises and sets.
         expect(
           before.map((s) => (s.title, s.day, s.finished)),
