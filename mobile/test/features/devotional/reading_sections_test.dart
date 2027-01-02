@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/shell_destinations.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
@@ -24,6 +25,28 @@ Finder _option(String name) => find.byKey(ValueKey<String>('fs-section-$name'));
 
 VoidCallback _pressed(WidgetTester tester, Finder button) =>
     tester.widget<FsButton>(button).onPressed!;
+
+FocusNode _buttonFocus(WidgetTester tester, Finder button) => Focus.of(
+  tester.element(find.descendant(of: button, matching: find.byType(Text))),
+);
+
+Future<void> _key(WidgetTester tester, LogicalKeyboardKey key) async {
+  await tester.sendKeyEvent(key);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openByKeyboard(WidgetTester tester) async {
+  final previous = find.byKey(const ValueKey<String>('fs-read-verse-again'));
+  await tester.ensureVisible(previous);
+  await tester.pumpAndSettle();
+  _buttonFocus(tester, previous).requestFocus();
+  await tester.pumpAndSettle();
+  await _key(tester, LogicalKeyboardKey.tab);
+  expect(_buttonFocus(tester, _open).hasPrimaryFocus, isTrue);
+  expect(_open.hitTestable(), findsOneWidget);
+  await _key(tester, LogicalKeyboardKey.enter);
+  expect(find.byType(FsDialog), findsOneWidget);
+}
 
 String _verse(WidgetTester tester) =>
     tester.widget<FsScripture>(find.byType(FsScripture)).text;
@@ -142,6 +165,90 @@ void main() {
     expect(_open.hitTestable(), findsNothing);
     expect(readerPosition(tester).pixels, 0);
     expect(tester.widget<FsButton>(amenButton).onPressed, isNull);
+  });
+
+  testWidgets(
+    'closing the section menu keeps a draft without reopening its keyboard',
+    (tester) async {
+      await _readToEnd(tester);
+      await typeInto(tester, journalBox, 'An unfinished thought.');
+      expect(tester.testTextInput.isVisible, isTrue);
+      await tapVisible(tester, _open);
+      await systemBack(tester);
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(
+        tester.widget<TextField>(journalBox).controller!.text,
+        'An unfinished thought.',
+      );
+    },
+  );
+
+  for (final back in [false, true]) {
+    testWidgets('section keyboard focus returns to the opener after '
+        '${back ? "Back" : "Close"}', (tester) async {
+      final app = await _readToEnd(tester);
+      await _openByKeyboard(tester);
+      final before = readerPosition(tester).pixels;
+      if (back) {
+        await systemBack(tester);
+      } else {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await _key(tester, LogicalKeyboardKey.tab);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        expect(_buttonFocus(tester, _option('close')).hasPrimaryFocus, isTrue);
+        await _key(tester, LogicalKeyboardKey.enter);
+      }
+      expect(find.byType(FsDialog), findsNothing);
+      expect(_buttonFocus(tester, _open).hasPrimaryFocus, isTrue);
+      expect(_open.hitTestable(), findsOneWidget);
+      expect(readerPosition(tester).pixels, before);
+      expect(_openTop, findsNothing);
+      expect(await app.savedEvents(tester, _day, DayItems.devotional), isEmpty);
+    });
+  }
+
+  testWidgets('section keyboard wraps visibly in both directions at 3.12×', (
+    tester,
+  ) async {
+    await _readToEnd(tester, size: const Size(320, 568), textScale: 3.12);
+    await _openByKeyboard(tester);
+    const order = [
+      'prayer',
+      'reading',
+      'inJesus',
+      'reflect',
+      'act',
+      'write',
+      'close',
+    ];
+    expect(_option('close').hitTestable(), findsNothing);
+    Future<void> tabTo(String name) async {
+      await _key(tester, LogicalKeyboardKey.tab);
+      final option = _option(name);
+      expect(
+        _buttonFocus(tester, option).hasPrimaryFocus,
+        isTrue,
+        reason: name,
+      );
+      expect(option.hitTestable(), findsOneWidget, reason: name);
+    }
+
+    for (final name in [...order, order.first]) {
+      await tabTo(name);
+    }
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    try {
+      for (final name in [...order.reversed, order.last]) {
+        await tabTo(name);
+      }
+    } finally {
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    }
+    await tabTo('prayer');
+    await _key(tester, LogicalKeyboardKey.enter);
+    expect(find.byType(FsDialog), findsNothing);
+    expect(find.text('OPEN IN PRAYER').hitTestable(), findsOneWidget);
+    expect(_openTop, findsOneWidget);
   });
 
   testWidgets('works on a narrow phone with very large text', (tester) async {

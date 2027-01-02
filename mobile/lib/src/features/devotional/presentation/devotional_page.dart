@@ -194,35 +194,67 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
     bool current() =>
         _isCurrentReading(shown, session) && identical(_sectionEpoch, epoch);
     if (_menu != null || !current() || !_canJump(shown)) return;
-    FocusManager.instance.primaryFocus?.unfocus();
+    // Leave a keyboard-focused opener in the page's focus history. Close
+    // and Back then restore that button. Do not reopen a draft's keyboard.
+    final focused = FocusManager.instance.primaryFocus;
+    if (focused?.context?.findAncestorWidgetOfExactType<EditableText>() !=
+        null) {
+      focused?.unfocus();
+    }
     final navigator = Navigator.of(context, rootNavigator: true);
     late final DialogRoute<_Spot> route;
     void close([_Spot? spot]) {
       if (route.isCurrent) route.navigator?.pop(spot);
     }
 
+    final traversal = WidgetOrderTraversalPolicy(
+      requestFocusCallback:
+          (node, {alignmentPolicy, alignment, duration, curve}) {
+            final target = node.context;
+            if (target == null) return;
+            node.requestFocus();
+            // A wrap can put the next choice off the opposite end of the menu.
+            Scrollable.ensureVisible(
+              target,
+              alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+            );
+            Scrollable.ensureVisible(
+              target,
+              alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            );
+          },
+    );
     route = DialogRoute<_Spot>(
       context: context,
       themes: InheritedTheme.capture(from: context, to: navigator.context),
       barrierDismissible: false,
       barrierColor: FsDialog.scrim,
-      builder: (BuildContext context) => FsDialog(
-        title: 'Revisit a section',
-        actions: <Widget>[
-          for (final spot in _Spot.values)
-            if (spot != _Spot.inJesus || shown.reading?.inJesus != null)
-              FsButton.ghost(
-                key: ValueKey<String>('fs-section-${spot.name}'),
-                label: spot.label,
-                onPressed: () => close(spot),
+      traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+      builder: (BuildContext context) => FocusTraversalGroup(
+        policy: traversal,
+        child: Focus(
+          autofocus: true,
+          skipTraversal: true,
+          includeSemantics: false,
+          child: FsDialog(
+            title: 'Revisit a section',
+            actions: <Widget>[
+              for (final spot in _Spot.values)
+                if (spot != _Spot.inJesus || shown.reading?.inJesus != null)
+                  FsButton.ghost(
+                    key: ValueKey<String>('fs-section-${spot.name}'),
+                    label: spot.label,
+                    onPressed: () => close(spot),
+                  ),
+              FsButton.mini(
+                key: const ValueKey<String>('fs-section-close'),
+                label: 'Close',
+                onPressed: close,
               ),
-          FsButton.mini(
-            key: const ValueKey<String>('fs-section-close'),
-            label: 'Close',
-            onPressed: close,
+            ],
+            children: const <Widget>[],
           ),
-        ],
-        children: const <Widget>[],
+        ),
       ),
     );
     _menu = route;
