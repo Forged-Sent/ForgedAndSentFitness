@@ -206,7 +206,7 @@ String _setText(int reps, double? weightLb, {required bool loaded}) {
 
 /// An exercise of a session in progress: its set rows, last time's values
 /// beside them, and its rest timer.
-class _LiveExercise extends StatelessWidget {
+class _LiveExercise extends ConsumerWidget {
   const _LiveExercise({
     super.key,
     required this.index,
@@ -225,6 +225,8 @@ class _LiveExercise extends StatelessWidget {
     required this.closed,
     required this.model,
     required this.sessionId,
+    required this.sessionStartedAtUtc,
+    required this.onEditNote,
     required this.track,
   });
 
@@ -273,6 +275,10 @@ class _LiveExercise extends StatelessWidget {
   /// The id of the workout these rows were drawn for.
   final String sessionId;
 
+  final DateTime sessionStartedAtUtc;
+
+  final ValueChanged<LiftNote?> onEditNote;
+
   /// Follows one write, named by what it changes.
   final void Function(String change, Future<bool> Function() start) track;
 
@@ -297,10 +303,72 @@ class _LiveExercise extends StatelessWidget {
       failedSetTarget?.id == id ? failedSetTarget?.failure : null;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = FsColors.of(context);
     final loaded = exercise.weightMode == WeightMode.required;
     final last = exercise.measure == SetMeasure.reps ? lastTime : null;
+    final noteStore = ref.watch(localStoreProvider);
+    final noteProvider = workoutLiftNoteProvider(exercise.movementId);
+    final note = ref.watch(noteProvider);
+    final orderProvider = workoutLiftNoteOrderProvider(sessionId);
+    final storedOrder = ref.watch(orderProvider);
+    // The keyed row can survive a swap, a cleared note or another failed
+    // load. A retained action belongs only to the reads that drew it.
+    bool currentNoteAction() {
+      if (!context.mounted ||
+          !identical(context.widget, this) ||
+          closed ||
+          !TickerMode.valuesOf(context).enabled ||
+          ModalRoute.isCurrentOf(context) != true ||
+          ModalRoute.isCurrentOf(Navigator.of(context).context) == false ||
+          !identical(noteStore, ref.read(localStoreProvider)) ||
+          !identical(storedOrder, ref.read(orderProvider))) {
+        return false;
+      }
+      // Saving a different lift can repeat the same read without redrawing
+      // this row. A fresh stream wrapper is safe only for the exact same
+      // revision (including no note). A clear leaves a new revision.
+      final latest = ref.read(noteProvider);
+      if (!identical(note, latest) &&
+          (note.isLoading ||
+              latest.isLoading ||
+              note.hasError ||
+              latest.hasError ||
+              !note.hasValue ||
+              !latest.hasValue ||
+              !identical(note.value, latest.value))) {
+        return false;
+      }
+      final session = ref
+          .read(workoutViewModelProvider(model.key))
+          .value
+          ?.session;
+      return session != null &&
+          !session.finished &&
+          session.id == sessionId &&
+          session.ownerId == noteStore.ownerId &&
+          session.startedAtUtc == sessionStartedAtUtc &&
+          index < session.exercises.length &&
+          session.exercises[index].id == exercise.id &&
+          session.exercises[index].movementId == exercise.movementId;
+    }
+
+    // The stored order is never before the start, so until it is read the
+    // start can only hide a note, never show one this workout may not have.
+    final noteOrder =
+        (storedOrder.isLoading ? null : storedOrder.asData?.value) ??
+        sessionStartedAtUtc.millisecondsSinceEpoch;
+    // A cleared revision has no words to show, but it still decides whether
+    // this workout may write.
+    final revision = note.isLoading ? null : note.asData?.value;
+    final stored = revision == null || revision.cleared ? null : revision;
+    final editable = stored?.sessionId == sessionId ? stored : null;
+    final previous =
+        stored != null &&
+            editable == null &&
+            stored.sessionStartedAtUtcMs < noteOrder
+        ? stored.body.value
+        : null;
 
     return _ExerciseFrame(
       headingKey:
@@ -335,9 +403,15 @@ class _LiveExercise extends StatelessWidget {
             ),
           ),
         ],
-        if (last != null && last.sets.isNotEmpty) ...<Widget>[
+        if ((last != null && last.sets.isNotEmpty) ||
+            previous != null) ...<Widget>[
           const SizedBox(height: 6),
-          _LastTimeLine(last: last, name: exercise.name, loaded: loaded),
+          _LastTimeLine(
+            last: last,
+            note: previous,
+            name: exercise.name,
+            loaded: loaded,
+          ),
         ],
         if (exercise.weightMode == WeightMode.optional &&
             exercise.measure == SetMeasure.reps) ...<Widget>[
@@ -503,6 +577,60 @@ class _LiveExercise extends StatelessWidget {
             style: FsText.bodySmall.copyWith(color: colors.textMuted),
           ),
         ],
+        if (note.hasError || storedOrder.hasError) ...<Widget>[
+          const SizedBox(height: FsSpacing.card),
+          Semantics(
+            container: true,
+            liveRegion: true,
+            label: 'The lift note could not be loaded for ${exercise.name}.',
+            excludeSemantics: true,
+            child: Text(
+              'The lift note could not be loaded.',
+              style: FsText.bodySmall.copyWith(color: colors.danger),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FsButton.mini(
+              label: 'Retry note',
+              semanticLabel: 'Retry note for ${exercise.name}',
+              onPressed: closed
+                  ? null
+                  : () {
+                      if (!currentNoteAction()) return;
+                      if (storedOrder.hasError && !storedOrder.isLoading) {
+                        ref.invalidate(orderProvider);
+                      }
+                      if (note.hasError && !note.isLoading) {
+                        ref.invalidate(noteProvider);
+                      }
+                    },
+            ),
+          ),
+        ] else if (note.hasValue &&
+            !note.isLoading &&
+            (revision == null ||
+                revision.sessionId == sessionId ||
+                revision.sessionStartedAtUtcMs < noteOrder)) ...<Widget>[
+          const SizedBox(height: FsSpacing.card),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FsButton.mini(
+              key: ValueKey<String>('fs-workout-lift-note-$index'),
+              label: editable == null
+                  ? 'Add a note for next time'
+                  : 'Edit note for next time',
+              semanticLabel: editable == null
+                  ? 'Add a note for next time on ${exercise.name}'
+                  : 'Edit note for next time on ${exercise.name}',
+              onPressed: closed
+                  ? null
+                  : () {
+                      if (currentNoteAction()) onEditNote(revision);
+                    },
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -572,11 +700,13 @@ class _Closed extends StatelessWidget {
 class _LastTimeLine extends StatelessWidget {
   const _LastTimeLine({
     required this.last,
+    required this.note,
     required this.name,
     required this.loaded,
   });
 
-  final LastTime last;
+  final LastTime? last;
+  final String? note;
 
   /// The lift's name now. Where it had another that day, the line says so:
   /// a weight for a barbell is not one for two dumbbells.
@@ -586,8 +716,9 @@ class _LastTimeLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
-    final set = last.sets.last;
-    final weight = set.weightLb;
+    final history = last;
+    final set = history?.sets.lastOrNull;
+    final weight = set?.weightLb;
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(left: BorderSide(color: colors.highlight, width: 3)),
@@ -600,16 +731,30 @@ class _LastTimeLine extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               FsLabelCaps(
-                'Last time · ${shortMonthAndDay(last.day)}',
+                history == null
+                    ? 'Last time'
+                    : 'Last time · ${shortMonthAndDay(history.day)}',
                 style: FsWorkoutText.statLabel,
                 color: colors.textMuted,
               ),
-              Text(
-                '${loaded && weight != null && weight > 0 ? '${FsNumberField.format(weight)} lb × ' : ''}'
-                '${set.reps} reps on your last working set'
-                '${last.name == name ? '' : ', as ${last.name}'}',
-                style: FsText.bodySmall.copyWith(color: colors.text),
-              ),
+              if (set != null)
+                Text(
+                  '${loaded && weight != null && weight > 0 ? '${FsNumberField.format(weight)} lb × ' : ''}'
+                  '${set.reps} reps on your last working set'
+                  '${history!.name == name ? '' : ', as ${history.name}'}',
+                  style: FsText.bodySmall.copyWith(color: colors.text),
+                ),
+              if (note != null && history != null)
+                FsLabelCaps(
+                  'Note for next time',
+                  style: FsWorkoutText.statLabel,
+                  color: colors.textMuted,
+                ),
+              if (note case final reminder?)
+                Text(
+                  reminder,
+                  style: FsText.bodySmall.copyWith(color: colors.text),
+                ),
             ],
           ),
         ),

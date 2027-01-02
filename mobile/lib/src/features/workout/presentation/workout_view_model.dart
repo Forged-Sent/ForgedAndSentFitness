@@ -14,6 +14,7 @@ import '../data/workout_alternates.dart';
 import '../data/workout_library.dart';
 import '../data/workout_repository.dart';
 import '../domain/exercise_order.dart';
+import '../domain/lift_note.dart';
 import '../domain/prescription.dart';
 import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
@@ -807,6 +808,22 @@ final workoutViewModelProvider = AsyncNotifierProvider.family
       retry: (retryCount, error) => null,
     );
 
+/// The latest revision of a movement's reminder. A cleared one is included,
+/// with an empty body, so the page can keep an earlier workout from writing.
+final workoutLiftNoteProvider = StreamProvider.autoDispose
+    .family<LiftNote?, String>((ref, movementId) {
+      final store = ref.watch(localStoreProvider);
+      return store.workouts.watchLiftNoteRevision(store.ownerId, movementId);
+    }, retry: (retryCount, error) => null);
+
+/// Where a workout stands for lift notes. One read: it is fixed when the
+/// workout is stored, before the page can draw the workout's rows.
+final workoutLiftNoteOrderProvider = FutureProvider.autoDispose
+    .family<int?, String>((ref, sessionId) {
+      final store = ref.watch(localStoreProvider);
+      return store.workouts.readLiftNoteOrder(store.ownerId, sessionId);
+    }, retry: (retryCount, error) => null);
+
 class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   WorkoutViewModel(this.key);
 
@@ -1213,6 +1230,48 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
 
   /// The store, read now. See [_write].
   WorkoutRepository get _workouts => ref.read(localStoreProvider).workouts;
+
+  /// The save for one opening of the note editor. Make one per editor.
+  ///
+  /// A save can be stored and still report a failure. Submitting the same
+  /// text again therefore repeats the same change, which the store accepts
+  /// if it is already the stored revision. Other text is another change. The
+  /// IDs are held in memory only, for as long as the returned function is.
+  ///
+  /// [expectedChangeId] is the revision the editor was opened on, or null
+  /// if there was none. Every attempt is bound to it and to [store].
+  Future<bool> Function(String text) liftNoteSaver(
+    LocalStore store,
+    String sessionId,
+    SessionExercise exercise, {
+    required String? expectedChangeId,
+  }) {
+    final changeIds = <String, String>{};
+    return (text) async {
+      try {
+        if (!ref.mounted || !identical(ref.read(localStoreProvider), store)) {
+          return false;
+        }
+        return await store.workouts.saveLiftNote(
+          store.ownerId,
+          sessionId: sessionId,
+          exerciseId: exercise.id,
+          movementId: exercise.movementId,
+          // Both repositories trim before comparing a replay.
+          changeId: changeIds.putIfAbsent(
+            text.trim(),
+            () => ref.read(eventIdProvider)(),
+          ),
+          expectedChangeId: expectedChangeId,
+          text: text,
+        );
+      } on Object {
+        // Keep the draft retryable. Even an unexpected error can include
+        // the private words and must not escape to diagnostics.
+        return false;
+      }
+    };
+  }
 
   /// The three changes to a set name the workout the set is in, by
   /// [sessionId], as the page drew it: the day can show another by the time

@@ -22,6 +22,7 @@ import '../../../design/fs_label_caps.dart';
 import '../../../design/fs_marks.dart';
 import '../../../design/fs_number_field.dart';
 import '../../../design/fs_page_bar.dart';
+import '../../../design/fs_text_area.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../../design/fs_typography_workout.dart';
@@ -36,6 +37,7 @@ import '../data/coach_brief.dart';
 import '../data/workout_alternates.dart';
 import '../data/workout_library.dart';
 import '../domain/exercise_order.dart';
+import '../domain/lift_note.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_session.dart';
 import '../domain/workout_swap.dart';
@@ -47,6 +49,7 @@ import 'workout_view_model.dart';
 
 part 'workout_page_layout.dart';
 part 'workout_exercises.dart';
+part 'workout_lift_note_editor.dart';
 
 /// What the page says when midnight passed between opening it and tapping
 /// Start: the session of the day on screen can no longer be started.
@@ -668,6 +671,60 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
   ModalRoute<dynamic>? _liftPickerRoute;
   bool _pickingLift = false;
+  _LiftNoteOpening? _noteEditor;
+
+  Future<void> _editNote(
+    WorkoutSession session,
+    SessionExercise exercise,
+    LiftNote? revision,
+  ) async {
+    if (_noteEditor != null || !_ownsStore || !_onScreen) return;
+    final store = widget.store;
+    final page = ModalRoute.of(context);
+    final opening = _LiftNoteOpening(exercise);
+    bool current() =>
+        !opening.retired &&
+        page?.isCurrent == true &&
+        _ownsStore &&
+        _onScreen &&
+        _shown == session.id &&
+        opening.hasLiftIn(_orderSession) &&
+        !_boxesClosed(session) &&
+        !_swapPending(exercise);
+    if (!current()) return;
+    // Outside the builder so a rebuilt dialog keeps its change IDs.
+    final save = _model.liftNoteSaver(
+      store,
+      session.id,
+      exercise,
+      expectedChangeId: revision?.changeId,
+    );
+    _noteEditor = opening;
+    try {
+      await showFsDialog<void>(
+        context,
+        builder: (dialog) {
+          opening.route = ModalRoute.of<void>(dialog);
+          // The root navigator can rebuild this before the nested page
+          // finishes disposing. Never read the page's ref from here.
+          if (opening.retired || !mounted || page?.isCurrent != true) {
+            opening.retire();
+            return const SizedBox.shrink();
+          }
+          return _LiftNoteEditor(
+            store: store,
+            movementName: exercise.name,
+            initialText: revision?.sessionId == session.id
+                ? revision!.body.value
+                : '',
+            onSave: (text) => current() ? save(text) : Future.value(false),
+          );
+        },
+      );
+    } finally {
+      _noteEditor = null;
+    }
+  }
 
   /// False while the page's tab is offstage. Unlike [_onScreen], a route
   /// over the page, such as the picker itself, does not change it.
@@ -1078,6 +1135,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// The workout the page showed is gone, and everything the page knew of it
   /// goes with it: another takes its place with nothing of it to say.
   void _releaseSession() {
+    _noteEditor?.retire();
     _retireBrief();
     _retireLiftPicker();
     _shown = null;
@@ -1272,6 +1330,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
   @override
   void dispose() {
+    _noteEditor?.retire();
     _retireBrief();
     _retireLiftPicker();
     // What this page said did not save is forgotten as he leaves it. What
@@ -2184,6 +2243,9 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       _retireLiftPicker();
     }
     _onScreen = _branchActive && (ModalRoute.isCurrentOf(context) ?? true);
+    if (!_onScreen || _noteEditor?.hasLiftIn(view?.session) == false) {
+      _noteEditor?.retire();
+    }
     if (!_onScreen || (view == null && _target?.failure != null)) {
       _cancelReveal();
     }
@@ -2643,6 +2705,9 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
                 failedSetTarget: _failedSetTarget,
                 removing: _writes.removing.value,
                 sessionId: session.id,
+                sessionStartedAtUtc: session.startedAtUtc,
+                onEditNote: (revision) =>
+                    _editNote(session, session.exercises[i], revision),
                 unsaved: _unsaved,
                 onRemove: _removeSet,
                 onSwap: _offersSwap(session, session.exercises[i], library)

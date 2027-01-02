@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../features/workout/domain/lift_note.dart';
 import 'app_database.steps.dart';
 
 part 'app_database.g.dart';
@@ -391,6 +392,31 @@ class WorkoutSets extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// A lift reminder stays in the owner's local file. Workout rows and the
+/// outbox have no reference to this table.
+@UseRowClass(LiftNote)
+class LiftNotes extends Table {
+  TextColumn get ownerId => text()();
+  TextColumn get movementId => text()();
+  TextColumn get sessionId => text()();
+  IntColumn get sessionStartedAtUtcMs => integer()();
+  TextColumn get changeId => text()();
+  TextColumn get body => text().map(const _LiftNoteTextConverter())();
+
+  @override
+  Set<Column<Object>> get primaryKey => {ownerId, movementId};
+}
+
+class _LiftNoteTextConverter extends TypeConverter<LiftNoteText, String> {
+  const _LiftNoteTextConverter();
+
+  @override
+  LiftNoteText fromSql(String fromDb) => LiftNoteText(fromDb);
+
+  @override
+  String toSql(LiftNoteText value) => value.value;
+}
+
 /// One member's local data. There is one database file per owner id, so one
 /// member's rows cannot appear for another.
 ///
@@ -406,6 +432,8 @@ class WorkoutSets extends Table {
 /// 6. What sync needs on the phone (S4a slice 4): the send state of each
 ///    event and of each finished workout, the plan's mark, send state and
 ///    latest change, and no key of one session per day.
+/// 7. Whether each workout set is a warm-up.
+/// 8. Device-only lift notes, stored apart from workout rows.
 ///
 /// Each version's schema is frozen in `drift_schemas/`, and the tests in
 /// `test/storage/` prove that a file of every earlier version opens in this
@@ -421,13 +449,14 @@ class WorkoutSets extends Table {
     WorkoutSessions,
     WorkoutExercises,
     WorkoutSets,
+    LiftNotes,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -620,6 +649,12 @@ final _upgradeSteps = migrationSteps(
       sets.isWarmUp.name,
     )) {
       await m.addColumn(sets, sets.isWarmUp);
+    }
+  },
+  from7To8: (Migrator m, Schema8 schema) async {
+    final notes = schema.liftNotes;
+    if (!await _exists(m.database, 'table', notes.actualTableName)) {
+      await m.createTable(notes);
     }
   },
 );

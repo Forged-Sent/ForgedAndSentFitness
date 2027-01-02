@@ -5,6 +5,7 @@ import '../../../core/send_state.dart';
 import '../../today/data/day_repository.dart';
 import '../../today/domain/completion_event.dart';
 import '../domain/exercise_order.dart';
+import '../domain/lift_note.dart';
 import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
@@ -26,6 +27,12 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   final DayRepository _days;
   final Map<String, WorkoutPlan> _plans = <String, WorkoutPlan>{};
   final List<WorkoutSession> _sessions = <WorkoutSession>[];
+  final Map<(String, String), LiftNote> _liftNotes =
+      <(String, String), LiftNote>{};
+
+  /// The note order of an open workout, by its id, where its start did not
+  /// come after the earlier ones.
+  final Map<String, int> _noteOrders = <String, int>{};
   final Map<(String, LocalDate), WeekOrder> _weekOrders =
       <(String, LocalDate), WeekOrder>{};
   final StreamController<void> _changes = StreamController<void>.broadcast();
@@ -64,6 +71,96 @@ class MemoryWorkoutRepository implements WorkoutRepository {
 
   @override
   bool get durable => false;
+
+  @override
+  Stream<LiftNote?> watchLiftNote(String ownerId, String movementId) =>
+      _watch(() {
+        final note = _liftNotes[(ownerId, movementId)];
+        return note == null || note.cleared ? null : note;
+      });
+
+  @override
+  Stream<LiftNote?> watchLiftNoteRevision(String ownerId, String movementId) =>
+      _watch(() => _liftNotes[(ownerId, movementId)]);
+
+  int _noteOrder(WorkoutSession session) =>
+      _noteOrders[session.id] ?? session.startedAtUtc.millisecondsSinceEpoch;
+
+  /// Places a new workout after the owner's open workouts and reminders.
+  /// Call it before the workout is added.
+  void _keepNoteOrder(WorkoutSession started) {
+    final startedAt = started.startedAtUtc.millisecondsSinceEpoch;
+    var order = startedAt;
+    for (final session in _sessions) {
+      if (session.ownerId != started.ownerId || session.finished) continue;
+      final taken = _noteOrder(session);
+      if (taken >= order) order = taken + 1;
+    }
+    for (final note in _liftNotes.values) {
+      if (note.ownerId != started.ownerId) continue;
+      if (note.sessionStartedAtUtcMs >= order) {
+        order = note.sessionStartedAtUtcMs + 1;
+      }
+    }
+    if (order != startedAt) _noteOrders[started.id] = order;
+  }
+
+  @override
+  Future<int?> readLiftNoteOrder(String ownerId, String sessionId) async {
+    final session = _byId(sessionId);
+    return session == null || session.ownerId != ownerId
+        ? null
+        : _noteOrder(session);
+  }
+
+  @override
+  Future<bool> saveLiftNote(
+    String ownerId, {
+    required String sessionId,
+    required String exerciseId,
+    required String movementId,
+    required String changeId,
+    required String? expectedChangeId,
+    required String text,
+  }) => _inTurn(() async {
+    final body = text.trim();
+    final session = _sessions
+        .where((session) => session.id == sessionId)
+        .firstOrNull;
+    if (session == null ||
+        session.ownerId != ownerId ||
+        session.finished ||
+        body.length > maxLiftNoteLength ||
+        !session.exercises.any(
+          (exercise) =>
+              exercise.id == exerciseId && exercise.movementId == movementId,
+        )) {
+      return false;
+    }
+    final key = (ownerId, movementId);
+    final current = _liftNotes[key];
+    if (current?.changeId == changeId) return true;
+    if (current?.changeId != expectedChangeId) return false;
+    final order = _noteOrder(session);
+    if (current != null &&
+        current.sessionId != sessionId &&
+        current.sessionStartedAtUtcMs >= order) {
+      return false;
+    }
+    // Another workout's reminder is not this one's to clear.
+    if (body.isEmpty && current?.sessionId != sessionId) return true;
+    // A clear overwrites the words and keeps the entry as its revision.
+    _liftNotes[key] = LiftNote(
+      ownerId: ownerId,
+      movementId: movementId,
+      sessionId: sessionId,
+      sessionStartedAtUtcMs: order,
+      changeId: changeId,
+      body: LiftNoteText(body),
+    );
+    _changes.add(null);
+    return true;
+  });
 
   @override
   Stream<WorkoutPlan?> watchPlan(String ownerId) =>
@@ -195,6 +292,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
         superset: List<int>.unmodifiable(session.superset),
         exercises: exercises,
       );
+      _keepNoteOrder(started);
       _sessions.add(started);
       _changes.add(null);
       return started;
@@ -511,6 +609,8 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       ]),
     );
     _changes.add(null);
+    // A finished workout writes no note, so it needs no order of its own.
+    _noteOrders.remove(sessionId);
     return FinishOutcome.finished;
   });
 
@@ -529,6 +629,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     }
     // Its exercises and sets are part of it, and go with it.
     _sessions.removeAt(index);
+    _noteOrders.remove(sessionId);
     _changes.add(null);
     return DiscardOutcome.discarded;
   });
