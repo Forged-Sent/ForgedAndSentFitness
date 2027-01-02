@@ -54,6 +54,8 @@ const String workoutNewDayNotice =
 /// What the page says when a change could not be stored.
 const String workoutSaveFailedNotice = 'That did not save. Try again.';
 
+const String _workoutLoadFailed = 'This workout could not be loaded.';
+
 /// What the page says above the small start button on the optional fourth
 /// day while it is off (record `2026-12-05-rest-day-activity`, choice A).
 const String workoutRestDayNotice =
@@ -312,7 +314,11 @@ class WorkoutPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final store = ref.watch(localStoreProvider);
-    return _StoreWorkout(key: ObjectKey(store), page: this, store: store);
+    return _StoreWorkout(
+      key: ValueKey((store, day, sessionId)),
+      page: this,
+      store: store,
+    );
   }
 }
 
@@ -352,10 +358,12 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// a page whose day never holds a second workout reads nothing twice.
   bool _byId = false;
 
-  /// What the page was last drawn with for [_shown]. It stays drawn while
-  /// the workout is read by its id for the first time, so the boxes keep
-  /// the keyboard and what he is typing.
+  /// The last completed view for this store and workout page, kept during
+  /// a reload or read error so the boxes keep the keyboard and typed input.
   WorkoutView? _drawn;
+
+  WorkoutView? _completedView(AsyncValue<WorkoutView> state) =>
+      state.isLoading || state.hasError ? null : state.asData?.value;
 
   bool _busy = false;
 
@@ -864,8 +872,8 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     _listening = ref.listenManual<AsyncValue<WorkoutView>>(
       workoutViewModelProvider(_key),
       (AsyncValue<WorkoutView>? previous, AsyncValue<WorkoutView> next) {
-        if (next.asData case final data?) {
-          _loaded(data.value);
+        if (_completedView(next) case final view?) {
+          _loaded(view);
           final waiting = _afterFeed;
           _afterFeed = null;
           if (waiting != null) {
@@ -904,7 +912,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// Whether what the page asks for now says that [_shown] is not in the
   /// store any more.
   bool _shownIsGone(AsyncValue<WorkoutView> state) {
-    final view = state.value;
+    final view = _completedView(state);
     return widget.page.sessionId == null &&
         view != null &&
         (_byId ? view.notFound : view.session == null);
@@ -1486,6 +1494,8 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// [seen] is the week the Start button was drawn from.
   Future<void> _start(WeekSeen seen) async {
     if (!_ownsStore || _busy) return;
+    final view = _completedView(ref.read(workoutViewModelProvider(_key)));
+    if (view?.canStart != true || view?.seen != seen) return;
     setState(() {
       _busy = true;
       _weekChanged = false;
@@ -1782,7 +1792,9 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     super.didUpdateWidget(oldWidget);
     if (widget.page.finishNow != null &&
         !identical(widget.page.finishNow, oldWidget.page.finishNow)) {
-      _finishOnceLoaded(ref.read(workoutViewModelProvider(_key)).asData?.value);
+      _finishOnceLoaded(
+        _completedView(ref.read(workoutViewModelProvider(_key))),
+      );
     }
     if (!identical(widget.page.wroteAboutIt, oldWidget.page.wroteAboutIt)) {
       _sayWrote = widget.page.wroteAboutIt?.tell() ?? false;
@@ -1803,7 +1815,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     }
     // A reload can retain a previous store's last value while it reads.
     // Only this page's own last completed read is safe to draw meanwhile.
-    final found = state.asData?.value.session;
+    final found = _completedView(state)?.session;
     if (_shown == null) {
       _shown = found?.id;
       if (_shown != null) {
@@ -1815,8 +1827,9 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       state = ref.watch(workoutViewModelProvider(_key));
       _listenAfterThisFrame();
     }
-    if (state.asData?.value.session != null) _drawn = state.asData!.value;
-    final view = state.asData?.value ?? (state.hasError ? null : _drawn);
+    final completed = _completedView(state);
+    if (completed != null) _drawn = completed;
+    final view = _drawn;
     _branchActive = TickerMode.valuesOf(context).enabled;
     if (!_branchActive) {
       _sayWrote = false;
@@ -1848,9 +1861,18 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       ),
     );
 
+    FsButton retry() => FsButton.ghost(
+      label: 'Try again',
+      onPressed: state.isLoading
+          ? null
+          : () {
+              if (_ownsStore) unawaited(_model.retry());
+            },
+    );
+
     // Loading, a failed load and a workout not on this phone scroll, as the
     // rest of the page does, so the largest text never cuts them off.
-    if (view == null) {
+    if (view == null || (view.notFound && state.hasError)) {
       return SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1863,16 +1885,13 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
                 children: <Widget>[
                   Text(
                     state.hasError
-                        ? 'This workout could not be loaded.'
+                        ? _workoutLoadFailed
                         : 'Loading the workout…',
                     style: FsText.body.copyWith(color: colors.text),
                   ),
                   if (state.hasError) ...<Widget>[
                     const SizedBox(height: 14),
-                    FsButton.ghost(
-                      label: 'Try again',
-                      onPressed: () => _model.retry(),
-                    ),
+                    retry(),
                   ],
                 ],
               ),
@@ -1982,6 +2001,15 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
           key: const ValueKey<String>('fs-workout-row-not-durable'),
           color: colors.danger,
         ),
+      if (state.hasError)
+        Column(
+          key: const ValueKey<String>('fs-workout-read-failure'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _Notice(_workoutLoadFailed, color: colors.danger, live: true),
+            retry(),
+          ],
+        ),
       if (_isNewDay(view))
         _Notice(
           workoutNewDayNotice,
@@ -2039,7 +2067,9 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
           child: FsButton.mini(
             key: const ValueKey<String>('fs-start-workout'),
             label: 'Pray, then train',
-            onPressed: _busy ? null : () => _start(view.seen!),
+            onPressed: _busy || completed == null
+                ? null
+                : () => _start(view.seen!),
           ),
         ),
       ] else if (view.canStart) ...<Widget>[
@@ -2055,7 +2085,9 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
             // v254's words for it (decision Q1). The prototype on
             // `main` says "Start workout".
             label: 'Pray, then train',
-            onPressed: _busy ? null : () => _start(view.seen!),
+            onPressed: _busy || completed == null
+                ? null
+                : () => _start(view.seen!),
           ),
         ),
       ] else if (session == null &&

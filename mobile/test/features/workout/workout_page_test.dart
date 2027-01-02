@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show AsyncValueExtensions, ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
@@ -26,6 +27,7 @@ import 'package:forged_and_sent/src/features/workout/presentation/workout_view_m
         SetChange,
         WorkoutKey,
         finishChange,
+        sessionForDayProvider,
         workoutViewModelProvider,
         workoutWritesProvider;
 
@@ -943,6 +945,29 @@ void main() {
   final library = loadBundledWorkoutLibrary();
 
   group('before it is started', () {
+    testWidgets('an initial workout read error offers retry', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final router = GoRouter.of(
+        tester.element(find.byType(StatefulNavigationShell)),
+      );
+      workouts.failSessionReads = true;
+      router.go('/train/workout/${_monday.iso}');
+      await tester.pumpAndSettle();
+      expect(find.text('This workout could not be loaded.'), findsOneWidget);
+      expect(startWorkoutButton, findsNothing);
+
+      workouts.failSessionReads = false;
+      await tapVisible(
+        tester,
+        find.byWidgetPredicate(
+          (widget) => widget is FsButton && widget.label == 'Try again',
+        ),
+      );
+      expect(startWorkoutButton, findsOneWidget);
+      expect(find.text('This workout could not be loaded.'), findsNothing);
+    });
+
     testWidgets('the page shows what the plan asks for today', (tester) async {
       final app = await pumpApp(tester, clock: TestClock(liftingEvening));
       await openTodaysWorkout(tester);
@@ -967,6 +992,52 @@ void main() {
   });
 
   group('the workout prayer (decision Q11)', () {
+    testWidgets('the plan stays behind the prayer during a held refresh', (
+      tester,
+    ) async {
+      final days = TestDayRepository();
+      final store = testStore(days: days);
+      final workouts = _SlowSessionFeed(days);
+      final app = await pumpApp(
+        tester,
+        store: LocalStore(
+          ownerId: store.ownerId,
+          days: days,
+          workouts: workouts,
+          journal: store.journal,
+          settings: store.settings,
+          close: store.close,
+        ),
+        clock: TestClock(liftingEvening),
+      );
+      await openTodaysWorkout(tester);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(WorkoutPage)),
+      );
+      await tapVisible(tester, startWorkoutButton);
+      expect(find.byType(WorkoutPrayerDialog), findsOneWidget);
+
+      workouts.pending = Completer<void>();
+      container.invalidate(sessionForDayProvider(_monday));
+      await tester.pumpAndSettle();
+      expect(
+        container
+            .read(workoutViewModelProvider(const WorkoutKey(_monday)))
+            .isLoading,
+        isTrue,
+      );
+      expect(find.text('FULL BODY A: BACK SQUAT'), findsOneWidget);
+      expect(find.text('Loading the workout…'), findsNothing);
+
+      await tester.tap(prayerAmenButton);
+      await tester.pump();
+      workouts.pending!.complete();
+      workouts.pending = null;
+      await tester.pumpAndSettle();
+      expect(repsField(0, 0), findsOneWidget);
+      expect(await app.savedSession(tester, _monday), isNotNull);
+    });
+
     testWidgets('comes before starting, with Amen and a visible Not now', (
       tester,
     ) async {
@@ -6376,6 +6447,53 @@ void main() {
       );
       expect(stored!.exercises.first.restBaseSeconds, before + 30);
     });
+
+    testWidgets(
+      'a workout reload error keeps the focused set and offers retry',
+      (tester) async {
+        final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+        await openTodaysWorkout(tester);
+        await startWorkout(tester);
+        final workouts = app.store.workouts as TestWorkoutRepository;
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(WorkoutPage)),
+        );
+        final field = repsField(3, 0);
+        await typeNumber(tester, field, '8');
+        final focus = FocusManager.instance.primaryFocus;
+        final position = tester
+            .state<ScrollableState>(workoutScrollable)
+            .position;
+        final offset = position.pixels;
+        expect(offset, greaterThan(0));
+
+        workouts.failSessionReads = true;
+        container.invalidate(sessionForDayProvider(_monday));
+        await tester.pumpAndSettle();
+        expect(
+          container
+              .read(workoutViewModelProvider(const WorkoutKey(_monday)))
+              .hasError,
+          isTrue,
+        );
+        expect(field.hitTestable(), findsOneWidget);
+        expect(_typed(tester, field), '8');
+        expect(FocusManager.instance.primaryFocus, same(focus));
+        expect(position.pixels, offset);
+        expect(tester.testTextInput.isVisible, isTrue);
+
+        workouts.failSessionReads = false;
+        final retry = find.byWidgetPredicate(
+          (widget) => widget is FsButton && widget.label == 'Try again',
+        );
+        await showOnWorkoutPage(tester, retry);
+        expect(find.text('This workout could not be loaded.'), findsOneWidget);
+        await _tapOnPage(tester, retry);
+        expect(retry, findsNothing);
+        await showOnWorkoutPage(tester, field);
+        expect(_typed(tester, field), '8');
+      },
+    );
 
     testWidgets('if the workout cannot be read by its id once a later one of '
         'the day has arrived, "Try again" brings it back, with the set to fix '

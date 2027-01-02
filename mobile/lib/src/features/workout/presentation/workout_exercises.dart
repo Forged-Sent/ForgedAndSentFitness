@@ -618,9 +618,8 @@ class _LastTimeLine extends StatelessWidget {
   }
 }
 
-/// One set: its number with last time's value under it, a box for reps or
-/// seconds, a box for the weight where the lift takes one, and a mark that
-/// fills once the set is logged. The prototype's `.setrow`.
+/// An unsaved field identified by set, change and write attempt, with the
+/// label that Find set announces.
 typedef _FailedSet = ({String id, String change, int attempt, String label});
 
 enum _Destination { set, lift, rest }
@@ -669,6 +668,9 @@ class _SetLanding extends StatelessWidget {
   }
 }
 
+/// One set: its number with last time's value under it, a box for reps or
+/// seconds, a box for the weight where the lift takes one, and a mark that
+/// fills once the set is logged. The prototype's `.setrow`.
 class _SetRow extends StatelessWidget {
   const _SetRow({
     required this.marker,
