@@ -35,8 +35,112 @@ class _RenderReportsHeight extends RenderProxyBox {
   }
 }
 
-/// Where a screen reader's action takes a short row.
-enum _Move { toStart, up, down, toEnd }
+/// Where an action takes a short row.
+enum _Move {
+  up('Move up'),
+  down('Move down'),
+  toStart('Move to start'),
+  toEnd('Move to end');
+
+  const _Move(this.label);
+
+  final String label;
+}
+
+/// Finds the same whole block even if it now stands somewhere else.
+int _moveBlockIndex(List<List<SessionExercise>> blocks, List<String> ids) =>
+    blocks.indexWhere(
+      (block) => listEquals(block.map((e) => e.id).toList(), ids),
+    );
+
+class _MoveBlockDialog extends ConsumerWidget {
+  const _MoveBlockDialog({
+    required this.workout,
+    required this.storedWorkout,
+    required this.writes,
+    required this.sessionId,
+    required this.exerciseIds,
+  });
+
+  final WorkoutKey workout;
+  final StreamProvider<WorkoutSession?> storedWorkout;
+  final WorkoutWrites writes;
+  final String sessionId;
+  final List<String> exerciseIds;
+
+  void _choose(BuildContext context, [_Move? move]) {
+    if (context.mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+      Navigator.of(context).pop(move);
+    }
+  }
+
+  Widget _retire(BuildContext context) {
+    // Clear the stale exercise names now and retire only this route after
+    // build. Another dialog may be above it.
+    final route = ModalRoute.of<_Move>(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (route != null && route.isActive) {
+        route.navigator?.removeRoute(route);
+      }
+    });
+    return const SizedBox.shrink();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!identical(ref.watch(workoutWritesProvider), writes)) {
+      return _retire(context);
+    }
+    final stored = ref.watch(storedWorkout).value;
+    final session = ref.watch(workoutViewModelProvider(workout)).value?.session;
+    if (stored == null ||
+        stored.id != sessionId ||
+        stored.finished ||
+        session == null ||
+        session.id != sessionId ||
+        session.finished) {
+      return _retire(context);
+    }
+    return ListenableBuilder(
+      listenable: writes.orders,
+      builder: (context, _) => _choices(context, writes.inOrderAsked(session)),
+    );
+  }
+
+  Widget _choices(BuildContext context, WorkoutSession session) {
+    final blocks = exerciseBlocks(session);
+    final place = _moveBlockIndex(blocks, exerciseIds);
+    if (place < 0 || blocks.length < 2) return _retire(context);
+    final block = blocks[place];
+    final choices = <_Move>[
+      if (place > 0) _Move.up,
+      if (place < blocks.length - 1) _Move.down,
+      if (place > 0) _Move.toStart,
+      if (place < blocks.length - 1) _Move.toEnd,
+    ];
+    final style = FsText.body.copyWith(color: FsColors.of(context).text);
+    return FsDialog(
+      key: const ValueKey<String>('fs-order-move'),
+      title: block.length > 1 ? 'Move superset' : 'Move exercise',
+      children: <Widget>[
+        for (final exercise in block) Text(exercise.name, style: style),
+      ],
+      actions: <Widget>[
+        for (final move in choices)
+          FsButton.ghost(
+            key: ValueKey<_Move>(move),
+            label: move.label,
+            onPressed: () => _choose(context, move),
+          ),
+        FsButton.ghost(
+          key: const ValueKey<String>('fs-order-move-cancel'),
+          label: 'Cancel',
+          onPressed: () => _choose(context),
+        ),
+      ],
+    );
+  }
+}
 
 /// One short row of the list he reorders: an exercise, or the two lifts
 /// of the superset as one block, with the handle he drags it by. A screen
@@ -49,6 +153,7 @@ class _OrderBlock extends StatelessWidget {
     required this.count,
     required this.block,
     required this.onMove,
+    required this.onPickMove,
   });
 
   /// Where the block is drawn among the blocks, from 0. Flutter's list gives
@@ -68,13 +173,14 @@ class _OrderBlock extends StatelessWidget {
 
   /// A screen reader's action on the row.
   final ValueChanged<_Move> onMove;
+  final VoidCallback onPickMove;
 
   bool get _superset => block.length > 1;
 
+  String get _names => block.map((e) => e.name).join(', then ');
+
   String _spoken(int standsAt) {
-    final names = _superset
-        ? 'Superset: ${block.map((e) => e.name).join(', then ')}'
-        : block.single.name;
+    final names = _superset ? 'Superset: $_names' : _names;
     return '$names, ${standsAt + 1} of $count';
   }
 
@@ -92,6 +198,28 @@ class _OrderBlock extends StatelessWidget {
     final words = WidgetsLocalizations.of(context);
     CustomSemanticsAction named(String label) =>
         CustomSemanticsAction(label: label);
+    final move = Semantics(
+      container: true,
+      child: FsButton.ghost(
+        label: 'Move',
+        semanticLabel: _superset ? 'Move superset: $_names' : 'Move $_names',
+        onPressed: onPickMove,
+      ),
+    );
+    // The handle starts a drag anywhere in its box at a touch, with no wait.
+    final handle = ExcludeSemantics(
+      child: ReorderableDragStartListener(
+        key: ValueKey<String>('fs-order-handle-$place'),
+        index: place,
+        child: ColoredBox(
+          color: const Color(0x00000000),
+          child: SizedBox.square(
+            dimension: FsSizes.buttonHeight,
+            child: Center(child: _HandleMark(color: colors.textMuted)),
+          ),
+        ),
+      ),
+    );
     return Semantics(
       key: ValueKey<String>('fs-order-$place'),
       label: _spoken(standsAt),
@@ -110,21 +238,27 @@ class _OrderBlock extends StatelessWidget {
           named(words.reorderItemToEnd): () => onMove(_Move.toEnd),
         },
       },
-      child: ExcludeSemantics(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(
-              top: BorderSide(color: colors.hairline),
-              left: _superset
-                  ? BorderSide(color: colors.accent, width: 3)
-                  : BorderSide.none,
-            ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(color: colors.hairline),
+            left: _superset
+                ? BorderSide(color: colors.accent, width: 3)
+                : BorderSide.none,
           ),
-          child: Padding(
-            padding: EdgeInsets.only(left: _superset ? 10 : 0),
-            child: Row(
-              children: <Widget>[
-                Expanded(
+        ),
+        child: Padding(
+          padding: EdgeInsets.only(left: _superset ? 10 : 0),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // On a small screen with large text, give the names the full
+              // width beside the drag handle by putting Move on its own line.
+              final scaledLabel = MediaQuery.textScalerOf(
+                context,
+              ).scale(FsText.button.fontSize!);
+              final moveBelow = constraints.maxWidth < 360 && scaledLabel > 28;
+              final names = Expanded(
+                child: ExcludeSemantics(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Column(
@@ -178,24 +312,24 @@ class _OrderBlock extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                // The handle starts a drag at a touch, with no wait,
-                // anywhere in its box, not only on the lines drawn in it.
-                ReorderableDragStartListener(
-                  key: ValueKey<String>('fs-order-handle-$place'),
-                  index: place,
-                  child: ColoredBox(
-                    color: const Color(0x00000000),
-                    child: SizedBox.square(
-                      dimension: FsSizes.buttonHeight,
-                      child: Center(
-                        child: _HandleMark(color: colors.textMuted),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              );
+              final row = Row(
+                children: <Widget>[
+                  names,
+                  const SizedBox(width: 8),
+                  if (!moveBelow) ...<Widget>[move, const SizedBox(width: 8)],
+                  handle,
+                ],
+              );
+              if (!moveBelow) return row;
+              return Column(
+                children: <Widget>[
+                  row,
+                  Align(alignment: AlignmentDirectional.centerEnd, child: move),
+                  const SizedBox(height: 8),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -273,53 +407,51 @@ class _Notice extends StatelessWidget {
   }
 }
 
-/// A widget that redraws once a second while [running], for a time that
-/// is worked out from stored timestamps and the app's clock.
-class _EverySecond extends ConsumerStatefulWidget {
-  const _EverySecond({required this.running, required this.builder});
+/// A single UI tick for the session clock, rest bars and picker. The
+/// timestamps stay in the session. A changed phone clock can move a rest
+/// back across zero even while nothing in the store has changed.
+final _workoutTime = NotifierProvider.autoDispose<_WorkoutTime, DateTime>(
+  _WorkoutTime.new,
+);
+
+class _WorkoutTime extends Notifier<DateTime> {
+  @override
+  DateTime build() {
+    final clock = ref.watch(clockProvider);
+    final timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      state = clock.now();
+    });
+    ref.onDispose(timer.cancel);
+    return clock.now();
+  }
+}
+
+class _EverySecond extends ConsumerWidget {
+  const _EverySecond({
+    required this.running,
+    required this.builder,
+    this.until,
+  });
 
   final bool running;
+  final DateTime? until;
   final Widget Function(BuildContext context, DateTime now) builder;
 
   @override
-  ConsumerState<_EverySecond> createState() => _EverySecondState();
-}
-
-class _EverySecondState extends ConsumerState<_EverySecond> {
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _sync();
-  }
-
-  @override
-  void didUpdateWidget(_EverySecond oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _sync();
-  }
-
-  void _sync() {
-    if (widget.running && _timer == null) {
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() {});
-      });
-    } else if (!widget.running) {
-      _timer?.cancel();
-      _timer = null;
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (running) {
+      final end = until;
+      // Keep the final GO stable. If the clock moves back before the
+      // deadline, the selection changes and this view ticks again.
+      ref.watch(
+        _workoutTime.select(
+          (now) => end != null && !now.isBefore(end) ? end : now,
+        ),
+      );
     }
+    // A newly opened picker can be built between two ticks.
+    return builder(context, ref.watch(clockProvider).now());
   }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      widget.builder(context, ref.watch(clockProvider).now());
 }
 
 /// The workout clock: how long the session has run, from the stored start

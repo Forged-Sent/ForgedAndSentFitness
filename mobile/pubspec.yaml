@@ -48,6 +48,7 @@ flutter:
     - assets/content/esv_verses.json
     - assets/content/tasks.json
     - assets/content/missions.json
+    - assets/content/challenge_guide.json
     # The Forged program and the movement names (copies of seed/ files),
     # and the workout prayer (the WORKOUT_PRAYER list inside index.html).
     - assets/content/workouts_forged.json
