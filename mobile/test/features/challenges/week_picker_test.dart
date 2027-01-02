@@ -6,6 +6,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
+import 'package:forged_and_sent/src/design/fs_dialog.dart';
 import 'package:forged_and_sent/src/design/fs_theme.dart';
 import 'package:forged_and_sent/src/features/challenges/data/challenge_guide_loader.dart';
 import 'package:forged_and_sent/src/features/challenges/presentation/week_picker.dart';
@@ -67,6 +68,31 @@ Future<void> _jump(WidgetTester tester, String season) async {
 FocusNode _buttonFocus(WidgetTester tester, Finder button) => Focus.of(
   tester.element(find.descendant(of: button, matching: find.byType(Text))),
 );
+
+Future<void> _expectTabOrder(
+  WidgetTester tester,
+  Map<String, Finder> controls,
+  Iterable<String> order, {
+  bool reverse = false,
+}) async {
+  final focusNodes = controls.map(
+    (label, button) => MapEntry(label, _buttonFocus(tester, button)),
+  );
+  if (reverse) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+  try {
+    for (final label in order) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      final focused = focusNodes.entries
+          .where((control) => control.value.hasPrimaryFocus)
+          .map((control) => control.key);
+      expect(focused, [label]);
+      expect(controls[label]!.hitTestable(), findsOneWidget, reason: label);
+    }
+  } finally {
+    if (reverse) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+  }
+}
 
 void main() {
   testWidgets('jumps between seasons and picks week 52', (tester) async {
@@ -184,33 +210,60 @@ void main() {
       'Cancel': _button('Cancel'),
       _jumpLabel: _button(_jumpLabel),
     };
-    final focusNodes = controls.map(
-      (label, button) => MapEntry(label, _buttonFocus(tester, button)),
+    await _expectTabOrder(tester, controls, [...controls.keys, 'Week 1']);
+    await _expectTabOrder(
+      tester,
+      controls,
+      controls.keys.toList().reversed,
+      reverse: true,
     );
+  });
 
-    Future<void> expectTabOrder(
-      Iterable<String> order, {
-      bool reverse = false,
-    }) async {
-      if (reverse) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-      try {
-        for (final label in order) {
-          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-          await tester.pumpAndSettle();
-          final focused = focusNodes.entries
-              .where((control) => control.value.hasPrimaryFocus)
-              .map((control) => control.key);
-          expect(focused, [label]);
-          expect(controls[label]!.hitTestable(), findsOneWidget);
-        }
-      } finally {
-        if (reverse) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-      }
-    }
+  testWidgets('season menu keeps keyboard focus visible at 3.12× text', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _open(tester, current: 23, scale: 3.12);
 
-    await expectTabOrder(controls.keys);
-    await expectTabOrder(['Week 1']);
-    await expectTabOrder(controls.keys.toList().reversed, reverse: true);
+    final launcher = _button(_jumpLabel);
+    await _expectTabOrder(
+      tester,
+      {_jumpLabel: launcher},
+      [_jumpLabel],
+      reverse: true,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    final menu = find.byWidgetPredicate(
+      (widget) => widget is FsDialog && widget.title == 'Jump to season',
+    );
+    final controls = {
+      for (final label in [
+        _firstSeason,
+        'Stand Firm, weeks 14–26',
+        'Act Like Men, weeks 27–39',
+        _lastSeason,
+        'Cancel',
+      ])
+        label: find.descendant(of: menu, matching: _button(label)),
+    };
+    expect(controls['Cancel']!.hitTestable(), findsNothing);
+    await _expectTabOrder(tester, controls, controls.keys);
+    await _expectTabOrder(tester, controls, [_firstSeason]);
+    await _expectTabOrder(tester, controls, [
+      ...controls.keys.toList().reversed,
+      'Cancel',
+    ], reverse: true);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(menu, findsNothing);
+    expect(_buttonFocus(tester, launcher).hasPrimaryFocus, isTrue);
+    expect(_week(23).hitTestable(), findsOneWidget);
+    expect(tester.widget<FsButton>(_week(23)).selected, isTrue);
+    expect(find.text('Current week 23'), findsOneWidget);
   });
 
   testWidgets('covered and closed pickers ignore stale controls', (
