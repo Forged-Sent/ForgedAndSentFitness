@@ -1708,9 +1708,9 @@ class _LockedSummary extends ConsumerWidget {
     final checked = ref.watch(
       personalRecordsProvider(WorkoutKey(session.day, session.id)),
     );
-    // Where the last reading failed, what an earlier one found no longer
-    // holds.
-    final records = checked.hasError
+    // A refresh can retain the previous store's marks or a daily total
+    // from before another session finished. Only show the current result.
+    final records = checked.isLoading || checked.hasError
         ? const <String, PersonalRecord>{}
         : checked.value ?? const <String, PersonalRecord>{};
     final wrote = wroteAboutEntry;
