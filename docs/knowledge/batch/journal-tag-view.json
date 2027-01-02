@@ -1,0 +1,6 @@
+{
+  "row": "The rest of the journal: proposed section of FNS-003",
+  "change": "In Walk, use a tag already on an entry to narrow Entries and Clear filter to see all entries again. The selection stays in the current journal view.",
+  "evidence": "Journal widget tests check the filter, clearing, prayer view separation, live deletion and same-ID store replacement on a small viewport.",
+  "next": "Verify touch and screen-reader navigation on phones."
+}
