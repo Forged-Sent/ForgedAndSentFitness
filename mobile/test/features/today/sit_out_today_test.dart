@@ -430,6 +430,48 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('an offscreen save failure survives until the day changes', (
+    tester,
+  ) async {
+    final settings = _SitOutSettings()..saveGate = Completer<void>();
+    final store = testStore(settings: settings);
+    final clock = TestClock(_morning(_date));
+    await pumpApp(tester, store: store, clock: clock);
+    await _startSitOut(tester);
+    final opener = tester.state(find.byType(SitOutControl));
+    final scroll = tester.state<ScrollableState>(todayScrollable).position;
+    final originalOffset = scroll.pixels;
+    final originalSize = tester.view.physicalSize;
+
+    tester.view.physicalSize = const Size(375, 667);
+    tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+    await scrollTodayToTop(tester);
+    expect(opener.mounted, isTrue);
+    settings.failSave = true;
+    settings.saveGate!.complete();
+    await tester.pumpAndSettle();
+
+    tester.view.physicalSize = originalSize;
+    tester.platformDispatcher.textScaleFactorTestValue = 1;
+    await tester.pumpAndSettle();
+    scroll.jumpTo(originalOffset);
+    await tester.pumpAndSettle();
+    await _showControl(tester, _start);
+    final failure = find.text(
+      'The sit-out change could not be saved. Try again.',
+    );
+    expect(failure, findsOneWidget);
+    expect((await _history(tester, store)).spans, isEmpty);
+
+    await scrollTodayToTop(tester);
+    expect(opener.mounted, isTrue);
+    await _advance(tester, clock, _date.addDays(1));
+    expect(opener.mounted, isFalse);
+    await _showControl(tester, _start);
+    expect(failure, findsNothing);
+    expect(tester.widget<FsButton>(_start).onPressed, isNotNull);
+  });
+
   testWidgets(
     'a queued write checks the day again before applying the change',
     (tester) async {

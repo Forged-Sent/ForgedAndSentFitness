@@ -30,13 +30,15 @@ class _SitOutControlState extends ConsumerState<SitOutControl>
   bool _busy = false;
   String? _error;
 
-  // The Today list can scroll this control out of view during its dialog
-  // and the ensuing save, for example when the text size changes.
+  // The list can recycle this control while an action is in progress or
+  // before the member has seen its error.
   @override
-  bool get wantKeepAlive => _busy;
+  bool get wantKeepAlive => _busy || _error != null;
 
   void _clearError() {
-    if (_error != null) setState(() => _error = null);
+    if (_error == null) return;
+    setState(() => _error = null);
+    updateKeepAlive();
   }
 
   bool _isCurrent(TodayView shown) =>
