@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show FocusSemanticEvent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -995,6 +996,262 @@ class _OtherDaysCardState extends ConsumerState<_OtherDaysCard> {
   (int, int)? _landing;
   final _heading = GlobalKey();
 
+  /// The open title finder, or null. Its text lives only as long as it does.
+  _Finder? _finder;
+  final _finderTop = GlobalKey();
+
+  /// What the rows held at the last build.
+  List<Object> _rows = const <Object>[];
+  GoRouter? _router;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final router = GoRouter.maybeOf(context);
+    if (!identical(router, _router)) {
+      _router?.routeInformationProvider.removeListener(_routeChanged);
+      _router = router;
+      _router?.routeInformationProvider.addListener(_routeChanged);
+    }
+  }
+
+  void _routeChanged() {
+    if (!mounted ||
+        _finder == null ||
+        _router?.routeInformationProvider.value.uri.path ==
+            ShellDestinations.trainPath)
+      return;
+    setState(_retireFinder);
+  }
+
+  @override
+  void dispose() {
+    _router?.routeInformationProvider.removeListener(_routeChanged);
+    _finder?.dispose();
+    super.dispose();
+  }
+
+  /// The router changes synchronously, before an offstage branch rebuilds.
+  bool _finderActive(LocalStore store) {
+    if (!_active(store)) return false;
+    final router = GoRouter.maybeOf(context);
+    return router == null ||
+        router.routerDelegate.currentConfiguration.uri.path ==
+            ShellDestinations.trainPath;
+  }
+
+  /// Temporarily block finder actions while a root route covers the shell.
+  bool _uncovered(LocalStore store) {
+    if (!_finderActive(store)) return false;
+    final shell = ModalRoute.of(Navigator.of(context).context);
+    return (shell == null || shell.isCurrent) &&
+        !Navigator.of(context, rootNavigator: true).canPop();
+  }
+
+  void _retireFinder() {
+    final finder = _finder;
+    if (finder == null) return;
+    _finder = null;
+    // The text field lets go of its controller before it is disposed.
+    WidgetsBinding.instance.addPostFrameCallback((_) => finder.dispose());
+  }
+
+  void _openFinder(LocalStore store) {
+    if (!_uncovered(store) || _finder != null) return;
+    final finder = _Finder();
+    setState(() {
+      _menu = null;
+      _landing = null;
+      _finder = finder;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_uncovered(store) || !identical(finder, _finder)) return;
+      final top = _finderTop.currentContext;
+      if (top == null) return;
+      finder.focus.requestFocus();
+      Scrollable.ensureVisible(top, alignment: 0.1);
+    });
+  }
+
+  void _cancelFinder(LocalStore store, _Finder finder) {
+    if (!_uncovered(store) || !identical(finder, _finder)) return;
+    setState(_retireFinder);
+  }
+
+  void _queryChanged(LocalStore store, _Finder finder) {
+    if (!_uncovered(store) || !identical(finder, _finder)) return;
+    setState(() => finder.choices = Object());
+  }
+
+  void _revealMatches(LocalStore store, _Finder finder) {
+    if (!_uncovered(store) || !identical(finder, _finder)) return;
+    final choices = finder.choices;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_uncovered(store) ||
+          !identical(finder, _finder) ||
+          !identical(choices, finder.choices)) {
+        return;
+      }
+      final target = finder.results.context;
+      if (target == null) return;
+      finder.results.requestFocus();
+      Scrollable.ensureVisible(target);
+    });
+  }
+
+  void _clearQuery(LocalStore store, _Finder finder) {
+    if (!_uncovered(store) || !identical(finder, _finder)) return;
+    finder.controller.clear();
+    setState(() => finder.choices = Object());
+    finder.focus.requestFocus();
+  }
+
+  static List<Object> _rowSignatures(List<TrainDay> days) => <Object>[
+    for (final day in days)
+      for (final session in day.sessions)
+        (
+          day.date,
+          session.id,
+          session.title,
+          session.startedAtWallClock,
+          session.finished,
+        ),
+  ];
+
+  void _openFound(
+    LocalStore store,
+    _Finder finder,
+    Object choices,
+    LocalDate day,
+    String id,
+  ) {
+    if (!_uncovered(store) ||
+        !identical(finder, _finder) ||
+        !identical(choices, finder.choices) ||
+        ref.read(workoutBeingDiscardedProvider) == id) {
+      return;
+    }
+    // A store update can reach the view model before the next frame.
+    final current = ref.read(trainViewModelProvider).value;
+    if (current == null ||
+        !identical(current.store, store) ||
+        !listEquals(_rows, _rowSignatures(current.earlier)) ||
+        !current.earlier.any(
+          (row) =>
+              row.date == day &&
+              row.sessions.any((session) => session.id == id),
+        )) {
+      return;
+    }
+    finder.focus.unfocus();
+    // Closed first, so a second tap finds nothing to open.
+    setState(_retireFinder);
+    widget.onOpenSession(day, id);
+  }
+
+  static String _fold(String text) => text.toUpperCase().toLowerCase();
+
+  List<Widget> _finderBody(LocalStore store, _Finder finder) {
+    final colors = FsColors.of(context);
+    final choices = finder.choices;
+    final query = _fold(finder.controller.text.trim());
+    // Newest date first here only; the listing below keeps its own order.
+    final matches = <(LocalDate, WorkoutSummary)>[
+      if (query.isNotEmpty)
+        for (final day in widget.days.reversed)
+          for (final session in day.sessions)
+            if (_fold(session.title).contains(query)) (day.date, session),
+    ];
+    final String status;
+    if (query.isEmpty) {
+      status = 'Type part of a workout title.';
+    } else if (matches.isEmpty) {
+      status =
+          'No earlier workout title matches. Try fewer letters, or tap Clear.';
+    } else {
+      status = matches.length == 1 ? '1 match' : '${matches.length} matches';
+    }
+    OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(FsRadius.base),
+      borderSide: BorderSide(color: color, width: width),
+    );
+    return <Widget>[
+      const SizedBox(height: FsSpacing.heroGap),
+      MergeSemantics(
+        key: _finderTop,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              'Workout title',
+              style: FsText.bodySmall.copyWith(color: colors.text),
+            ),
+            const SizedBox(height: 4),
+            Material(
+              type: MaterialType.transparency,
+              child: TextField(
+                key: ObjectKey(finder),
+                controller: finder.controller,
+                focusNode: finder.focus,
+                style: FsText.body.copyWith(color: colors.text),
+                cursorColor: colors.accent,
+                textInputAction: TextInputAction.search,
+                autocorrect: false,
+                enableSuggestions: false,
+                enableIMEPersonalizedLearning: false,
+                autofillHints: null,
+                decoration: InputDecoration(
+                  enabledBorder: border(colors.hairline, 1.5),
+                  focusedBorder: border(colors.accent, 2),
+                ),
+                onChanged: (_) => _queryChanged(store, finder),
+                onSubmitted: (_) => _revealMatches(store, finder),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: FsSpacing.heroGap),
+      FsButton.ghost(
+        key: const ValueKey<String>('fs-history-find-clear'),
+        label: 'Clear',
+        semanticLabel: 'Clear the workout title',
+        onPressed: finder.controller.text.isEmpty
+            ? null
+            : () => _clearQuery(store, finder),
+      ),
+      const SizedBox(height: FsSpacing.heroGap),
+      Focus(
+        focusNode: finder.results,
+        skipTraversal: true,
+        child: Semantics(
+          container: true,
+          liveRegion: true,
+          child: Text(
+            status,
+            key: const ValueKey<String>('fs-history-find-status'),
+            style: FsText.bodySmall.copyWith(color: colors.textMuted),
+          ),
+        ),
+      ),
+      for (final (date, session) in matches) ...<Widget>[
+        const SizedBox(height: 8),
+        FsChevronRow(
+          key: ValueKey<String>('fs-find-result-${session.id}'),
+          title: session.title,
+          subtitle:
+              '${heroDateLine(date)}, ${date.year} · '
+              'Started ${clockTime(session.startedAtWallClock)} · '
+              '${session.finished ? 'Finished · Tap to view' : 'In progress · Tap to continue'}',
+          mark: session.finished ? FsRowMark.check : FsRowMark.chevron,
+          onTap: session.id == widget.discarding
+              ? null
+              : () => _openFound(store, finder, choices, date, session.id),
+        ),
+      ],
+    ];
+  }
+
   bool _active(LocalStore store) =>
       mounted &&
       identical(store, ref.read(localStoreProvider)) &&
@@ -1053,17 +1310,44 @@ class _OtherDaysCardState extends ConsumerState<_OtherDaysCard> {
         starts.putIfAbsent((date.year, date.month), () => date);
       }
     }
+    // Earlier days only, and only where there is a choice to make.
+    final findable =
+        widget.indexMonths &&
+        days.fold<int>(0, (count, day) => count + day.sessions.length) > 1;
+    // Leaving Train or changing stores retires the finder. A temporary root
+    // cover blocks its actions without discarding its query.
+    if (!identical(store, _owner) || !_finderActive(store) || !findable) {
+      _retireFinder();
+    }
+    final rows = _rowSignatures(days);
+    if (!listEquals(rows, _rows)) {
+      _rows = rows;
+      // Choices offered from the old rows open nothing.
+      _finder?.choices = Object();
+    }
     if (!identical(store, _owner) || !_active(store) || starts.length < 2) {
       _owner = store;
       _menu = null;
       _landing = null;
     }
     final menu = _menu;
+    final finder = _finder;
     return FsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           FsSectionHead(title: widget.title),
+          if (findable) ...[
+            const SizedBox(height: FsSpacing.block),
+            FsButton.ghost(
+              key: const ValueKey<String>('fs-history-find'),
+              label: finder == null ? 'Find workout' : 'Cancel',
+              onPressed: () => finder == null
+                  ? _openFinder(store)
+                  : _cancelFinder(store, finder),
+            ),
+            if (finder != null) ..._finderBody(store, finder),
+          ],
           if (starts.length > 1) ...[
             const SizedBox(height: FsSpacing.block),
             FsButton.ghost(
@@ -1072,6 +1356,7 @@ class _OtherDaysCardState extends ConsumerState<_OtherDaysCard> {
               onPressed: () {
                 if (!_active(store) || !identical(menu, _menu)) return;
                 setState(() {
+                  _retireFinder();
                   _landing = null;
                   _menu = menu == null ? Object() : null;
                 });
@@ -1127,6 +1412,22 @@ class _OtherDaysCardState extends ConsumerState<_OtherDaysCard> {
         ],
       ),
     );
+  }
+}
+
+/// One opening of the title finder. Nothing of it is stored or restored.
+class _Finder {
+  final TextEditingController controller = TextEditingController();
+  final FocusNode focus = FocusNode();
+  final FocusNode results = FocusNode();
+
+  /// Replaced whenever the choices change, so an old choice opens nothing.
+  Object choices = Object();
+
+  void dispose() {
+    controller.dispose();
+    focus.dispose();
+    results.dispose();
   }
 }
 
