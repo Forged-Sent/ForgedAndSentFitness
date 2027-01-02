@@ -275,7 +275,7 @@ class DiscardedSessions extends Notifier<Set<String>> {
   void add(String sessionId) => state = <String>{...state, sessionId};
 }
 
-/// Today's personal workouts and earlier unfinished ones in this store.
+/// Today's personal workouts and unfinished ones from any other date.
 final trainPersonalWorkoutsProvider = StreamProvider.autoDispose
     .family<List<WorkoutSummary>, LocalStore>((ref, store) {
       final today = ref.watch(todayDateProvider);
