@@ -70,15 +70,17 @@ class TodayPage extends ConsumerWidget {
     final habitsModel = ref.watch(personalHabitsModelProvider);
     final habitState = ref.watch(personalHabitsProvider(habitsModel));
     final habits = habitState.hasError ? null : habitState.value;
-    // A same-store refresh can retain the last view while it loads.
+    // A same-store, same-day refresh can retain the last view while it loads.
     final retained = state.value;
-    final view = retained != null && retained.belongsTo(store)
+    final view =
+        retained != null && retained.belongsTo(store) && retained.date == date
         ? retained
         : null;
 
     void openBox(TodayView shown, VoidCallback open) {
       if (!context.mounted ||
           !shown.belongsTo(ref.read(localStoreProvider)) ||
+          shown.date != ref.read(todayDateProvider) ||
           !identical(shown, ref.read(todayViewModelProvider).value)) {
         return;
       }
