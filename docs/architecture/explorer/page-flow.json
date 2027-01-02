@@ -583,7 +583,7 @@
       "type": "decision",
       "label": "Today's remaining cards and boxes: a proposed section of FNS-002, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed section of FNS-002 for the cards and boxes S1 left out. First orders, grace after a missed day and what a full day does are decided and built. The My Creed box, habits of his own and sitting out a week are decided and not built. Choice B applies to both the Sabbath weigh-in box and the local photo card. Both await implementation. Proposed without a question: the Stand Firm creed card, from bundled scripture under Q7. Nothing in it reaches a group read or a sync; the phone's own backup copies it, as it copies the journal. Hydrate and Calories are FNS-011's, Rally Call FNS-012's, Steps c-steps'. The proposed section still needs approval.",
+      "detail": "Proposed section of FNS-002 for the cards and boxes S1 left out. First orders, two private habits, grace after a missed day and what a full day does are decided and built. The My Creed box and sitting out a week are decided and not built. Choice B applies to both the Sabbath weigh-in box and the local photo card. Both await implementation. Proposed without a question: the Stand Firm creed card, from bundled scripture under Q7. Nothing in it reaches a group read or a sync; the phone's own backup copies it, as it copies the journal. Hydrate and Calories are FNS-011's, Rally Call FNS-012's, Steps c-steps'. The proposed section still needs approval.",
       "prompts": [
         "p17",
         "p15"
@@ -2558,10 +2558,19 @@
         },
         {
           "label": "'Your two' habits",
-          "state": "remaining",
+          "state": "built",
           "blockedBy": [
-            "c-today",
             "c-today-habits"
+          ],
+          "note": "Choice A of the record, decided on 2026-12-26. The two optional habits count only in his personal ring.",
+          "work": [
+            "Today's remaining cards and boxes: proposed section of FNS-002"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/today/your_two_test.dart",
+              "contains": "personal habits change only the ring and survive a SQLite reopen"
+            }
           ]
         },
         {
