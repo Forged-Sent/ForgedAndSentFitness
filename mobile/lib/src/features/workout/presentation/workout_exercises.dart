@@ -213,6 +213,7 @@ class _LiveExercise extends StatelessWidget {
     required this.exercise,
     required this.lastTime,
     required this.target,
+    required this.failedSetTarget,
     required this.needsFixing,
     this.supersetLabel,
     required this.removing,
@@ -239,6 +240,7 @@ class _LiveExercise extends StatelessWidget {
   final LastTime? lastTime;
 
   final _WorkoutTarget? target;
+  final _WorkoutTarget? failedSetTarget;
   final Set<String> needsFixing;
 
   /// The rows being removed, by set id: they take no typing.
@@ -282,6 +284,17 @@ class _LiveExercise extends StatelessWidget {
       exercise.canRemove(set) &&
       !removing.contains(set.id) &&
       !_unsavedIn(unsaved, set);
+
+  GlobalKey? _setMarker(String id) {
+    if (failedSetTarget?.id == id) return failedSetTarget?.label;
+    if (target?.destination == _Destination.set && target?.id == id) {
+      return target?.label;
+    }
+    return null;
+  }
+
+  _FailedSet? _setFailure(String id) =>
+      failedSetTarget?.id == id ? failedSetTarget?.failure : null;
 
   @override
   Widget build(BuildContext context) {
@@ -340,13 +353,9 @@ class _LiveExercise extends StatelessWidget {
           _Closed(
             closed: closed,
             child: _TickRow(
-              failure: target?.id == exercise.sets.first.id
-                  ? target?.failure
-                  : null,
-              marker:
-                  target?.id == exercise.sets.first.id &&
-                      target?.failure != null
-                  ? target?.label
+              failure: _setFailure(exercise.sets.first.id),
+              marker: failedSetTarget?.id == exercise.sets.first.id
+                  ? failedSetTarget?.label
                   : null,
               index: index,
               exercise: exercise,
@@ -374,14 +383,8 @@ class _LiveExercise extends StatelessWidget {
                 // keyboard focus and no screen-reader action.
                 removing: removing.contains(exercise.sets[i].id),
                 child: _SetRow(
-                  failure: target?.id == exercise.sets[i].id
-                      ? target?.failure
-                      : null,
-                  marker:
-                      target?.destination == _Destination.set &&
-                          target?.id == exercise.sets[i].id
-                      ? target?.label
-                      : null,
+                  failure: _setFailure(exercise.sets[i].id),
+                  marker: _setMarker(exercise.sets[i].id),
                   exerciseIndex: index,
                   setIndex: i,
                   exercise: exercise,

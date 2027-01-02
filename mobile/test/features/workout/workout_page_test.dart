@@ -914,6 +914,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Go to lift keeps the search visible during Cancel fade', (
+    tester,
+  ) async {
+    await pumpApp(tester, clock: TestClock(liftingEvening));
+    await openTodaysWorkout(tester);
+    await startWorkout(tester);
+    await tapVisible(tester, find.byKey(const ValueKey('fs-go-to-lift')));
+    final search = find.byKey(const ValueKey('fs-lift-search'));
+    await tester.enterText(search, 'squat');
+    addTearDown(tester.view.resetViewInsets);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+    await tester.pumpAndSettle();
+
+    final dialog = find.byType(FsDialog);
+    final cancel = find.descendant(of: dialog, matching: find.text('CANCEL'));
+    await tester.tap(cancel);
+    await tester.pump();
+    tester.view.resetViewInsets();
+    await tester.pump(const Duration(milliseconds: 30));
+
+    expect(dialog, findsOneWidget);
+    expect(find.text('squat'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+  });
+
   final library = loadBundledWorkoutLibrary();
 
   group('before it is started', () {
@@ -5492,6 +5518,110 @@ void main() {
         },
       );
     }
+
+    testWidgets('Find set yields to another field while the keyboard closes', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.failWrites = true;
+      await typeNumber(tester, weightField(5, 0), '20');
+      workouts.failWrites = false;
+      await typeNumber(tester, repsField(0, 0), '6');
+
+      addTearDown(tester.view.resetViewInsets);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 120);
+      await tester.pumpAndSettle();
+      final locate = find.byKey(const ValueKey('fs-workout-find-failed-set'));
+      await _tapOnPage(tester, locate);
+      expect(tester.testTextInput.isVisible, isFalse);
+
+      final position = tester
+          .state<ScrollableState>(workoutScrollable)
+          .position;
+      final before = position.pixels;
+      final box = repsField(0, 1);
+      expect(box.hitTestable(), findsOneWidget);
+      await tester.tap(box);
+      await tester.pumpAndSettle();
+      final input = find.descendant(
+        of: box,
+        matching: find.byType(EditableText),
+      );
+      final focus = tester.widget<EditableText>(input).focusNode;
+      expect(focus.hasPrimaryFocus, isTrue);
+      expect(position.pixels, before);
+
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(focus.hasPrimaryFocus, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(position.pixels, before);
+    });
+
+    testWidgets('Find set keeps its cue until the same field saves', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final weight = weightField(0, 0);
+      final locate = find.byKey(const ValueKey('fs-workout-find-failed-set'));
+      final cue = find.bySemanticsLabel(RegExp(r'weight did not save'));
+      void expectCue() {
+        expect(tester.widget<FsNumberField>(weight).invalid, isTrue);
+        expect(cue, findsOneWidget);
+      }
+
+      workouts.failWrites = true;
+      await typeNumber(tester, weight, '130');
+      workouts.failWrites = false;
+      await _tapOnPage(tester, locate);
+      expectCue();
+
+      await _tapOnPage(tester, _rest('more', 0));
+      await showOnWorkoutPage(tester, weight);
+      expectCue();
+
+      workouts.failWrites = true;
+      await typeNumber(tester, weight, '135');
+      expectCue();
+      expect(_typed(tester, weight), '135');
+      expect(tester.testTextInput.isVisible, isTrue);
+      workouts.failWrites = false;
+
+      final shell = tester.widget<StatefulNavigationShell>(
+        find.byType(StatefulNavigationShell),
+      );
+      shell.goBranch(ShellDestinations.all.indexOf(ShellDestinations.today));
+      await tester.pumpAndSettle();
+      shell.goBranch(ShellDestinations.all.indexOf(ShellDestinations.train));
+      await tester.pumpAndSettle();
+      expectCue();
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expectCue();
+
+      await _tapOnPage(tester, find.byKey(const ValueKey('fs-go-to-lift')));
+      final session = (await app.savedSession(tester, _monday))!;
+      await tapVisible(
+        tester,
+        find.byKey(ValueKey('fs-jump-lift-${session.exercises.first.id}')),
+      );
+      await showOnWorkoutPage(tester, weight);
+      expectCue();
+
+      await typeNumber(tester, weight, '140');
+      expect(tester.widget<FsNumberField>(weight).invalid, isFalse);
+      expect(cue, findsNothing);
+      expect(_typed(tester, weight), '140');
+      expect(tester.testTextInput.isVisible, isTrue);
+    });
 
     testWidgets('Find set clears the cue when a held retry succeeds', (
       tester,

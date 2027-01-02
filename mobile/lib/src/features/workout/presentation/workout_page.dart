@@ -381,6 +381,9 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   // Overlap each viewport so variable-height rows cannot be skipped. Only the
   // label gets a key, keeping all number fields and their controllers intact.
   _WorkoutTarget? _target;
+  // Once Find set marks a field, keep its cue while that field is unsaved,
+  // even when the pending scroll or focus has been cancelled.
+  _WorkoutTarget? _failedSetTarget;
   // A lazy viewport can correct its offset during layout as more rows are
   // measured. Only actual scrolls notify the controller. Track those so a
   // user gesture cancels a jump, while a layout correction can settle.
@@ -388,6 +391,17 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   void Function(Duration)? _afterFeed;
   VoidCallback? _afterKeyboard;
   _FailedSet? _visibleFailure;
+
+  void _cancelReveal() {
+    _target = null;
+    _afterFeed = null;
+    _afterKeyboard = null;
+  }
+
+  bool get _typing =>
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<EditableText>() !=
+      null;
 
   void _revealTarget(
     _WorkoutTarget target,
@@ -425,7 +439,9 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       }
       final failure = target.failure;
       if (failure != null) {
-        if (_visibleFailure != failure || !_unsaved.contains(failure.change)) {
+        if (_typing ||
+            _visibleFailure != failure ||
+            !_unsaved.contains(failure.change)) {
           return;
         }
         if (!identical(session, checked)) {
@@ -617,6 +633,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     setState(() {
       _afterFeed = null;
       _target = target;
+      _failedSetTarget = target;
       _afterKeyboard = keyboardOpen ? reveal : null;
     });
     if (!keyboardOpen) reveal();
@@ -625,6 +642,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   Future<void> _goToLift(WorkoutSession session) async {
     if (_pickingLift || !_onScreen || !_canJump(session)) return;
     _pickingLift = true;
+    _cancelReveal();
     FocusManager.instance.primaryFocus?.unfocus();
     final store = widget.store;
     final provider = workoutViewModelProvider(_key);
@@ -633,20 +651,23 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       context,
       builder: (_) => Consumer(
         builder: (dialog, dialogRef, _) {
-          _liftPickerRoute = ModalRoute.of(dialog);
+          final route = ModalRoute.of(dialog);
+          // The pop result arrives before the exit animation finishes. Inset
+          // changes can still rebuild the outgoing dialog during that time.
+          if (route?.isActive == true) _liftPickerRoute = route;
           final currentStore = dialogRef.watch(localStoreProvider);
           final current = dialogRef.watch(provider).value?.session;
           // The tab can be left before the picker is first laid out, when
           // the page has no route to retire yet.
           if (!mounted ||
-              !_pickingLift ||
+              (!_pickingLift && route?.isActive != false) ||
               !_branchActive ||
               _shown != session.id ||
               !identical(store, currentStore) ||
               current?.id != session.id ||
               current?.ownerId != store.ownerId ||
               current?.finished != false) {
-            _retireLiftPicker();
+            if (route?.isActive == true) _retireLiftPicker();
             return const SizedBox.shrink();
           }
           void answer(_WorkoutTarget? choice) {
@@ -723,11 +744,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     void reveal() {
       // He may have gone on to type in a box while the keyboard was up.
-      final typing =
-          FocusManager.instance.primaryFocus?.context
-              ?.findAncestorWidgetOfExactType<EditableText>() !=
-          null;
-      if (typing || !identical(_target, target) || !_canJump(session)) return;
+      if (_typing || !identical(_target, target) || !_canJump(session)) return;
       // Counted from the selection: scrolling since then wins.
       _revealTarget(target, session.id, store, selectedAt: selectedAt);
     }
@@ -872,8 +889,8 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     _retireLiftPicker();
     _shown = null;
     _drawn = null;
-    _target = null;
-    _afterFeed = null;
+    _cancelReveal();
+    _failedSetTarget = null;
     _failuresTakenFor = null;
     _finished = null;
     _unsaved.clear();
@@ -1052,8 +1069,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   }
 
   void _flush() {
-    _target = null;
-    _afterFeed = null;
+    _cancelReveal();
     unawaited(_model.flush());
   }
 
@@ -1080,8 +1096,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// says so. Writes are stored in the order they were made, so the last
   /// answer for a change is the answer for what he entered last.
   void _track(String change, Future<bool> write) {
-    _target = null;
-    _afterFeed = null;
+    _cancelReveal();
     final of = _shown;
     final answer = write.then((bool saved) {
       // The workout it was made in is gone from this page: see [_letGo].
@@ -1537,8 +1552,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// [at] is when he tapped, where that was elsewhere; else it is now.
   Future<void> _finish(String tappedOn, {DateTime? at}) async {
     if (!_ownsStore) return;
-    _target = null;
-    _afterFeed = null;
+    _cancelReveal();
     // When he tapped: the time the workout is finished at, however long
     // the saves and the check before it take.
     final tappedAt = at ?? ref.read(clockProvider).now();
@@ -1811,12 +1825,9 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       _retireLiftPicker();
     }
     _onScreen = _branchActive && (ModalRoute.isCurrentOf(context) ?? true);
-    if (!_onScreen) {
-      _target = null;
-      _afterFeed = null;
+    if (!_onScreen || (view == null && _target?.failure != null)) {
+      _cancelReveal();
     }
-    if (view == null && _target?.failure != null) _target = null;
-    if (_target == null) _afterKeyboard = null;
     _checkTold();
     final alertsOff = ref.watch(restAlertsOffProvider).value ?? false;
     final alertsLate = ref.watch(restAlertsLateProvider).value ?? false;
@@ -1921,9 +1932,11 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
         : null;
     _visibleFailure = failedSet;
     if (_target?.failure case final targetFailure?) {
-      if (targetFailure != failedSet) {
-        _target = null;
-        _afterKeyboard = null;
+      if (targetFailure != failedSet) _cancelReveal();
+    }
+    if (_failedSetTarget?.failure case final marked?) {
+      if (!_unsaved.contains(marked.change) || session?.finished == true) {
+        _failedSetTarget = null;
       }
     }
     if (_afterKeyboard != null &&
@@ -2171,6 +2184,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
                 lastTime: view.lastTimes[session.exercises[i].movementId],
                 needsFixing: _needsFixing,
                 target: _target,
+                failedSetTarget: _failedSetTarget,
                 removing: _writes.removing.value,
                 sessionId: session.id,
                 unsaved: _unsaved,
