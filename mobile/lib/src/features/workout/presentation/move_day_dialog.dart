@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_store.dart';
 import '../../../core/date_text.dart';
 import '../../../core/local_date.dart';
 import '../../../design/fs_button.dart';
@@ -25,9 +26,37 @@ Future<bool> showMoveDayDialog(
 ) async =>
     await showFsDialog<bool>(
       context,
-      builder: (context) => _MoveDayDialog(day: day, view: view),
+      builder: (context) => TrainStoreDialog(
+        store: view.store,
+        child: _MoveDayDialog(day: day, view: view),
+      ),
     ) ??
     false;
+
+/// Removes private dialog content as soon as its store stops being active,
+/// including while the route is fading out.
+class TrainStoreDialog extends ConsumerWidget {
+  const TrainStoreDialog({super.key, required this.store, required this.child});
+
+  final LocalStore store;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (identical(ref.watch(localStoreProvider), store)) return child;
+    final route = ModalRoute.of(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted &&
+          !identical(ref.read(localStoreProvider), store) &&
+          route != null &&
+          route.isActive) {
+        // Another dialog may be above ours. Remove only this stale route.
+        route.navigator?.removeRoute(route);
+      }
+    });
+    return const SizedBox.shrink();
+  }
+}
 
 /// Scrolls the line [key] names into view once it is laid out. What went
 /// wrong is said below the days, and at a large text size that is below
@@ -59,16 +88,19 @@ class _MoveDayDialogState extends ConsumerState<_MoveDayDialog> {
   String? _problem;
   final GlobalKey _problemLine = GlobalKey();
 
+  bool get _active =>
+      mounted && identical(widget.view.store, ref.read(localStoreProvider));
+
   Future<void> _trade(LocalDate other) async {
-    if (_busy) return;
+    if (!_active || _busy) return;
     setState(() {
       _busy = true;
       _problem = null;
     });
     final result = await ref
         .read(trainViewModelProvider.notifier)
-        .trade(widget.view.seen, widget.day, other);
-    if (!mounted) return;
+        .trade(widget.view.store, widget.view.seen, widget.day, other);
+    if (!_active || ModalRoute.isCurrentOf(context) != true) return;
     if (result == WeekChange.stored || result == WeekChange.changed) {
       Navigator.of(context).pop(result == WeekChange.changed);
       return;
@@ -97,7 +129,13 @@ class _MoveDayDialogState extends ConsumerState<_MoveDayDialog> {
     // The week he tapped "Move" in. Drawn again only while it is that week
     // still, as when a day turns while the box is open.
     final now = ref.watch(trainViewModelProvider).value;
-    final week = (now?.seen == widget.view.seen ? now! : widget.view).week;
+    final week =
+        (now != null &&
+                    identical(now.store, widget.view.store) &&
+                    now.seen == widget.view.seen
+                ? now
+                : widget.view)
+            .week;
     final others = <TrainDay>[
       for (final day in week)
         if (day.date != widget.day) day,
@@ -118,7 +156,13 @@ class _MoveDayDialogState extends ConsumerState<_MoveDayDialog> {
           FsButton.ghost(
             key: const ValueKey<String>('fs-move-cancel'),
             label: 'Cancel',
-            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            onPressed: _busy
+                ? null
+                : () {
+                    if (_active && ModalRoute.isCurrentOf(context) == true) {
+                      Navigator.of(context).pop();
+                    }
+                  },
           ),
         ],
         children: <Widget>[

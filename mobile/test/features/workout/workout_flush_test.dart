@@ -344,14 +344,13 @@ void main() {
     );
     await pumpEventQueue();
 
-    Future<bool> move(int from, int to) => container
-        .read(provider.notifier)
-        .moveBlock(
-          exerciseBlocks(
-            container.read(provider).value!.session!,
-          )[from].first.id,
-          to,
-        );
+    Future<bool> move(int from, int to) {
+      final session = container.read(provider).value!.session!;
+      return container
+          .read(provider.notifier)
+          .moveBlock(session, exerciseBlocks(session)[from].first.id, to);
+    }
+
     List<String> shown() => <String>[
       for (final e in container.read(provider).value!.session!.exercises)
         e.name,
@@ -451,14 +450,13 @@ void main() {
         .read(provider.notifier)
         .start(container.read(provider).value!.seen!);
     await pumpEventQueue();
-    Future<bool> move(int from, int to) => container
-        .read(provider.notifier)
-        .moveBlock(
-          exerciseBlocks(
-            container.read(provider).value!.session!,
-          )[from].first.id,
-          to,
-        );
+    Future<bool> move(int from, int to) {
+      final session = container.read(provider).value!.session!;
+      return container
+          .read(provider.notifier)
+          .moveBlock(session, exerciseBlocks(session)[from].first.id, to);
+    }
+
     List<String> shown() => <String>[
       for (final e in container.read(provider).value!.session!.exercises)
         e.name,

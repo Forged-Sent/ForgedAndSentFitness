@@ -15,18 +15,10 @@ const String swapNotCheckedNotice =
 
 /// Asks which of [groups] he does in place of the lift named [name]. Null
 /// [groups] means the list could not be read, and the dialog says so.
-/// Answers null if he keeps the lift.
-Future<SwapLift?> showSwapDialog(
-  BuildContext context,
-  String name,
-  List<SwapGroup>? groups,
-) => showFsDialog<SwapLift>(
-  context,
-  builder: (BuildContext context) => _SwapDialog(name: name, groups: groups),
-);
-
-class _SwapDialog extends StatelessWidget {
-  const _SwapDialog({required this.name, required this.groups});
+/// Answers null if he keeps the lift. The page owns the dialog route so
+/// it can retire the question when the local store changes.
+class SwapDialog extends StatelessWidget {
+  const SwapDialog({super.key, required this.name, required this.groups});
 
   final String name;
   final List<SwapGroup>? groups;
