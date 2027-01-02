@@ -292,6 +292,15 @@ void main() {
     expect(Creed.clean('\u200B\u200C\u200D\u200E\u200F'), isNull);
     expect(Creed.clean('\u2060\uFEFF\u00AD\u034F\u3164\uFE0F'), isNull);
     expect(Creed.clean('\u200B' * 5), isNull);
+    for (final blank in [
+      '\u2800',
+      '\uFFF9\uFFFA\uFFFB',
+      '\u{E0020}\u{E007F}',
+      '\u{E0100}\u{E01EF}',
+      '\u0000\u0008',
+    ]) {
+      expect(Creed.clean(' $blank '), isNull);
+    }
     const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}';
     expect(Creed.clean(family), family);
     expect(
