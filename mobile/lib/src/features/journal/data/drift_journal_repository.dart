@@ -10,7 +10,9 @@ import 'journal_repository.dart';
 ///
 /// A change and the entry it produces are written in one transaction, so
 /// the app can never show an entry as saved without the row that holds
-/// it. The text passes through [JournalBodyCodec] on its way in and out.
+/// it. His words, his tags and a prayer's answered date pass together
+/// through [JournalContentCodec], and so through the [JournalBodyCodec], on
+/// their way in and out; no other column holds them.
 /// A change that fails is reported as a bare [JournalStoreFailure]: the
 /// database's own error is dropped, because it can quote what he wrote.
 class DriftJournalRepository implements JournalRepository {
@@ -19,10 +21,12 @@ class DriftJournalRepository implements JournalRepository {
     JournalBodyCodec codec = const PlainJournalBodyCodec(),
     Future<void> Function()? afterDelete,
   }) : _codec = codec,
+       _content = JournalContentCodec(codec),
        _afterDelete = afterDelete;
 
   final AppDatabase _db;
   final JournalBodyCodec _codec;
+  final JournalContentCodec _content;
 
   /// Cleans up what the file may still hold of a deleted entry. Runs once
   /// the delete is stored, outside its transaction. Null where there is
@@ -128,6 +132,20 @@ class DriftJournalRepository implements JournalRepository {
       final int revision;
       switch (change.kind) {
         case JournalChangeKind.save:
+          // His words, his tags and the answered date are read and written
+          // together, as one content through the codec.
+          final before = current == null
+              ? null
+              : _content.decode(current.body, current.bodyFormat);
+          final after = JournalContent.after(change, before);
+          if (after == null) {
+            // "Mark answered" or "Undo" for no entry, or for one that is
+            // not tagged Prayer. Nothing is written.
+            return current == null
+                ? JournalOutcome.entryGone
+                : JournalOutcome.changedElsewhere;
+          }
+          final encoded = _content.encode(after);
           revision = (current?.revision ?? 0) + 1;
           if (current == null) {
             await _db
@@ -139,8 +157,8 @@ class DriftJournalRepository implements JournalRepository {
                     day: change.day.iso,
                     createdAtUtcMs: atMs,
                     utcOffsetMinutes: change.utcOffset.inMinutes,
-                    body: _codec.encode(change.text),
-                    bodyFormat: _codec.format,
+                    body: encoded.body,
+                    bodyFormat: encoded.format,
                     source: change.source.stored,
                     prompt: change.prompt,
                     revision: revision,
@@ -151,9 +169,13 @@ class DriftJournalRepository implements JournalRepository {
               _db.journalEntries,
             )..where((t) => t.id.equals(change.entryId))).write(
               JournalEntriesCompanion(
-                body: Value(_codec.encode(change.text)),
-                bodyFormat: Value(_codec.format),
-                editedAtUtcMs: Value(atMs),
+                body: Value(encoded.body),
+                bodyFormat: Value(encoded.format),
+                // Marking a prayer answered, or putting it back, is not an
+                // edit of his words.
+                editedAtUtcMs: change.marksPrayer
+                    ? const Value<int?>.absent()
+                    : Value<int?>(atMs),
                 revision: Value(revision),
               ),
             );
@@ -161,7 +183,9 @@ class DriftJournalRepository implements JournalRepository {
         case JournalChangeKind.delete:
           if (current == null) return JournalOutcome.entryGone;
           revision = current.revision + 1;
-          // The words go; the row stays so a later sync can say it is gone.
+          // The words go, and his tags and the answered date with them, as
+          // they are in the same body; the row stays so a later sync can
+          // say it is gone.
           await (_db.update(
             _db.journalEntries,
           )..where((t) => t.id.equals(change.entryId))).write(
@@ -227,23 +251,32 @@ class DriftJournalRepository implements JournalRepository {
     _db.journalEntries,
   )..where((t) => t.id.equals(entryId))).getSingleOrNull();
 
-  JournalEntry _entry(JournalEntryRow row) => JournalEntry(
-    id: row.id,
-    ownerId: row.ownerId,
-    day: LocalDate.parse(row.day),
-    // The instant and the offset come back as they were stored. Neither is
-    // folded into the other.
-    createdAtUtc: DateTime.fromMillisecondsSinceEpoch(
-      row.createdAtUtcMs,
-      isUtc: true,
-    ),
-    utcOffset: Duration(minutes: row.utcOffsetMinutes),
-    text: _codec.decode(row.body, row.bodyFormat),
-    source: JournalSource.parse(row.source),
-    prompt: row.prompt,
-    revision: row.revision,
-    editedAtUtc: row.editedAtUtcMs == null
-        ? null
-        : DateTime.fromMillisecondsSinceEpoch(row.editedAtUtcMs!, isUtc: true),
-  );
+  JournalEntry _entry(JournalEntryRow row) {
+    // His words, tags and answered date come out of the body together.
+    final content = _content.decode(row.body, row.bodyFormat);
+    return JournalEntry(
+      id: row.id,
+      ownerId: row.ownerId,
+      day: LocalDate.parse(row.day),
+      // The instant and the offset come back as they were stored. Neither is
+      // folded into the other.
+      createdAtUtc: DateTime.fromMillisecondsSinceEpoch(
+        row.createdAtUtcMs,
+        isUtc: true,
+      ),
+      utcOffset: Duration(minutes: row.utcOffsetMinutes),
+      text: content.text,
+      source: JournalSource.parse(row.source),
+      prompt: row.prompt,
+      revision: row.revision,
+      editedAtUtc: row.editedAtUtcMs == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(
+              row.editedAtUtcMs!,
+              isUtc: true,
+            ),
+      tags: content.tags,
+      answeredOn: content.answeredOn,
+    );
+  }
 }

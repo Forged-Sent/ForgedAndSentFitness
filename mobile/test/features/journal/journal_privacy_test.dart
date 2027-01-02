@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/material.dart' show ChoiceChip, FilterChip;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
@@ -233,6 +234,17 @@ void main() {
         final channels = <String>[];
         final carriers = <String>{};
         final printed = <String>[];
+        final metadata = <String>[
+          'Family',
+          'Prayer',
+          'family',
+          'prayer',
+          'answeredOn',
+          '2026-11-10',
+          'Nov 10, 2026',
+        ];
+        final metadataCarriers = <String>{};
+        final encoded = metadata.map(utf8.encode).toList();
         final secrets = <List<int>>[
           utf8.encode(_marker),
           utf8.encode(_markerEdit),
@@ -242,6 +254,24 @@ void main() {
         tester.binding.defaultBinaryMessenger.allMessagesHandler =
             (String channel, MessageHandler? handler, ByteData? message) {
               channels.add(channel);
+              if (message != null &&
+                  encoded.any((field) => _carries(message, field))) {
+                // The keyboard style key "fontFamily" includes the tag
+                // "Family". Keep checking all its values and every other key.
+                final payload = utf8.decode(
+                  message.buffer.asUint8List(
+                    message.offsetInBytes,
+                    message.lengthInBytes,
+                  ),
+                  allowMalformed: true,
+                );
+                final checked = channel == 'flutter/textinput'
+                    ? payload.replaceAll('"fontFamily":', '')
+                    : payload;
+                if (metadata.any(checked.contains)) {
+                  metadataCarriers.add(channel);
+                }
+              }
               if (secrets.any((secret) => _carries(message, secret))) {
                 carriers.add(channel);
               }
@@ -273,11 +303,27 @@ void main() {
           );
           await tester.pumpAndSettle();
           await typeInto(tester, entryBox, 'Changed: $_markerEdit');
+          await tapVisible(tester, find.widgetWithText(FilterChip, 'Family'));
+          await tapVisible(tester, find.widgetWithText(FilterChip, 'Prayer'));
           await tapVisible(tester, entrySave);
           expect(
             (await app.savedJournal(tester)).single.text,
             contains(_markerEdit),
           );
+
+          await tapVisible(
+            tester,
+            find.widgetWithText(ChoiceChip, 'Praying for'),
+          );
+          await tapVisible(tester, find.text('MARK ANSWERED'));
+          final answered = (await app.savedJournal(tester)).single;
+          expect(answered.answeredOn?.iso, '2026-11-10');
+          expect(answered.tags, hasLength(2));
+          await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Answered'));
+          expect(find.text('Answered Tue, Nov 10, 2026'), findsOneWidget);
+          await tapVisible(tester, find.text('UNDO'));
+          expect((await app.savedJournal(tester)).single.answeredOn, isNull);
+          await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Entries'));
 
           // A second entry from the pen, then delete the first.
           await systemBack(tester);
@@ -308,6 +354,10 @@ void main() {
         // Typing necessarily tells the keyboard what is in the box. That it
         // was seen there shows the recorder can see his words at all.
         expect(carriers, contains('flutter/textinput'));
+        // Tags and answer dates are chosen with controls. They do not
+        // belong on the keyboard channel, either.
+        expect(metadataCarriers, isEmpty);
+        expect(printed.where((line) => metadata.any(line.contains)), isEmpty);
         expect(carriers.difference(<String>{'flutter/textinput'}), isEmpty);
         expect(
           printed.where(

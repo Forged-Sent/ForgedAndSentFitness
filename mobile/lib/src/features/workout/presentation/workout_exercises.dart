@@ -91,9 +91,11 @@ class _ExerciseFrame extends StatelessWidget {
     required this.prescription,
     this.supersetLabel,
     this.above,
+    this.headingKey,
     this.children = const <Widget>[],
   });
 
+  final GlobalKey? headingKey;
   final String name;
   final String prescription;
 
@@ -120,65 +122,74 @@ class _ExerciseFrame extends StatelessWidget {
           children: <Widget>[
             if (above != null) ...<Widget>[above!, const SizedBox(height: 6)],
             // One stop for a screen reader: the exercise and what to do.
-            Semantics(
-              container: true,
-              header: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  if (supersetLabel == null)
-                    Text(
-                      name,
-                      style: FsWorkoutText.exerciseName.copyWith(
-                        color: colors.text,
-                      ),
-                    )
-                  else
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            border: Border.all(color: colors.accent),
-                            borderRadius: BorderRadius.circular(FsRadius.base),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
+            Focus(
+              debugLabel: headingKey == null ? null : 'Selected lift heading',
+              canRequestFocus: headingKey != null,
+              skipTraversal: true,
+              includeSemantics: headingKey != null,
+              child: Semantics(
+                key: headingKey,
+                container: true,
+                header: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (supersetLabel == null)
+                      Text(
+                        name,
+                        style: FsWorkoutText.exerciseName.copyWith(
+                          color: colors.text,
+                        ),
+                      )
+                    else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              border: Border.all(color: colors.accent),
+                              borderRadius: BorderRadius.circular(
+                                FsRadius.base,
+                              ),
                             ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              child: Text(
+                                supersetLabel!,
+                                key: ValueKey<String>(
+                                  'fs-superset-label-$supersetLabel',
+                                ),
+                                semanticsLabel: 'Superset $supersetLabel',
+                                style: FsWorkoutText.setLabel.copyWith(
+                                  color: colors.accent,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
                             child: Text(
-                              supersetLabel!,
-                              key: ValueKey<String>(
-                                'fs-superset-label-$supersetLabel',
-                              ),
-                              semanticsLabel: 'Superset $supersetLabel',
-                              style: FsWorkoutText.setLabel.copyWith(
-                                color: colors.accent,
+                              name,
+                              style: FsWorkoutText.exerciseName.copyWith(
+                                color: colors.text,
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            name,
-                            style: FsWorkoutText.exerciseName.copyWith(
-                              color: colors.text,
-                            ),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
+                    const SizedBox(height: 2),
+                    Text(
+                      prescription,
+                      style: FsWorkoutText.prescription.copyWith(
+                        color: colors.accent,
+                      ),
                     ),
-                  const SizedBox(height: 2),
-                  Text(
-                    prescription,
-                    style: FsWorkoutText.prescription.copyWith(
-                      color: colors.accent,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             ...children,
@@ -207,6 +218,8 @@ class _LiveExercise extends StatelessWidget {
     required this.index,
     required this.exercise,
     required this.lastTime,
+    required this.target,
+    required this.failedSetTarget,
     required this.needsFixing,
     this.supersetLabel,
     required this.removing,
@@ -242,6 +255,8 @@ class _LiveExercise extends StatelessWidget {
   /// What was logged the last time this movement was done, if ever.
   final LastTime? lastTime;
 
+  final _WorkoutTarget? target;
+  final _WorkoutTarget? failedSetTarget;
   final Set<String> needsFixing;
 
   /// The rows being removed, by set id: they take no typing.
@@ -283,7 +298,7 @@ class _LiveExercise extends StatelessWidget {
   final String sessionId;
 
   /// Follows one write, named by what it changes.
-  final void Function(String change, Future<bool> write) track;
+  final void Function(String change, Future<bool> Function() start) track;
 
   /// Whether Remove is offered for [set]: a row he added, with nothing
   /// entered in it as the store holds it, nothing he typed in it still
@@ -294,6 +309,17 @@ class _LiveExercise extends StatelessWidget {
       !removing.contains(set.id) &&
       !_unsavedIn(unsaved, set);
 
+  GlobalKey? _setMarker(String id) {
+    if (failedSetTarget?.id == id) return failedSetTarget?.label;
+    if (target?.destination == _Destination.set && target?.id == id) {
+      return target?.label;
+    }
+    return null;
+  }
+
+  _FailedSet? _setFailure(String id) =>
+      failedSetTarget?.id == id ? failedSetTarget?.failure : null;
+
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
@@ -301,6 +327,10 @@ class _LiveExercise extends StatelessWidget {
     final last = exercise.measure == SetMeasure.reps ? lastTime : null;
 
     final frame = _ExerciseFrame(
+      headingKey:
+          target?.destination == _Destination.lift && target?.id == exercise.id
+          ? target?.label
+          : null,
       name: exercise.name,
       prescription: exercise.prescription,
       supersetLabel: supersetLabel,
@@ -361,18 +391,23 @@ class _LiveExercise extends StatelessWidget {
           _Closed(
             closed: closed,
             child: _TickRow(
+              failure: _setFailure(exercise.sets.first.id),
+              marker: failedSetTarget?.id == exercise.sets.first.id
+                  ? failedSetTarget?.label
+                  : null,
               index: index,
               exercise: exercise,
-              onChanged: (bool ticked) => !takes(exercise.sets.first)
-                  ? null
-                  : track(
-                      _tickChange(exercise.sets.first),
-                      model.setTicked(
-                        exercise.sets.first.id,
-                        ticked: ticked,
-                        sessionId: sessionId,
-                      ),
-                    ),
+              onChanged: (bool ticked) {
+                if (!takes(exercise.sets.first)) return;
+                track(
+                  _tickChange(exercise.sets.first),
+                  () => model.setTicked(
+                    exercise.sets.first.id,
+                    ticked: ticked,
+                    sessionId: sessionId,
+                  ),
+                );
+              },
             ),
           )
         else ...<Widget>[
@@ -391,6 +426,8 @@ class _LiveExercise extends StatelessWidget {
                 child: _SetRow(
                   key: ValueKey<String>('fs-set-$index-$i'),
                   page: page,
+                  failure: _setFailure(exercise.sets[i].id),
+                  marker: _setMarker(exercise.sets[i].id),
                   exerciseIndex: index,
                   setIndex: i,
                   exercise: exercise,
@@ -403,7 +440,7 @@ class _LiveExercise extends StatelessWidget {
                     if (!takes(exercise.sets[i])) return;
                     track(
                       _repsChange(exercise.sets[i]),
-                      model.setReps(
+                      () => model.setReps(
                         exercise.sets[i].id,
                         reps?.round(),
                         sessionId: sessionId,
@@ -414,7 +451,7 @@ class _LiveExercise extends StatelessWidget {
                     if (!takes(exercise.sets[i])) return;
                     track(
                       _weightChange(exercise.sets[i]),
-                      model.setWeight(
+                      () => model.setWeight(
                         exercise.sets[i].id,
                         weight,
                         sessionId: sessionId,
@@ -468,8 +505,10 @@ class _LiveExercise extends StatelessWidget {
                       key: ValueKey<String>('fs-add-set-$index'),
                       label: 'Add set',
                       semanticLabel: 'Add a set to ${exercise.name}',
-                      onPressed: () =>
-                          track(_rowsChange(exercise), model.addSet(exercise)),
+                      onPressed: () => track(
+                        _rowsChange(exercise),
+                        () => model.addSet(exercise),
+                      ),
                     ),
                   if (exercise.canAddWarmUpSet)
                     FsButton.mini(
@@ -478,7 +517,7 @@ class _LiveExercise extends StatelessWidget {
                       semanticLabel: 'Add a warm-up set to ${exercise.name}',
                       onPressed: () => track(
                         _rowsChange(exercise),
-                        model.addSet(exercise, warmUp: true),
+                        () => model.addSet(exercise, warmUp: true),
                       ),
                     ),
                   if (onSwap != null)
@@ -494,7 +533,18 @@ class _LiveExercise extends StatelessWidget {
           ),
         ],
         if (exercise.hasRestTimer)
-          _RestBar(index: index, exercise: exercise, model: model, track: track)
+          _RestBar(
+            index: index,
+            exercise: exercise,
+            model: model,
+            track: track,
+            marker:
+                target?.destination == _Destination.rest &&
+                    target?.id == exercise.id &&
+                    _canFindRest(exercise)
+                ? target?.label
+                : null,
+          )
         else ...<Widget>[
           const SizedBox(height: 6),
           Text(
@@ -693,6 +743,56 @@ class _BoxKey extends GlobalKey {
   int get hashCode => Object.hash(identityHashCode(page), setId, box);
 }
 
+/// An unsaved field identified by set, change and write attempt, with the
+/// label that Find set announces.
+typedef _FailedSet = ({String id, String change, int attempt, String label});
+
+enum _Destination { set, lift, rest }
+
+class _WorkoutTarget {
+  _WorkoutTarget(this.id, {this.destination = _Destination.set, this.failure});
+  final _Destination destination;
+  final _FailedSet? failure;
+  final String id;
+  final GlobalKey label = GlobalKey();
+
+  bool hasExerciseIn(WorkoutSession session) => session.exercises.any(
+    (exercise) =>
+        exercise.id == id &&
+        (destination != _Destination.rest || _canFindRest(exercise)),
+  );
+}
+
+// Use the same focusable row label for Finish and Find set. The marker is
+// on the semantics node that receives the native event, not its parent.
+class _SetLanding extends StatelessWidget {
+  const _SetLanding({
+    required this.marker,
+    required this.failure,
+    required this.child,
+  });
+
+  final GlobalKey? marker;
+  final _FailedSet? failure;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final failed = failure;
+    if (marker == null) return child;
+    return Focus(
+      debugLabel: failed == null ? 'Selected workout set' : 'Failed set field',
+      skipTraversal: true,
+      child: Semantics(
+        key: marker,
+        container: true,
+        label: failed == null ? null : '${failed.label} did not save',
+        child: child,
+      ),
+    );
+  }
+}
+
 /// One set: its number with last time's value under it, a box for reps or
 /// seconds, a box for the weight where the lift takes one, and a mark that
 /// fills once the set is logged. The prototype's `.setrow`.
@@ -700,6 +800,8 @@ class _SetRow extends StatelessWidget {
   const _SetRow({
     super.key,
     required this.page,
+    required this.marker,
+    required this.failure,
     required this.exerciseIndex,
     required this.setIndex,
     required this.exercise,
@@ -720,6 +822,8 @@ class _SetRow extends StatelessWidget {
   /// The same set the last time this movement was done.
   final LastSet? previous;
 
+  final GlobalKey? marker;
+  final _FailedSet? failure;
   final bool needsFixing;
   final ValueChanged<double?> onReps;
   final ValueChanged<double?> onWeight;
@@ -742,38 +846,46 @@ class _SetRow extends StatelessWidget {
             width: _labelWidth,
             // The set's number and last time's value are one stop for a
             // screen reader; the two boxes after it name the set again.
-            child: Semantics(
-              container: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  // "SET" stays whole in this narrow column at the largest
-                  // text sizes, in smaller letters (decision Workout-Q21).
-                  FsWholeWords(
-                    label.toUpperCase(),
-                    semanticsLabel: label,
-                    style: FsWorkoutText.setLabel.copyWith(
-                      color: colors.textMuted,
-                    ),
-                    width: _labelWidth,
-                  ),
-                  if (before != null)
-                    Text(
-                      before.weightLb != null && before.weightLb! > 0
-                          ? '${loaded ? '' : '+'}'
-                                '${FsNumberField.format(before.weightLb)}'
-                                '×${before.reps}'
-                          : '${before.reps}',
-                      key: ValueKey<String>('fs-last-$exerciseIndex-$setIndex'),
-                      semanticsLabel:
-                          'Last time '
-                          '${_setText(before.reps, before.weightLb, loaded: loaded)}',
-                      style: FsWorkoutText.setPrevious.copyWith(
-                        color: colors.highlight,
+            child: _SetLanding(
+              marker: marker,
+              failure: failure,
+              child: Semantics(
+                container: marker == null,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    // "SET" stays whole in this narrow column at the largest
+                    // text sizes, in smaller letters (decision Workout-Q21).
+                    FsWholeWords(
+                      label.toUpperCase(),
+                      semanticsLabel: marker == null || failure != null
+                          ? label
+                          : '${exercise.name}, $label',
+                      style: FsWorkoutText.setLabel.copyWith(
+                        color: colors.textMuted,
                       ),
+                      width: _labelWidth,
                     ),
-                ],
+                    if (before != null)
+                      Text(
+                        before.weightLb != null && before.weightLb! > 0
+                            ? '${loaded ? '' : '+'}'
+                                  '${FsNumberField.format(before.weightLb)}'
+                                  '×${before.reps}'
+                            : '${before.reps}',
+                        key: ValueKey<String>(
+                          'fs-last-$exerciseIndex-$setIndex',
+                        ),
+                        semanticsLabel:
+                            'Last time '
+                            '${_setText(before.reps, before.weightLb, loaded: loaded)}',
+                        style: FsWorkoutText.setPrevious.copyWith(
+                          color: colors.highlight,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -792,7 +904,9 @@ class _SetRow extends StatelessWidget {
                   ? '${set.target} ${set.target == '1' ? 'rep' : 'reps'}'
                   : 'reps',
               max: _maxReps,
-              invalid: needsFixing && !hasReps,
+              invalid:
+                  failure?.change == SetChange.reps(set.id) ||
+                  (needsFixing && !hasReps),
             ),
           ),
           const SizedBox(width: 6),
@@ -810,7 +924,9 @@ class _SetRow extends StatelessWidget {
                 hint: 'lb',
                 max: _maxWeightLb,
                 decimal: true,
-                invalid: needsFixing && set.weightLb == null,
+                invalid:
+                    failure?.change == SetChange.weight(set.id) ||
+                    (needsFixing && set.weightLb == null),
               ),
               WeightMode.optional => FsNumberField(
                 key: _BoxKey(page, set.id, 'weight'),
@@ -822,6 +938,7 @@ class _SetRow extends StatelessWidget {
                     'for bodyweight only. Do not enter your body weight.',
                 hint: '+ added',
                 max: _maxAddedWeightLb,
+                invalid: failure?.change == SetChange.weight(set.id),
                 decimal: true,
               ),
               WeightMode.none => Text(
@@ -884,11 +1001,15 @@ class _LoggedMark extends StatelessWidget {
 class _TickRow extends StatelessWidget {
   const _TickRow({
     required this.index,
+    required this.marker,
+    required this.failure,
     required this.exercise,
     required this.onChanged,
   });
 
   final int index;
+  final GlobalKey? marker;
+  final _FailedSet? failure;
   final SessionExercise exercise;
   final ValueChanged<bool> onChanged;
 
@@ -902,10 +1023,14 @@ class _TickRow extends StatelessWidget {
         children: <Widget>[
           SizedBox(
             width: 58,
-            child: Text(
-              'DONE?',
-              semanticsLabel: 'Done?',
-              style: FsWorkoutText.setLabel.copyWith(color: colors.textMuted),
+            child: _SetLanding(
+              marker: marker,
+              failure: failure,
+              child: Text(
+                'DONE?',
+                semanticsLabel: 'Done?',
+                style: FsWorkoutText.setLabel.copyWith(color: colors.textMuted),
+              ),
             ),
           ),
           Semantics(
@@ -920,7 +1045,11 @@ class _TickRow extends StatelessWidget {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(FsRadius.base),
                 side: BorderSide(
-                  color: ticked ? colors.accent : colors.hairline,
+                  color: failure != null
+                      ? colors.danger
+                      : ticked
+                      ? colors.accent
+                      : colors.hairline,
                 ),
               ),
               clipBehavior: Clip.antiAlias,
@@ -945,6 +1074,49 @@ class _TickRow extends StatelessWidget {
   }
 }
 
+bool _canFindRest(SessionExercise exercise) =>
+    exercise.hasRestTimer &&
+    (exercise.restEndsAtUtc != null || exercise.restPausedSeconds != null);
+
+/// The picker reads the same stored timer as the rest controls. Only this
+/// button ticks. Its identity stays put when the countdown reaches zero.
+class _FindRest extends StatelessWidget {
+  const _FindRest({
+    required this.exercise,
+    required this.number,
+    required this.onPressed,
+  });
+
+  final SessionExercise exercise;
+  final int number;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return _EverySecond(
+      running: exercise.restEndsAtUtc != null,
+      until: exercise.restEndsAtUtc,
+      builder: (context, now) {
+        final rest = exercise.restAt(now.toUtc());
+        final time = minutesAndSeconds(rest.left);
+        final seconds = rest.left == 1 ? '1 second' : '${rest.left} seconds';
+        final (label, state) = rest.over
+            ? ('Rest • GO', 'Rest is over')
+            : rest.paused
+            ? ('Paused $time', 'Paused at $seconds')
+            : ('Rest $time', '$seconds remaining');
+        return FsButton.mini(
+          key: ValueKey('fs-jump-rest-${exercise.id}'),
+          label: label,
+          semanticLabel:
+              'Open rest timer for ${exercise.name}, lift $number. $state',
+          onPressed: onPressed,
+        );
+      },
+    );
+  }
+}
+
 /// The rest timer under an exercise: the time left, 15 seconds less or
 /// more, start or pause, and reset. The prototype's `restBar`.
 ///
@@ -953,6 +1125,7 @@ class _TickRow extends StatelessWidget {
 /// makes no sound in this build step.
 class _RestBar extends StatelessWidget {
   const _RestBar({
+    required this.marker,
     required this.index,
     required this.exercise,
     required this.model,
@@ -962,7 +1135,28 @@ class _RestBar extends StatelessWidget {
   final int index;
   final SessionExercise exercise;
   final WorkoutViewModel model;
-  final void Function(String change, Future<bool> write) track;
+  final void Function(String change, Future<bool> Function() start) track;
+
+  final GlobalKey? marker;
+  Widget _timerLabel(RestState rest, Widget child) {
+    if (marker == null) return child;
+    final value = rest.over
+        ? 'Rest is over'
+        : rest.paused
+        ? 'Rest paused, ${rest.left} seconds'
+        : 'Rest, ${rest.left} seconds';
+    return Focus(
+      debugLabel: 'Selected rest timer',
+      skipTraversal: true,
+      child: Semantics(
+        key: marker,
+        container: true,
+        excludeSemantics: true,
+        label: '${exercise.name}, lift ${index + 1}. $value',
+        child: child,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -979,6 +1173,7 @@ class _RestBar extends StatelessWidget {
           padding: const EdgeInsets.only(top: 10),
           child: _EverySecond(
             running: exercise.restEndsAtUtc != null,
+            until: exercise.restEndsAtUtc,
             builder: (BuildContext context, DateTime now) {
               final rest = exercise.restAt(now.toUtc());
               final time = rest.over ? 'GO' : minutesAndSeconds(rest.left);
@@ -987,34 +1182,37 @@ class _RestBar extends StatelessWidget {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
-                  MergeSemantics(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        FsLabelCaps(
-                          'Rest',
-                          style: FsText.stat,
-                          color: colors.textMuted,
-                        ),
-                        const SizedBox(width: 8),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(minWidth: 46),
-                          child: Text(
-                            time,
-                            key: ValueKey<String>('fs-rest-time-$index'),
-                            semanticsLabel: rest.over
-                                ? 'Rest is over'
-                                : '${rest.left} seconds',
-                            style: FsWorkoutText.restTime.copyWith(
-                              color: rest.over
-                                  ? colors.danger
-                                  : rest.running
-                                  ? colors.accent
-                                  : colors.text,
+                  _timerLabel(
+                    rest,
+                    MergeSemantics(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          FsLabelCaps(
+                            'Rest',
+                            style: FsText.stat,
+                            color: colors.textMuted,
+                          ),
+                          const SizedBox(width: 8),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(minWidth: 46),
+                            child: Text(
+                              time,
+                              key: ValueKey<String>('fs-rest-time-$index'),
+                              semanticsLabel: rest.over
+                                  ? 'Rest is over'
+                                  : '${rest.left} seconds',
+                              style: FsWorkoutText.restTime.copyWith(
+                                color: rest.over
+                                    ? colors.danger
+                                    : rest.running
+                                    ? colors.accent
+                                    : colors.text,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   FsButton.mini(
@@ -1023,7 +1221,7 @@ class _RestBar extends StatelessWidget {
                     semanticLabel: 'Subtract 15 seconds',
                     onPressed: () => track(
                       change,
-                      model.adjustRest(exercise, -restStepSeconds),
+                      () => model.adjustRest(exercise, -restStepSeconds),
                     ),
                   ),
                   FsButton.mini(
@@ -1032,7 +1230,7 @@ class _RestBar extends StatelessWidget {
                     semanticLabel: 'Add 15 seconds',
                     onPressed: () => track(
                       change,
-                      model.adjustRest(exercise, restStepSeconds),
+                      () => model.adjustRest(exercise, restStepSeconds),
                     ),
                   ),
                   FsButton.mini(
@@ -1050,7 +1248,7 @@ class _RestBar extends StatelessWidget {
                     selected: rest.running,
                     onPressed: () => track(
                       change,
-                      rest.running
+                      () => rest.running
                           ? model.pauseRest(exercise)
                           : model.startRest(exercise),
                     ),
@@ -1059,7 +1257,8 @@ class _RestBar extends StatelessWidget {
                     key: ValueKey<String>('fs-rest-reset-$index'),
                     label: 'Reset',
                     semanticLabel: 'Reset the rest timer',
-                    onPressed: () => track(change, model.resetRest(exercise)),
+                    onPressed: () =>
+                        track(change, () => model.resetRest(exercise)),
                   ),
                 ],
               );

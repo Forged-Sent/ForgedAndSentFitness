@@ -1,18 +1,24 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'dart:ui' show BoxHeightStyle;
 
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/app/open_local_store_native.dart';
 import 'package:forged_and_sent/src/app/shell_destinations.dart';
+import 'package:forged_and_sent/src/core/clock.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_card.dart';
 import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
 import 'package:forged_and_sent/src/design/fs_dialog.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
+import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
@@ -183,8 +189,424 @@ void _expectEveryWordWhole(WidgetTester tester, Finder within) {
   }
 }
 
+class _IdentityWorkouts extends TestWorkoutRepository {
+  _IdentityWorkouts(super.days);
+
+  Completer<void>? openRead;
+  bool refuseOpenRead = false;
+
+  @override
+  Stream<WorkoutSession?> watchOpenSession(
+    String ownerId, {
+    LocalDate? before,
+    bool preferPlanned = false,
+  }) async* {
+    await openRead?.future;
+    if (refuseOpenRead) throw StateError('The test refused the workout read.');
+    yield* super.watchOpenSession(
+      ownerId,
+      before: before,
+      preferPlanned: preferPlanned,
+    );
+  }
+}
+
+LocalStore _identityStore(String owner) {
+  final fixture = testStore();
+  final days = fixture.days as TestDayRepository;
+  return LocalStore(
+    ownerId: owner,
+    days: days,
+    journal: fixture.journal,
+    settings: fixture.settings,
+    workouts: _IdentityWorkouts(days),
+    close: fixture.close,
+  );
+}
+
+Future<void> _seedIdentityWorkout(LocalStore store, String title) async {
+  final sample = newSession('mon', liftingEvening, owner: store.ownerId);
+  await store.workouts.seedSession(
+    NewSession(
+      id: sample.id,
+      ownerId: sample.ownerId,
+      program: sample.program,
+      planDay: sample.planDay,
+      planWeek: sample.planWeek,
+      seen: sample.seen,
+      title: title,
+      sessionType: sample.sessionType,
+      minutes: sample.minutes,
+      startedAt: liftingEvening,
+      finishEventId: sample.finishEventId,
+      exercises: sample.exercises,
+    ),
+  );
+  await _everySet(store.workouts);
+}
+
 void main() {
   setUpAll(loadAppFonts);
+
+  for (final sameOwner in [false, true]) {
+    testWidgets(
+      'Train hides the previous workout and discard question on replacement ($sameOwner)',
+      (tester) async {
+        final first = _identityStore('store-a');
+        final second = _identityStore(sameOwner ? 'store-a' : 'store-b');
+        final next = second.workouts as _IdentityWorkouts;
+        final clock = TestClock(_tuesdayMorning);
+        await tester.runAsync(() async {
+          await _seedIdentityWorkout(first, 'First store workout');
+          await _seedIdentityWorkout(second, 'Second store workout');
+        });
+        await pumpApp(tester, store: first, clock: clock);
+        await openTab(tester, 'Train');
+        expect(find.text('First store workout'), findsWidgets);
+        final oldFinish = tester.widget<FsButton>(_finishNow).onPressed!;
+        await tapVisible(tester, _discard);
+        final oldConfirm = tester.widget<FsButton>(_confirm).onPressed!;
+        final read = next.openRead = Completer<void>();
+        next.refuseOpenRead = sameOwner;
+        try {
+          if (!sameOwner) {
+            await tester.tap(_keep);
+            await tester.pump(const Duration(milliseconds: 10));
+          }
+          final scope = tester.widget<ProviderScope>(
+            find.byType(ProviderScope),
+          );
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                localStoreProvider.overrideWithValue(second),
+                ...scope.overrides.skip(1),
+              ],
+              child: scope.child,
+            ),
+          );
+          final oldTitle = find.textContaining(
+            'First store workout',
+            skipOffstage: false,
+          );
+          expect(oldTitle, findsNothing);
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(oldTitle, findsNothing);
+          final app = await pumpApp(tester, store: second, clock: clock);
+          expect(oldTitle, findsNothing);
+          expect(_confirm, findsNothing);
+          expect(_card, findsNothing);
+          oldConfirm();
+          oldFinish();
+          await tester.pumpAndSettle();
+          expect(find.byType(TrainPage), findsOneWidget);
+          expect(find.byType(WorkoutPage), findsNothing);
+
+          read.complete();
+          await tester.pumpAndSettle();
+          if (sameOwner) {
+            expect(find.text('Your plan could not be loaded.'), findsOneWidget);
+            expect(find.textContaining('First store workout'), findsNothing);
+            next.refuseOpenRead = false;
+            await tapVisible(tester, find.text('TRY AGAIN'));
+          }
+
+          expect(find.text('Second store workout'), findsWidgets);
+          expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+          await tapVisible(tester, _discard);
+          await tapVisible(tester, _confirm);
+          expect(await app.savedSession(tester, _monday), isNull);
+
+          final firstAgain = await pumpApp(tester, store: first, clock: clock);
+          expect(
+            (await firstAgain.savedSession(tester, _monday))!.title,
+            'First store workout',
+          );
+          expect(
+            (await firstAgain.savedSession(tester, _monday))!.finished,
+            isFalse,
+          );
+          final secondAgain = await pumpApp(
+            tester,
+            store: second,
+            clock: clock,
+          );
+          expect(await secondAgain.savedSession(tester, _monday), isNull);
+        } finally {
+          if (!read.isCompleted) read.complete();
+        }
+      },
+    );
+  }
+
+  testWidgets(
+    'a routed Finish now request cannot finish a matching ID in a replacement store',
+    (tester) async {
+      final first = _identityStore('same-owner');
+      final second = _identityStore('same-owner');
+      final clock = TestClock(_tuesdayMorning);
+      await tester.runAsync(() async {
+        await _seedIdentityWorkout(first, 'First store workout');
+        await _seedIdentityWorkout(second, 'Second store workout');
+      });
+      await pumpApp(tester, store: first, clock: clock);
+      await openTab(tester, 'Train');
+      final oldRequest = FinishNowRequest.issue(
+        store: first,
+        day: _monday,
+        sessionId: 'mon',
+        tappedAt: _tuesdayMorning,
+      );
+      final app = await pumpApp(tester, store: second, clock: clock);
+      final router = GoRouter.of(tester.element(find.byType(TrainPage)));
+      router.go(
+        ShellDestinations.workoutPath(_monday.iso, sessionId: 'mon'),
+        extra: oldRequest,
+      );
+      await tester.pumpAndSettle();
+
+      expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+      expect(await app.savedDoneDays(tester), isEmpty);
+      await _backToTrain(tester);
+      await tapVisible(tester, _finishNow);
+      expect((await app.savedSession(tester, _monday))!.finished, isTrue);
+    },
+  );
+
+  testWidgets('a later current request for the same route gets its own turn', (
+    tester,
+  ) async {
+    final first = _identityStore('same-owner');
+    final second = _identityStore('same-owner');
+    await tester.runAsync(() => _seedIdentityWorkout(second, 'Active workout'));
+    final app = await pumpApp(
+      tester,
+      store: second,
+      clock: TestClock(_tuesdayMorning),
+    );
+    await openTab(tester, 'Train');
+    final router = GoRouter.of(tester.element(find.byType(TrainPage)));
+    void request(LocalStore store) => router.go(
+      ShellDestinations.workoutPath(_monday.iso, sessionId: 'mon'),
+      extra: FinishNowRequest.issue(
+        store: store,
+        day: _monday,
+        sessionId: 'mon',
+        tappedAt: _tuesdayMorning,
+      ),
+    );
+    request(first);
+    await tester.pumpAndSettle();
+    expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+    request(second);
+    await tester.pumpAndSettle();
+    expect((await app.savedSession(tester, _monday))!.finished, isTrue);
+  });
+
+  testWidgets('a week move dialog and captured choice expire on replacement', (
+    tester,
+  ) async {
+    final first = _identityStore('first');
+    final second = _identityStore('second');
+    final clock = TestClock(_tuesdayMorning);
+    final move = find.byKey(const ValueKey<String>('fs-move-2026-11-11'));
+    final friday = find.byKey(const ValueKey<String>('fs-move-to-2026-11-13'));
+    await pumpApp(tester, store: first, clock: clock);
+    await openTab(tester, 'Train');
+    await tapVisible(tester, move);
+    final oldTrade = tester.widget<FsChevronRow>(friday).onTap!;
+
+    await pumpApp(tester, store: second, clock: clock);
+    expect(find.byType(FsDialog), findsNothing);
+    oldTrade();
+    await tester.pumpAndSettle();
+    expect(
+      await tester.runAsync(
+        () => second.workouts.watchWeekOrder(second.ownerId, _monday).first,
+      ),
+      isNull,
+    );
+
+    await tapVisible(tester, move);
+    await tapVisible(tester, friday);
+    expect(
+      await tester.runAsync(
+        () => second.workouts.watchWeekOrder(second.ownerId, _monday).first,
+      ),
+      isNotNull,
+    );
+    expect(
+      await tester.runAsync(
+        () => first.workouts.watchWeekOrder(first.ownerId, _monday).first,
+      ),
+      isNull,
+    );
+  });
+
+  testWidgets(
+    'a held reset response and its captured tap stay with the original store',
+    (tester) async {
+      final first = _identityStore('same-id');
+      final second = _identityStore('same-id');
+      final clock = TestClock(_tuesdayMorning);
+      final writes = first.workouts as _IdentityWorkouts;
+      final move = find.byKey(const ValueKey<String>('fs-move-2026-11-11'));
+      final friday = find.byKey(
+        const ValueKey<String>('fs-move-to-2026-11-13'),
+      );
+      final reset = find.byKey(const ValueKey<String>('fs-reset-week'));
+
+      Future<void> trade() async {
+        await tapVisible(tester, move);
+        await tapVisible(tester, friday);
+      }
+
+      await pumpApp(tester, store: first, clock: clock);
+      await openTab(tester, 'Train');
+      await trade();
+      final oldReset = tester.widget<FsButton>(reset).onPressed!;
+      writes.hold();
+      try {
+        await tapVisible(tester, reset);
+        expect(tester.widget<FsButton>(reset).onPressed, isNull);
+
+        await pumpApp(tester, store: second, clock: clock);
+        await trade();
+        oldReset();
+        writes.failWeekOrderWrites = true;
+        writes.release();
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey<String>('fs-reset-problem')),
+          findsNothing,
+        );
+        expect(tester.widget<FsButton>(reset).onPressed, isNotNull);
+
+        await tapVisible(tester, reset);
+        expect(reset, findsNothing);
+        await pumpApp(tester, store: first, clock: clock);
+        expect(reset, findsOneWidget);
+      } finally {
+        writes.release();
+      }
+    },
+  );
+
+  testWidgets('replacement removes a covered Train dialog only', (
+    tester,
+  ) async {
+    final first = _identityStore('first');
+    final second = _identityStore('second');
+    final clock = TestClock(_tuesdayMorning);
+    await tester.runAsync(
+      () => _seedIdentityWorkout(first, 'First store workout'),
+    );
+    await pumpApp(tester, store: first, clock: clock);
+    await openTab(tester, 'Train');
+    final context = tester.element(find.byType(TrainPage));
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final couldPop = navigator.canPop();
+    await tapVisible(tester, _discard);
+    final staleRoute = ModalRoute.of(tester.element(_confirm))!;
+    const unrelated = 'An unrelated dialog';
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (_) => const AlertDialog(title: Text(unrelated)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await pumpApp(tester, store: second, clock: clock);
+    expect(find.text(unrelated).hitTestable(), findsOneWidget);
+    expect(staleRoute.isActive, isFalse);
+
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(navigator.canPop(), couldPop);
+    expect(find.byType(FsDialog), findsNothing);
+  });
+
+  test('both local workout files reopen with only their own changes', () async {
+    // The stores are intentionally open at once, each in its own file.
+    final previousWarningSetting =
+        driftRuntimeOptions.dontWarnAboutMultipleDatabases;
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    addTearDown(() {
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases =
+          previousWarningSetting;
+    });
+    final directory = await Directory.systemTemp.createTemp('train-identity-');
+    addTearDown(() => directory.delete(recursive: true));
+    final firstFolder = await directory.createTemp('first-');
+    final secondFolder = await directory.createTemp('second-');
+    final first = await openLocalStoreIn(firstFolder, background: false);
+    final second = await openLocalStoreIn(secondFolder, background: false);
+    final shared = [
+      clockProvider.overrideWithValue(TestClock(_tuesdayMorning)),
+      workoutLibraryProvider.overrideWith((ref) => loadBundledWorkoutLibrary()),
+    ];
+    final container = ProviderContainer(
+      overrides: [localStoreProvider.overrideWithValue(first), ...shared],
+    );
+    try {
+      await _seedIdentityWorkout(first, 'First saved workout');
+      await _seedIdentityWorkout(second, 'Second saved workout');
+      final train = container.listen(trainViewModelProvider, (_, _) {});
+      final old = await container
+          .read(trainViewModelProvider.future)
+          .timeout(
+            const Duration(seconds: 8),
+            onTimeout: () =>
+                throw StateError('The first Train view did not load.'),
+          );
+      expect(old.carriedOver?.title, 'First saved workout');
+
+      container.updateOverrides([
+        localStoreProvider.overrideWithValue(second),
+        ...shared,
+      ]);
+      final model = container.read(trainViewModelProvider.notifier);
+      expect(
+        await model.discard(old.store, old.carriedOver!, old.carriedOverSeen),
+        DiscardResult.failed,
+      );
+      final current = await container
+          .read(trainViewModelProvider.future)
+          .timeout(
+            const Duration(seconds: 8),
+            onTimeout: () =>
+                throw StateError('The replacement Train view did not load.'),
+          );
+      expect(current.carriedOver?.title, 'Second saved workout');
+      expect(
+        await model.discard(
+          current.store,
+          current.carriedOver!,
+          current.carriedOverSeen,
+        ),
+        DiscardResult.discarded,
+      );
+      train.close();
+    } finally {
+      container.dispose();
+      await first.close();
+      await second.close();
+    }
+
+    final firstAgain = await openLocalStoreIn(firstFolder, background: false);
+    final secondAgain = await openLocalStoreIn(secondFolder, background: false);
+    try {
+      final saved = await firstAgain.workouts.readSessionById('mon');
+      expect(saved?.title, 'First saved workout');
+      expect(saved?.finished, isFalse);
+      expect(saved?.exercises.first.sets.first.reps, 5);
+      expect(await secondAgain.workouts.readSessionById('mon'), isNull);
+    } finally {
+      await firstAgain.close();
+      await secondAgain.close();
+    }
+  });
 
   group('the card', () {
     testWidgets('a newer personal workout leaves Finish now and Discard '
@@ -814,6 +1236,7 @@ void main() {
       );
       expect(find.byType(FsDialog), findsNothing);
       expect(find.byType(WorkoutPage), findsOneWidget);
+      expect(weightField(0, 0).hitTestable(), findsOneWidget);
       expect(lockedSummary, findsNothing);
       expect((await app.savedSession(tester, _monday))!.finished, isFalse);
       expect(await app.savedDoneDays(tester), isEmpty);
@@ -866,6 +1289,7 @@ void main() {
       GoRouter.of(tester.element(find.byType(TrainPage))).go(
         ShellDestinations.workoutPath(_monday.iso),
         extra: FinishNowRequest.issue(
+          store: app.store,
           day: _monday,
           sessionId: 'a-workout-that-is-gone',
           tappedAt: _tuesdayMorning,

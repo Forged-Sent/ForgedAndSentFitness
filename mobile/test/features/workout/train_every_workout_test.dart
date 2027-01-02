@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
@@ -103,6 +104,139 @@ List<WorkoutSession> _pastDayTwoFinished() => <WorkoutSession>[
 
 void main() {
   setUpAll(loadAppFonts);
+
+  Finder jump() => find.byKey(const ValueKey('fs-history-months'));
+  Finder choice(String label) => find.byWidgetPredicate(
+    (widget) => widget is FsButton && widget.label == label,
+    description: label,
+  );
+
+  List<WorkoutSession> history() => [
+    ..._pastDayTwoFinished(),
+    for (var month = 1; month <= 12; month++)
+      _workout(
+        'older-$month',
+        'Full Body A: Back Squat',
+        DateTime(2025, month, 1, 6),
+        finish: DateTime(2025, month, 1, 6, 30),
+      ),
+  ];
+
+  testWidgets(
+    'Earlier days month index reaches a date without hiding other workouts',
+    (tester) async {
+      final store = await _store(tester, history());
+      await pumpApp(
+        tester,
+        store: store,
+        clock: TestClock(DateTime(2026, 11, 25, 19)),
+        size: const Size(320, 568),
+        textScale: 2,
+      );
+      await openTab(tester, 'Train');
+      await tapVisible(tester, jump());
+      expect(choice('November 2025'), findsOneWidget);
+      expect(choice('November 2026'), findsOneWidget);
+      expect(choice('December 2026'), findsNothing);
+      await tapVisible(tester, choice('November 2026'));
+      expect(choice('November 2025'), findsNothing);
+      final heading = find.text('Monday, November 9, 2026');
+      expect(heading.hitTestable(), findsOneWidget);
+      expect(Focus.of(tester.element(heading)).hasPrimaryFocus, isTrue);
+      expect(
+        find.byKey(const ValueKey('fs-earlier-workout-older-11')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('fs-earlier-workout-mon-early')),
+        findsOneWidget,
+      );
+      await _open(
+        tester,
+        find.byKey(const ValueKey('fs-earlier-workout-mon-late')),
+      );
+      expect(_openedId(tester), 'mon-late');
+      expect(lockedSummary, findsOneWidget);
+      await _backToTrain(tester);
+      await tapVisible(tester, jump());
+      await tapVisible(tester, choice('November 2025'));
+      await _open(
+        tester,
+        find.byKey(const ValueKey('fs-earlier-workout-older-11')),
+      );
+      expect(_openedId(tester), 'older-11');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Earlier days month resolves the first stored day again on a live read',
+    (tester) async {
+      final store = await _store(tester, history());
+      await pumpApp(
+        tester,
+        store: store,
+        clock: TestClock(DateTime(2026, 11, 25, 19)),
+      );
+      await openTab(tester, 'Train');
+      await tapVisible(tester, jump());
+      final pick = tester.widget<FsButton>(choice('November 2026')).onPressed!;
+      await tester.runAsync(
+        () => store.workouts.storeOtherWorkout(
+          _workout(
+            'november-sunday',
+            'An earlier Sunday',
+            DateTime(2026, 11, 1, 6),
+            finish: DateTime(2026, 11, 1, 7),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final incoming = find.text('Sunday, November 1, 2026');
+      expect(incoming, findsOneWidget);
+      expect(choice('November 2026'), findsOneWidget);
+      pick();
+      await tester.pumpAndSettle();
+      expect(Focus.of(tester.element(incoming)).hasPrimaryFocus, isTrue);
+      expect(incoming.hitTestable(), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Earlier days month controls expire on cancel and store replacement',
+    (tester) async {
+      final first = await _store(tester, history());
+      final second = await _store(tester, history());
+      Future<void> launch(LocalStore store) async {
+        await pumpApp(
+          tester,
+          store: store,
+          clock: TestClock(DateTime(2026, 11, 25, 19)),
+        );
+        await openTab(tester, 'Train');
+      }
+
+      await launch(first);
+      await tapVisible(tester, jump());
+      final stale = tester.widget<FsButton>(choice('November 2026')).onPressed!;
+      await tapVisible(tester, jump());
+      expect(choice('November 2026'), findsNothing);
+      stale();
+      await tester.pumpAndSettle();
+      expect(jump().hitTestable(), findsOneWidget);
+      await tapVisible(tester, jump());
+      final previous = tester
+          .widget<FsButton>(choice('November 2025'))
+          .onPressed!;
+      await launch(second);
+      expect(choice('November 2025'), findsNothing);
+      await tapVisible(tester, jump());
+      previous();
+      await tester.pumpAndSettle();
+      expect(choice('November 2025'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('a past day with two finished workouts lists both on Train, '
       'and each opens by its id on its own summary', (tester) async {

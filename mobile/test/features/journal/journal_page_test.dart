@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
@@ -7,11 +8,13 @@ import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
 import 'package:forged_and_sent/src/design/fs_page_bar.dart';
 import 'package:forged_and_sent/src/design/fs_shell.dart';
+import 'package:forged_and_sent/src/features/journal/data/drift_journal_repository.dart';
 import 'package:forged_and_sent/src/features/journal/domain/journal_entry.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_page.dart';
 import 'package:forged_and_sent/src/features/settings/presentation/settings_page.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
+import 'package:forged_and_sent/src/storage/app_database.dart';
 
 import '../../support/fs_test_support.dart';
 
@@ -1105,8 +1108,13 @@ void main() {
     Future<AppHarness> deletedOnTheOtherTab(
       WidgetTester tester, {
       required String? typed,
+      bool tagOnly = false,
+      bool setController = false,
+      bool saveInFlight = false,
+      TestJournalRepository? repository,
     }) async {
-      final app = await pumpApp(tester);
+      final journal = repository ?? TestJournalRepository();
+      final app = await pumpApp(tester, store: testStore(journal: journal));
       await _seed(
         tester,
         app.store,
@@ -1117,7 +1125,23 @@ void main() {
       await openTab(tester, 'Walk');
       await tester.tap(_row('j1'));
       await tester.pumpAndSettle();
-      if (typed != null) await typeInto(tester, entryBox, typed);
+      if (setController) {
+        // Normal typing is limited, but the controller can hold longer text.
+        tester.widget<TextField>(entryBox).controller!.text = typed!;
+        await tester.pumpAndSettle();
+      } else if (typed != null) {
+        await typeInto(tester, entryBox, typed);
+      }
+
+      if (tagOnly) {
+        await tapVisible(tester, find.widgetWithText(FilterChip, 'Family'));
+      }
+      Completer<void>? gate;
+      if (saveInFlight) {
+        gate = journal.gate = Completer<void>();
+        await tapVisible(tester, entrySave);
+        journal.gate = null;
+      }
 
       // Open under Today as well, and deleted there.
       await openTab(tester, 'Today');
@@ -1129,7 +1153,72 @@ void main() {
       expect(await app.savedJournal(tester), isEmpty);
 
       await openTab(tester, 'Walk');
+      gate?.complete();
+      await tester.pumpAndSettle();
       return app;
+    }
+
+    testWidgets('deleting an untouched padded legacy entry discards its box', (
+      tester,
+    ) async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final base = testStore();
+      final store = LocalStore(
+        ownerId: base.ownerId,
+        days: base.days,
+        journal: DriftJournalRepository(database),
+        settings: base.settings,
+        workouts: base.workouts,
+        close: database.close,
+      );
+      await _seed(
+        tester,
+        store,
+        'j1',
+        'private words',
+        at: DateTime(2026, 11, 9, 18),
+      );
+      await tester.runAsync(
+        () => database.customStatement(
+          'UPDATE journal_entries SET body = ?, body_format = ? WHERE id = ?',
+          ['  private words  ', 'plain-v1', 'j1'],
+        ),
+      );
+      await pumpApp(tester, store: store);
+      await openTab(tester, 'Walk');
+      await tapVisible(tester, _row('j1'));
+      expect(_typed(tester), '  private words  ');
+
+      await openTab(tester, 'Today');
+      await openJournal(tester);
+      await tapVisible(tester, _row('j1'));
+      await tapVisible(tester, entryDelete);
+      await tapVisible(tester, entryDelete);
+      await openTab(tester, 'Walk');
+
+      expect(find.text(JournalEntryText.gone), findsOneWidget);
+      expect(entryBox, findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
+    for (final saveInFlight in [false, true]) {
+      testWidgets(
+        'tag edits cannot recover deleted words (pending save: $saveInFlight)',
+        (tester) async {
+          final app = await deletedOnTheOtherTab(
+            tester,
+            typed: null,
+            tagOnly: true,
+            saveInFlight: saveInFlight,
+          );
+          expect(find.text(JournalEntryText.gone), findsOneWidget);
+          expect(entryBox, findsNothing);
+          expect(entrySave, findsNothing);
+          expect(await app.savedJournal(tester), isEmpty);
+        },
+      );
     }
 
     testWidgets('an entry deleted on the other tab while he was changing it '
@@ -1146,6 +1235,30 @@ void main() {
       expect(find.text(JournalEntryText.gone), findsNothing);
     });
 
+    testWidgets('a deleted entry leaves overlength edits in the editor', (
+      tester,
+    ) async {
+      final typed = '👍' * 2001;
+      final app = await deletedOnTheOtherTab(
+        tester,
+        typed: typed,
+        setController: true,
+      );
+      expect(_typed(tester), typed);
+      expect(_message(tester), JournalEntryText.separate);
+      expect(entryDelete, findsNothing);
+
+      await tapVisible(tester, entrySave);
+      expect(_message(tester), JournalEntryText.tooLong);
+      expect(_typed(tester), typed);
+      expect(await app.savedJournal(tester), isEmpty);
+
+      final shortened = '👍' * 2000;
+      await typeInto(tester, entryBox, shortened);
+      await tapVisible(tester, entrySave);
+      expect((await app.savedJournal(tester)).single.text, shortened);
+    });
+
     testWidgets('saving then keeps his words as a new entry', (tester) async {
       final app = await deletedOnTheOtherTab(
         tester,
@@ -1160,6 +1273,45 @@ void main() {
       expect(entry.id, isNot('j1'));
       expect(entry.revision, 1);
     });
+
+    testWidgets(
+      'a deleted replacement with a lost save answer can start again',
+      (tester) async {
+        final journal = TestJournalRepository();
+        final app = await deletedOnTheOtherTab(
+          tester,
+          typed: 'Typed on the Walk tab.',
+          repository: journal,
+        );
+        const originalWords = 'As both pages opened it.';
+        await typeInto(tester, entryBox, originalWords);
+        journal.throwAfterStoring = true;
+        await tapVisible(tester, entrySave);
+        expect(_message(tester), JournalEntryText.failed);
+        final saved = (await app.savedJournal(tester)).single;
+        final firstSave = journal.sent.last;
+        expect(saved.id, isNot('j1'));
+
+        journal.throwAfterStoring = false;
+        await openTab(tester, 'Today');
+        await tapVisible(tester, _row(saved.id));
+        await tapVisible(tester, entryDelete);
+        await tapVisible(tester, entryDelete);
+        expect(await app.savedJournal(tester), isEmpty);
+
+        await openTab(tester, 'Walk');
+        await tapVisible(tester, entrySave);
+        expect(journal.sent.last.id, firstSave.id);
+        expect(_message(tester), JournalEntryText.separate);
+        expect(_typed(tester), originalWords);
+        expect(await app.savedJournal(tester), isEmpty);
+
+        await tapVisible(tester, entrySave);
+        final replacement = (await app.savedJournal(tester)).single;
+        expect(replacement.text, originalWords);
+        expect(replacement.id, isNot(anyOf('j1', saved.id)));
+      },
+    );
 
     testWidgets('an entry deleted on the other tab that he had not changed '
         'here is simply gone', (tester) async {
@@ -1202,8 +1354,7 @@ void main() {
         );
         await openJournal(tester);
         expect(tester.takeException(), isNull);
-        await tester.tap(_row('j1'));
-        await tester.pumpAndSettle();
+        await tapVisible(tester, _row('j1'));
         await tapVisible(tester, entryDelete);
         expect(tester.takeException(), isNull);
       },

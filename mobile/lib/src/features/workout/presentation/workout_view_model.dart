@@ -629,11 +629,12 @@ class WorkoutWrites {
   /// be stored was taken back.
   int ordersAsked(String sessionId) => _ordersAsked[sessionId] ?? 0;
 
-  /// The last order that was stored, by session id.
+  /// The last stored order, including the order read before the first move.
   final Map<String, List<String>> _storedOrders = <String, List<String>>{};
 
   /// He asks for [order] in [sessionId].
-  void askOrder(String sessionId, List<String> order) {
+  void askOrder(String sessionId, List<String> order, List<String> previous) {
+    _storedOrders.putIfAbsent(sessionId, () => previous);
     _ordersAsked[sessionId] = ordersAsked(sessionId) + 1;
     orders.value = <String, List<String>>{...orders.value, sessionId: order};
   }
@@ -655,6 +656,17 @@ class WorkoutWrites {
         if (key != sessionId) key: value,
       sessionId: ?_storedOrders[sessionId],
     };
+  }
+
+  /// Apply only the order, preserving the session's exercises and set values.
+  WorkoutSession inOrderAsked(WorkoutSession session) {
+    final asked = orders.value[session.id];
+    return asked == null ||
+            session.finished ||
+            listEquals(asked, session.exercises.map((e) => e.id).toList()) ||
+            !isExerciseOrder(session, asked)
+        ? session
+        : sessionInOrder(session, asked);
   }
 
   /// The rows he has tapped Remove on, by set id, from the tap until the
@@ -893,10 +905,14 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// page or on two openings of it, while a change is still waiting.
   Map<String, _TimerWrites> get _rest => _writes._rests;
 
-  /// What [_lastTimes] was looked up for: the session and its movements. A
-  /// swap puts another movement in, whose last time is then its own.
-  (LocalStore, String)? _lastTimesFor;
-  Map<String, LastTime> _lastTimes = const <String, LastTime>{};
+  /// History belongs to one open store, session and set of movements.
+  /// The same IDs can appear in a replacement store.
+  ({
+    LocalStore store,
+    String sessionAndMovements,
+    Map<String, LastTime> values,
+  })?
+  _lastTimes;
 
   /// Build and optimistic updates must always read the same workout.
   StreamProvider<WorkoutSession?> get _selectedSession {
@@ -906,17 +922,26 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
 
   @override
   Future<WorkoutView> build() async {
-    final writes = _writes = ref.watch(workoutWritesProvider);
-    writes.orders.addListener(_orderChanged);
-    ref.onDispose(() => writes.orders.removeListener(_orderChanged));
-    _alerts = ref.watch(restAlertKeeperProvider);
-    final today = ref.watch(todayDateProvider);
-    final store = ref.watch(localStoreProvider);
+    final buildRef = ref;
+    final writes = _writes = buildRef.watch(workoutWritesProvider);
+    _alerts = buildRef.watch(restAlertKeeperProvider);
+    final today = buildRef.watch(todayDateProvider);
+    final store = buildRef.watch(localStoreProvider);
+    if (!identical(_lastTimes?.store, store)) _lastTimes = null;
+
+    bool currentStore() =>
+        buildRef.mounted && identical(buildRef.read(localStoreProvider), store);
+    void orderChanged() {
+      if (currentStore()) _orderChanged(writes);
+    }
+
+    writes.orders.addListener(orderChanged);
+    buildRef.onDispose(() => writes.orders.removeListener(orderChanged));
     // The stored session comes first. A started workout holds its own copy
     // of what the plan prescribed, so it is drawn from that copy alone and
     // opens even when the plan or the program cannot be read.
     final id = key.sessionId;
-    final session = await ref.watch(_selectedSession.future);
+    final session = await buildRef.watch(_selectedSession.future);
     // A workout asked for by its id is shown only if it is this owner's and
     // of this page's day. Otherwise the page says it is not on this phone,
     // and shows no other workout under that link (F39's fix, D12).
@@ -936,38 +961,49 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       );
     }
     if (session != null) {
-      final lastTimesFor = (
-        store,
-        <String>[
-          session.id,
-          for (final exercise in session.exercises) exercise.movementId,
-        ].join('\n'),
-      );
-      if (lastTimesFor != _lastTimesFor) {
+      final sessionAndMovements = <String>[
+        session.id,
+        for (final exercise in session.exercises) exercise.movementId,
+      ].join('\n');
+      final cached = _lastTimes;
+      final Map<String, LastTime> lastTimes;
+      if (cached != null &&
+          identical(cached.store, store) &&
+          cached.sessionAndMovements == sessionAndMovements) {
+        lastTimes = cached.values;
+      } else {
         // Looked up once for the session's movements, by movement id.
-        _lastTimes = await store.workouts.lastTimes(
+        lastTimes = await store.workouts.lastTimes(
           store.ownerId,
           before: session.day,
           movementIds: session.exercises.map((e) => e.movementId).toSet(),
         );
-        _lastTimesFor = lastTimesFor;
+        // The notifier can outlive this build. An old read may finish
+        // after another store or another snapshot has supplied its own.
+        if (currentStore()) {
+          _lastTimes = (
+            store: store,
+            sessionAndMovements: sessionAndMovements,
+            values: lastTimes,
+          );
+        }
       }
       return _viewOf(
-        _inOrderAsked(session),
+        writes.inOrderAsked(session),
         today: today,
         store: store,
-        lastTimes: _lastTimes,
+        lastTimes: lastTimes,
       );
     }
 
-    final library = await ref.watch(workoutLibraryProvider.future);
-    final plan = await ref.watch(workoutPlanProvider.future);
-    final stored = await ref.watch(
+    final library = await buildRef.watch(workoutLibraryProvider.future);
+    final plan = await buildRef.watch(workoutPlanProvider.future);
+    final stored = await buildRef.watch(
       storedWeekOrderProvider(mondayOf(day)).future,
     );
     final sessions = await Future.wait(
       weekSessionsOf(
-        (LocalDate day) => ref.watch(sessionForDayProvider(day).future),
+        (LocalDate day) => buildRef.watch(sessionForDayProvider(day).future),
         mondayOf(day),
       ),
     );
@@ -1031,18 +1067,11 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     supersetLabels: session.supersetLabels,
   );
 
-  /// [session] as the store holds it, in the order he last asked for.
-  WorkoutSession _inOrderAsked(WorkoutSession session) {
-    final asked = _writes.orders.value[session.id];
-    return asked == null || session.finished || !isExerciseOrder(session, asked)
-        ? session
-        : sessionInOrder(session, asked);
-  }
-
   /// He asked for another order, or one he asked for could not be stored,
   /// on this opening of the page or an earlier one: the page shows it now.
-  void _orderChanged() {
-    final view = state.value;
+  void _orderChanged(WorkoutWrites writes) {
+    if (state.isLoading || state.hasError) return;
+    final view = state.asData?.value;
     final shown = view?.session;
     if (shown == null ||
         !identical(view?.store, ref.read(localStoreProvider))) {
@@ -1056,7 +1085,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       return;
     state = AsyncData<WorkoutView>(
       _viewOf(
-        _inOrderAsked(held),
+        writes.inOrderAsked(held),
         today: view!.today,
         store: view.store,
         lastTimes: view.lastTimes,
@@ -1608,19 +1637,24 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// The page shows the new order at once ([WorkoutWrites.orders]). It takes
   /// its turn behind every change already made, like a change to a set. If it
   /// cannot be stored, the page goes back to the last order that was.
-  Future<bool> moveBlock(String id, int to) {
-    final session = state.value?.session;
-    if (session == null || session.finished) return Future<bool>.value(false);
+  Future<bool> moveBlock(WorkoutSession session, String id, int to) {
+    if (session.finished ||
+        session.day != day ||
+        session.ownerId != ref.read(localStoreProvider).ownerId ||
+        (key.sessionId != null && session.id != key.sessionId)) {
+      return Future<bool>.value(false);
+    }
     final from = exerciseBlocks(
       session,
     ).indexWhere((block) => block.any((e) => e.id == id));
     if (from < 0) return Future<bool>.value(false);
     final order = orderWithBlockMoved(session, from, to);
-    if (listEquals(order, _idsOf(session))) return Future<bool>.value(true);
+    final previous = _idsOf(session);
+    if (listEquals(order, previous)) return Future<bool>.value(true);
     final workouts = _workouts;
     final writes = _writes;
     final sessionId = session.id;
-    writes.askOrder(sessionId, order);
+    writes.askOrder(sessionId, order, previous);
     return _write(
       () async {
         if (!await workouts.reorderExercises(sessionId, order)) {
