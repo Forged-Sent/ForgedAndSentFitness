@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show FocusSemanticEvent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_store.dart';
 import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../core/local_date.dart';
@@ -67,8 +70,16 @@ class DevotionalPage extends ConsumerStatefulWidget {
   ConsumerState<DevotionalPage> createState() => _DevotionalPageState();
 }
 
+enum _SaveFailure { amen, undo }
+
 class _DevotionalPageState extends ConsumerState<DevotionalPage> {
   final ScrollController _scroll = ScrollController();
+  final GlobalKey _readingHeading = GlobalKey();
+  final GlobalKey _reflectHeading = GlobalKey();
+  final FocusNode _readingFocus = FocusNode();
+  final FocusNode _reflectFocus = FocusNode();
+  bool _returnToReflect = false;
+  Object? _navigation;
 
   /// The date of the reading he has scrolled to its end, or null. Amen is
   /// unlocked only while the reading on screen is of that date and that date
@@ -79,8 +90,13 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
   /// Decision Q7: the verse opens in the BSB every time.
   Translation _translation = Translation.bsb;
 
-  bool _saveFailed = false;
-  bool _saving = false;
+  /// Changes when a different reading or store replaces the displayed one.
+  Object _readingSession = Object();
+
+  _SaveFailure? _saveFailure;
+
+  /// Pending writes still belong to the store and day where they began.
+  final _saving = <(LocalStore, LocalDate)>{};
 
   /// True once the reading changed under him because the day did, so the
   /// page can say why it is back at the top with Amen locked.
@@ -88,13 +104,74 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
 
   @override
   void dispose() {
+    _readingFocus.dispose();
+    _reflectFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  /// [shown] is the date of the reading on screen when he scrolled.
-  void _onMetrics(ScrollMetrics metrics, LocalDate shown) {
-    if (_endReachedOn == shown) return;
+  // The Today navigator can still have this page on top while a dialog
+  // covers the whole tab shell on the root navigator.
+  bool get _readingIsVisible {
+    if (!TickerMode.valuesOf(context).enabled ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return false;
+    }
+    final shell = ModalRoute.of(Navigator.of(context).context);
+    return shell == null || shell.isCurrent;
+  }
+
+  void _navigateReading(TodayView shown, {required bool toVerse}) {
+    if (!mounted ||
+        !_isShownReading(shown) ||
+        LocalDate.of(ref.read(clockProvider).now()) != shown.date ||
+        _endReachedOn != shown.date ||
+        (!toVerse && !_returnToReflect) ||
+        !_readingIsVisible)
+      return;
+    final request = Object();
+    _navigation = request;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _returnToReflect = toVerse);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !identical(_navigation, request) ||
+          !_isShownReading(shown) ||
+          LocalDate.of(ref.read(clockProvider).now()) != shown.date ||
+          _endReachedOn != shown.date ||
+          !_readingIsVisible)
+        return;
+      final target =
+          (toVerse ? _readingHeading : _reflectHeading).currentContext;
+      if (target == null) return;
+      Scrollable.ensureVisible(target);
+      final focus = toVerse ? _readingFocus : _reflectFocus;
+      final marker = target.findRenderObject();
+      focus.requestFocus();
+      if (!kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              identical(_navigation, request) &&
+              _isShownReading(shown) &&
+              LocalDate.of(ref.read(clockProvider).now()) == shown.date &&
+              _endReachedOn == shown.date &&
+              _readingIsVisible &&
+              focus.hasPrimaryFocus &&
+              marker != null &&
+              marker.attached) {
+            marker.sendSemanticsEvent(const FocusSemanticEvent());
+          }
+        });
+      }
+    });
+  }
+
+  /// [shown] is the view he scrolled. Its store and date must still match
+  /// the displayed reading before the scroll can unlock Amen.
+  void _onMetrics(ScrollMetrics metrics, TodayView shown) {
+    if (_endReachedOn == shown.date) return;
     if (metrics.maxScrollExtent <= 0 ||
         metrics.pixels >= metrics.maxScrollExtent - _endMargin) {
       // Scroll notifications arrive during layout; change state after it.
@@ -102,9 +179,9 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
       // only if the reading he scrolled is still the one on screen. It is
       // kept with that reading's date, so it never unlocks another one.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || _endReachedOn == shown) return;
-        if (ref.read(todayViewModelProvider).value?.date != shown) return;
-        setState(() => _endReachedOn = shown);
+        if (!mounted || _endReachedOn == shown.date) return;
+        if (!_isShownReading(shown)) return;
+        setState(() => _endReachedOn = shown.date);
       });
     }
   }
@@ -115,8 +192,10 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
     if (previous == next) return;
     setState(() {
       _endReachedOn = null;
+      _navigation = null;
+      _returnToReflect = false;
       _translation = Translation.bsb;
-      _saveFailed = false;
+      if (_saveFailure == _SaveFailure.amen) _saveFailure = null;
       _newDay = true;
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -128,61 +207,141 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
   void _onShownDay(LocalDate? previous, LocalDate? next) {
     if (previous == null || next == null || previous == next) return;
     setState(() {
+      _readingSession = Object();
       _endReachedOn = null;
+      _navigation = null;
+      _returnToReflect = false;
       _translation = Translation.bsb;
+      _saveFailure = null;
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
-  Future<void> _amen(LocalDate shownDay) async {
-    if (_saving) return;
-    setState(() => _saving = true);
-    final outcome = await ref
-        .read(todayViewModelProvider.notifier)
-        .completeDevotional(shownDay: shownDay);
+  Future<void> _amen(TodayView shown, Object session) async {
+    if (!_isCurrentReading(shown, session) || _endReachedOn != shown.date) {
+      return;
+    }
+    final key = (shown.store, shown.date);
+    if (_saving.contains(key)) return;
+    final model = ref.read(todayViewModelProvider.notifier);
+    if (!model.canActOnDevotional(shown)) return;
+    setState(() => _saving.add(key));
+    final outcome = await model.completeDevotional(shown);
     if (!mounted) return;
+    // The result belongs to the reading he tapped, even if the clock or
+    // the displayed reading has moved to another day while it saved.
+    final sameReading =
+        _isCurrentReading(shown, session) &&
+        LocalDate.of(ref.read(clockProvider).now()) == shown.date;
     setState(() {
-      _saving = false;
-      _saveFailed = outcome == AmenOutcome.failed;
+      _saving.remove(key);
+      if (!sameReading) return;
+      _saveFailure =
+          outcome == AmenOutcome.failed &&
+              ref
+                  .read(todayViewModelProvider.notifier)
+                  .canActOnDevotional(shown)
+          ? _SaveFailure.amen
+          : null;
     });
     // A refused tap needs nothing more here: the day on screen has already
     // been moved on, and [_onNewDay] resets the page and says why.
-    if (outcome == AmenOutcome.saved) widget.onBack();
+    if (sameReading && outcome == AmenOutcome.saved) {
+      // Let a tab switch update the branch's visibility before returning.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_isCurrentReading(shown, session) &&
+            LocalDate.of(ref.read(clockProvider).now()) == shown.date &&
+            _readingIsVisible) {
+          widget.onBack();
+        }
+      });
+    }
   }
 
-  Future<void> _undo() async {
-    if (_saving) return;
-    setState(() => _saving = true);
-    final saved = await ref
-        .read(todayViewModelProvider.notifier)
-        .undoDevotional();
+  bool _isCurrentReading(TodayView shown, Object session) =>
+      mounted && identical(_readingSession, session) && _isShownReading(shown);
+
+  bool _isShownReading(TodayView shown) {
+    final store = ref.read(localStoreProvider);
+    final current = ref.read(todayViewModelProvider).value;
+    return shown.belongsTo(store) &&
+        current != null &&
+        current.belongsTo(store) &&
+        shown.date == current.date;
+  }
+
+  Future<void> _undo(TodayView shown, Object session) async {
+    if (!_isCurrentReading(shown, session)) return;
+    final key = (shown.store, shown.date);
+    if (_saving.contains(key)) return;
+    final model = ref.read(todayViewModelProvider.notifier);
+    if (!model.canActOnDevotional(shown)) return;
+    setState(() => _saving.add(key));
+    final saved = await model.undoDevotional(shown);
     if (!mounted) return;
     setState(() {
-      _saving = false;
-      _saveFailed = !saved;
+      _saving.remove(key);
+      if (!_isCurrentReading(shown, session)) return;
+      // Undo still applies to a completed reading left on screen at midnight.
+      _saveFailure =
+          !saved &&
+              ref
+                  .read(todayViewModelProvider.notifier)
+                  .canActOnDevotional(shown)
+          ? _SaveFailure.undo
+          : null;
     });
+  }
+
+  void _chooseTranslation(TodayView shown, Object session, Translation value) {
+    if (_isCurrentReading(shown, session) &&
+        LocalDate.of(ref.read(clockProvider).now()) == shown.date) {
+      setState(() => _translation = value);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<LocalStore>(localStoreProvider, (previous, next) {
+      if (identical(previous, next)) return;
+      setState(() {
+        _readingSession = Object();
+        _endReachedOn = null;
+        _navigation = null;
+        _returnToReflect = false;
+        _translation = Translation.bsb;
+        _saveFailure = null;
+        _newDay = false;
+      });
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+    });
     ref.listen<LocalDate>(todayDateProvider, _onNewDay);
     ref.listen<LocalDate?>(
       todayViewModelProvider.select((state) => state.value?.date),
       _onShownDay,
     );
     final today = ref.watch(todayDateProvider);
+    final store = ref.watch(localStoreProvider);
     final state = ref.watch(todayViewModelProvider);
-    final view = state.value;
+    final retained = state.value;
+    final view = retained != null && retained.belongsTo(store)
+        ? retained
+        : null;
     final colors = FsColors.of(context);
 
     if (view == null) {
+      final failed = !state.isLoading && state.hasError;
       return _Plain(
         onBack: widget.onBack,
-        message: state.hasError
+        message: failed
             ? 'Today’s reading could not be loaded.'
             : 'Loading today’s reading…',
-        onRetry: state.hasError
-            ? () => ref.read(todayViewModelProvider.notifier).retry()
+        onRetry: failed
+            ? () {
+                if (mounted && identical(store, ref.read(localStoreProvider))) {
+                  ref.read(todayViewModelProvider.notifier).retry();
+                }
+              }
             : null,
       );
     }
@@ -192,6 +351,7 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
     }
 
     final done = view.devotionalDone;
+    final session = _readingSession;
     // Amen is tied to the date of the reading on screen: he has scrolled
     // that reading to its end, and it is today's. Just after midnight the
     // page can still show yesterday's reading while today's loads; its end
@@ -206,14 +366,14 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
             // Depth 0 is the reading itself. The journal box under it
             // scrolls too, and its end is not the reading's.
             if (notification.depth == 0) {
-              _onMetrics(notification.metrics, view.date);
+              _onMetrics(notification.metrics, view);
             }
             return false;
           },
           child: NotificationListener<ScrollNotification>(
             onNotification: (ScrollNotification notification) {
               if (notification.depth == 0) {
-                _onMetrics(notification.metrics, view.date);
+                _onMetrics(notification.metrics, view);
               }
               return false;
             },
@@ -288,10 +448,12 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                             const SizedBox(height: 28),
                             _Section(
                               label: 'Reading',
+                              headingKey: _readingHeading,
+                              headingFocus: _readingFocus,
                               trailing: FsSegmented<Translation>(
                                 selected: _translation,
                                 onChanged: (Translation value) =>
-                                    setState(() => _translation = value),
+                                    _chooseTranslation(view, session, value),
                                 segments: const <FsSegment<Translation>>[
                                   FsSegment<Translation>(
                                     value: Translation.bsb,
@@ -340,6 +502,20 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                                       ],
                                     ),
                             ),
+                            if (_returnToReflect && reachedEnd) ...[
+                              const SizedBox(height: 10),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: FsButton.ghost(
+                                  key: const ValueKey<String>(
+                                    'fs-return-to-reflect',
+                                  ),
+                                  label: 'Return to reflection',
+                                  onPressed: () =>
+                                      _navigateReading(view, toVerse: false),
+                                ),
+                              ),
+                            ],
                             if (reading.inJesus != null) ...<Widget>[
                               const SizedBox(height: 28),
                               _Section(
@@ -359,6 +535,8 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                             const SizedBox(height: 28),
                             _Section(
                               label: 'Reflect',
+                              headingKey: _reflectHeading,
+                              headingFocus: _reflectFocus,
                               child: Text(
                                 reading.reflect,
                                 style: FsText.scriptureSmall.copyWith(
@@ -372,6 +550,24 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                               child: Text(
                                 reading.act,
                                 style: FsText.body.copyWith(color: colors.text),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Visibility(
+                              visible: reachedEnd,
+                              maintainState: true,
+                              maintainAnimation: true,
+                              maintainSize: true,
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: FsButton.ghost(
+                                  key: const ValueKey<String>(
+                                    'fs-read-verse-again',
+                                  ),
+                                  label: 'Read verse again',
+                                  onPressed: () =>
+                                      _navigateReading(view, toVerse: true),
+                                ),
                               ),
                             ),
                             const SizedBox(height: 28),
@@ -397,10 +593,11 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                         child: _End(
                           done: done,
                           reachedEnd: reachedEnd,
-                          saveFailed: _saveFailed,
+                          saving: _saving.contains((view.store, view.date)),
+                          saveFailed: _saveFailure != null,
                           durable: view.durable,
-                          onAmen: () => _amen(view.date),
-                          onUndo: _undo,
+                          onAmen: () => _amen(view, session),
+                          onUndo: () => _undo(view, session),
                         ),
                       ),
                     ],
@@ -420,25 +617,43 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
 /// of each label. The app does not: the maintainer's decision of
 /// 2026-11-21.
 class _Section extends StatelessWidget {
-  const _Section({required this.label, required this.child, this.trailing});
+  const _Section({
+    required this.label,
+    required this.child,
+    this.trailing,
+    this.headingKey,
+    this.headingFocus,
+  });
 
   final String label;
   final Widget child;
 
   /// Set at the right of the label: the translation tab.
   final Widget? trailing;
+  final GlobalKey? headingKey;
+  final FocusNode? headingFocus;
 
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
-    final heading = Semantics(
+    Widget heading = Semantics(
+      key: headingKey,
+      container: headingKey != null,
       header: true,
+      label: label,
+      excludeSemantics: true,
       child: Text(
         label.toUpperCase(),
-        semanticsLabel: label,
         style: FsText.sectionLabel.copyWith(color: colors.highlight),
       ),
     );
+    if (headingKey != null && headingFocus != null) {
+      heading = Focus(
+        focusNode: headingFocus,
+        skipTraversal: true,
+        child: heading,
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -466,6 +681,7 @@ class _End extends StatelessWidget {
   const _End({
     required this.done,
     required this.reachedEnd,
+    required this.saving,
     required this.saveFailed,
     required this.durable,
     required this.onAmen,
@@ -474,6 +690,7 @@ class _End extends StatelessWidget {
 
   final bool done;
   final bool reachedEnd;
+  final bool saving;
   final bool saveFailed;
   final bool durable;
   final VoidCallback onAmen;
@@ -526,14 +743,14 @@ class _End extends StatelessWidget {
                   ? FsButton.ghost(
                       key: const ValueKey<String>('fs-amen'),
                       label: 'Amen. Undo',
-                      onPressed: onUndo,
+                      onPressed: saving ? null : onUndo,
                     )
                   : FsButton(
                       key: const ValueKey<String>('fs-amen'),
                       label: reachedEnd
                           ? 'Amen'
                           : 'Scroll to the bottom to say Amen',
-                      onPressed: reachedEnd ? onAmen : null,
+                      onPressed: reachedEnd && !saving ? onAmen : null,
                     ),
             ),
           ],
