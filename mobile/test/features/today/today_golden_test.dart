@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
+import 'package:forged_and_sent/src/features/today/presentation/your_two_card.dart';
 
 import '../../support/fs_test_support.dart';
 
@@ -71,6 +72,35 @@ void main() {
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/today_boxes_$name.png'),
       );
+    }, skip: skip);
+
+    testWidgets('Your two with one checked habit and one empty slot, $name', (
+      tester,
+    ) async {
+      await pumpApp(tester, themeMode: themeMode, clock: clock());
+      final add = find.byKey(const ValueKey('fs-add-habit-first'));
+      await tester.scrollUntilVisible(add, 150, scrollable: todayScrollable);
+      await tapVisible(tester, add);
+      final field = find.descendant(
+        of: find.byKey(const ValueKey('fs-habit-name')),
+        matching: find.byType(TextField),
+      );
+      await typeInto(tester, field, 'Read ten pages');
+      await tapVisible(tester, find.byKey(const ValueKey('fs-save-habit')));
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey('fs-habit-box-first')),
+      );
+      final card = find.byType(YourTwoCard);
+      await tester.ensureVisible(card);
+      await tester.pumpAndSettle();
+      final viewport = tester.getRect(todayScrollable);
+      final bounds = tester.getRect(card);
+      expect(bounds.top, greaterThanOrEqualTo(viewport.top));
+      expect(bounds.bottom, lessThanOrEqualTo(viewport.bottom));
+      expect(find.text('Done today'), findsOneWidget);
+      expect(find.byKey(const ValueKey('fs-add-habit-second')), findsOneWidget);
+      await expectLater(card, matchesGoldenFile('goldens/your_two_$name.png'));
     }, skip: skip);
 
     testWidgets('the reading as it opens, $name', (tester) async {
