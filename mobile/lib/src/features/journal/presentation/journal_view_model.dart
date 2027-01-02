@@ -534,12 +534,50 @@ class JournalActions {
           prompt: SelfCheck.prompt,
           knownChanges: knownChanges,
         );
-        return switch (await store.journal.apply(change)) {
-          JournalOutcome.applied ||
-          JournalOutcome.duplicate => SelfCheckSave.saved,
-          JournalOutcome.entryGone ||
-          JournalOutcome.changedElsewhere => SelfCheckSave.separate,
-        };
+        final outcome = await store.journal.apply(change);
+        if (outcome == JournalOutcome.applied) return SelfCheckSave.saved;
+        if (outcome != JournalOutcome.duplicate) return SelfCheckSave.separate;
+
+        // A duplicate confirms the event was stored, not that the entry
+        // still contains this draft. Verify it against a fresh direct read.
+        if (!_ref.mounted ||
+            !isCurrent() ||
+            !identical(store, _ref.read(localStoreProvider))) {
+          return SelfCheckSave.failed;
+        }
+        final generation = store.journal.generation(store.ownerId);
+        final history = await store.journal.changesFor(store.ownerId, entryId);
+        if (!_ref.mounted ||
+            !isCurrent() ||
+            !identical(store, _ref.read(localStoreProvider)) ||
+            generation != store.journal.generation(store.ownerId)) {
+          return SelfCheckSave.failed;
+        }
+        final current = await store.journal.entry(store.ownerId, entryId);
+        if (!_ref.mounted ||
+            !isCurrent() ||
+            !identical(store, _ref.read(localStoreProvider)) ||
+            generation != store.journal.generation(store.ownerId)) {
+          return SelfCheckSave.failed;
+        }
+        return current != null &&
+                current.id == entryId &&
+                current.ownerId == store.ownerId &&
+                current.source == JournalSource.watch &&
+                current.prompt == SelfCheck.prompt &&
+                current.day == at.day &&
+                current.createdAtUtc.millisecondsSinceEpoch ==
+                    at.utc.millisecondsSinceEpoch &&
+                current.utcOffset.inMinutes == at.offset.inMinutes &&
+                history.any(
+                  (saved) =>
+                      saved.id == changeId &&
+                      saved.kind == JournalChangeKind.save &&
+                      saved.revision == current.revision,
+                ) &&
+                current.text == text
+            ? SelfCheckSave.saved
+            : SelfCheckSave.separate;
       } catch (_) {
         return SelfCheckSave.failed;
       }

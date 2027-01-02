@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/local_store.dart';
 import '../../../core/clock.dart';
@@ -75,6 +76,7 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
   /// Eligibility stays with the draft. It does not date the entry.
   LocalDate? _draftSabbath;
   Object? _formToken;
+  Object? _viewToken;
   LocalStore? _store;
   bool _expired = false;
 
@@ -87,7 +89,7 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
   /// keeps these answers too.
   bool _toldOfAnother = false;
 
-  /// True once a save was stored after his Sabbath was over.
+  /// A save finished after his Sabbath or while this page was covered.
   bool _savedLate = false;
 
   /// He has begun: there is something in a box, or on its way to the store.
@@ -103,6 +105,7 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
   bool get _busy => _stay.busy;
   set _busy(bool value) => _stay.busy = value;
   bool _leaving = false;
+  Uri? _saveLocation;
 
   @override
   void didChangeDependencies() {
@@ -124,6 +127,21 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
   bool _isCurrent(LocalStore store) =>
       mounted && !_expired && identical(store, ref.read(localStoreProvider));
 
+  bool get _onScreen {
+    if (!mounted ||
+        !TickerMode.valuesOf(context).enabled ||
+        ModalRoute.isCurrentOf(context) != true)
+      return false;
+    final shell = ModalRoute.of(Navigator.of(context).context);
+    return (shell == null || shell.isCurrent) &&
+        !Navigator.of(context, rootNavigator: true).canPop();
+  }
+
+  Uri? get _currentLocation =>
+      GoRouter.maybeOf(context)?.routerDelegate.currentConfiguration.uri;
+
+  bool _onScreenAt(Uri? location) => _onScreen && _currentLocation == location;
+
   void _rememberDraftDay(LocalStore store, Object form, LocalDate? shownDay) {
     if (!_isCurrent(store) || !identical(_formToken, form) || _at != null)
       return;
@@ -139,9 +157,13 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
     }
   }
 
-  Future<void> _save() async {
-    final store = _store;
-    if (_busy || _savedLate || store == null || !_isCurrent(store)) return;
+  Future<void> _save(LocalStore store, Object form, Uri? location) async {
+    if (_busy ||
+        _savedLate ||
+        !_isCurrent(store) ||
+        !identical(_formToken, form) ||
+        !_onScreenAt(location))
+      return;
     final text = SelfCheck.entryText(<String>[
       for (final answer in _answers) answer.text,
     ]);
@@ -149,6 +171,7 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
       setState(() => _message = SelfCheckText.empty);
       return;
     }
+    _saveLocation = location;
     final now = JournalMoment.capture(ref.read(clockProvider).now());
     final sabbath =
         _draftSabbath ??
@@ -191,7 +214,9 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
       switch (result) {
         case SelfCheckSave.saved:
           final currentDay = LocalDate.of(ref.read(clockProvider).now());
-          if (currentDay == at.day && ref.read(sabbathOnProvider(currentDay))) {
+          if (currentDay == at.day &&
+              ref.read(sabbathOnProvider(currentDay)) &&
+              _onScreenAt(location)) {
             _leaving = true;
           } else {
             _savedLate = true;
@@ -218,14 +243,23 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
     }
   }
 
-  void _leave() {
-    if (!_busy) widget.onDone();
+  void _leave(LocalStore store, Object view, Uri? location) {
+    if (!mounted ||
+        _busy ||
+        !identical(_viewToken, view) ||
+        !identical(store, ref.read(localStoreProvider)) ||
+        !_onScreenAt(location))
+      return;
+    widget.onDone();
   }
 
   @override
   Widget build(BuildContext context) {
     _formToken = null;
     final store = ref.watch(localStoreProvider);
+    final view = _viewToken = Object();
+    final location = _currentLocation;
+    void leave() => _leave(store, view, location);
     _store ??= store;
     final durable = ref.watch(journalDurableProvider);
     if (!_expired && !identical(_store, store)) {
@@ -243,13 +277,22 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
       });
     }
     if (_expired)
-      return _plain('This self-check is no longer open.', durable: durable);
-    if (_leaving && TickerMode.valuesOf(context).enabled) {
+      return _plain(
+        'This self-check is no longer open.',
+        durable: durable,
+        onBack: leave,
+      );
+    if (_leaving) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!_isCurrent(store) ||
-            !_leaving ||
-            !TickerMode.valuesOf(context).enabled)
+        if (!_isCurrent(store) || !_leaving) return;
+        if (!_onScreenAt(_saveLocation)) {
+          setState(() {
+            _leaving = false;
+            _savedLate = true;
+            _busy = false;
+          });
           return;
+        }
         _leaving = false;
         widget.onDone();
       });
@@ -266,7 +309,7 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
           ? 'Loading your journal…'
           : saved.hasError
           ? 'Your journal could not be read.'
-          : saved.value == null
+          : saved.value?.entry == null
           ? 'This entry is no longer in your journal.'
           : durable
           ? SelfCheckText.saved
@@ -274,6 +317,7 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
       return _plain(
         status,
         durable: durable,
+        onBack: leave,
         onRetry: !saved.isLoading && saved.hasError
             ? () {
                 if (_isCurrent(store)) ref.invalidate(provider);
@@ -299,6 +343,7 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
         return _plain(
           instead,
           durable: durable,
+          onBack: leave,
           onRetry: sabbath && entries.hasError
               ? () {
                   if (_isCurrent(store)) ref.invalidate(journalEntriesProvider);
@@ -323,7 +368,7 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          FsPageBar(onBack: _leave, trailing: 'Sabbath'),
+          FsPageBar(onBack: leave, trailing: 'Sabbath'),
           const SizedBox(height: FsSpacing.block),
           const FsSectionHead(title: 'Be watchful'),
           const SizedBox(height: 10),
@@ -391,13 +436,13 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
           FsButton(
             key: const ValueKey<String>('fs-self-check-save'),
             label: _busy ? 'Saving…' : 'Save privately',
-            onPressed: _busy ? null : _save,
+            onPressed: _busy ? null : () => _save(store, form, location),
           ),
           const SizedBox(height: 10),
           FsButton.ghost(
             key: const ValueKey<String>('fs-self-check-close'),
             label: 'Close',
-            onPressed: _busy ? null : _leave,
+            onPressed: _busy ? null : leave,
           ),
         ],
       ),
@@ -410,6 +455,7 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
   Widget _plain(
     String message, {
     required bool durable,
+    required VoidCallback onBack,
     VoidCallback? onRetry,
   }) => ListView(
     padding: const EdgeInsets.fromLTRB(
@@ -419,7 +465,7 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
       FsSpacing.pageBottom,
     ),
     children: <Widget>[
-      FsPageBar(onBack: _leave, trailing: 'Sabbath'),
+      FsPageBar(onBack: onBack, trailing: 'Sabbath'),
       const SizedBox(height: FsSpacing.block),
       Semantics(
         container: true,

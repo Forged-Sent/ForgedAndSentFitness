@@ -2,21 +2,29 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show ProviderContainer, ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
+import 'package:forged_and_sent/src/app/shell_destinations.dart';
 import 'package:forged_and_sent/src/core/clock.dart';
 import 'package:forged_and_sent/src/core/event_id.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_theme.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
+import 'package:forged_and_sent/src/design/fs_page_bar.dart';
+import 'package:forged_and_sent/src/features/journal/data/journal_repository.dart';
 import 'package:forged_and_sent/src/features/journal/domain/journal_entry.dart';
 import 'package:forged_and_sent/src/features/journal/domain/self_check.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_page.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_view_model.dart'
-    show journalEntriesProvider, sabbathOnProvider;
+    show
+        journalActionsProvider,
+        journalEntriesProvider,
+        sabbathOnProvider,
+        SelfCheckSave;
 import 'package:forged_and_sent/src/features/journal/presentation/self_check_page.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
@@ -66,6 +74,56 @@ class _QueuedEntryJournal extends TestJournalRepository {
     gates.add(gate);
     await gate.future;
     return super.entry(ownerId, entryId);
+  }
+}
+
+class _DuplicateReads extends TestJournalRepository {
+  Completer<void>? verificationGate;
+  final verificationStarted = Completer<void>();
+  bool failVerification = false;
+
+  @override
+  Future<JournalEntry?> entry(String ownerId, String entryId) async {
+    final gate = verificationGate;
+    if (gate != null) {
+      if (!verificationStarted.isCompleted) verificationStarted.complete();
+      await gate.future;
+    }
+    if (failVerification) throw StateError('Unreadable entry');
+    return super.entry(ownerId, entryId);
+  }
+}
+
+class _LostAnswerRepository implements JournalRepository {
+  _LostAnswerRepository(this.delegate);
+  final JournalRepository delegate;
+  bool loseNextAnswer = true;
+  @override
+  bool get durable => delegate.durable;
+  @override
+  int generation(String ownerId) => delegate.generation(ownerId);
+  @override
+  Stream<int> watchGeneration(String ownerId) =>
+      delegate.watchGeneration(ownerId);
+  @override
+  Stream<List<JournalEntry>> watchEntries(String ownerId) =>
+      delegate.watchEntries(ownerId);
+  @override
+  Future<JournalEntry?> entry(String ownerId, String entryId) =>
+      delegate.entry(ownerId, entryId);
+  @override
+  Future<List<StoredJournalChange>> changesFor(
+    String ownerId,
+    String entryId,
+  ) => delegate.changesFor(ownerId, entryId);
+  @override
+  Future<JournalOutcome> apply(JournalChange change) async {
+    final result = await delegate.apply(change);
+    if (loseNextAnswer) {
+      loseNextAnswer = false;
+      throw StateError('Lost answer');
+    }
+    return result;
   }
 }
 
@@ -181,6 +239,365 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(SelfCheckPage), findsNothing);
     });
+
+    for (final action in ['Close', 'Back']) {
+      for (final cover in ['tab', 'nested', 'root', 'disposed']) {
+        testWidgets('retained $action is inert when self-check is $cover', (
+          tester,
+        ) async {
+          final app = await open(tester, _sunday);
+          await tapVisible(tester, _start);
+          await typeInto(tester, _box(0), 'Keep this unsaved answer.');
+          final leave = action == 'Close'
+              ? tester
+                    .widget<FsButton>(
+                      find.byKey(const ValueKey<String>('fs-self-check-close')),
+                    )
+                    .onPressed!
+              : tester.widget<FsPageBar>(find.byType(FsPageBar)).onBack;
+          if (cover == 'tab') {
+            await openTab(tester, 'Train');
+          } else if (cover == 'disposed') {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pumpAndSettle();
+          } else {
+            unawaited(
+              showDialog<void>(
+                context: tester.element(_box(0)),
+                useRootNavigator: cover == 'root',
+                builder: (_) =>
+                    const AlertDialog(content: Text('Keep covering route')),
+              ),
+            );
+            await tester.pumpAndSettle();
+          }
+          leave();
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(await app.savedJournal(tester), isEmpty);
+          if (cover == 'disposed') return;
+          if (cover == 'tab') {
+            await openTab(tester, 'Walk');
+          } else {
+            expect(find.text('Keep covering route'), findsOneWidget);
+            Navigator.of(
+              tester.element(find.text('Keep covering route')),
+            ).pop();
+            await tester.pumpAndSettle();
+          }
+          expect(
+            tester.widget<TextField>(_box(0)).controller!.text,
+            'Keep this unsaved answer.',
+          );
+          await tapVisible(tester, _save);
+          expect(
+            (await app.savedJournal(tester)).single.text,
+            contains('Keep this unsaved answer.'),
+          );
+        });
+      }
+    }
+
+    for (final action in ['Close', 'Back']) {
+      testWidgets('retained $action is inert before the tab switch frame', (
+        tester,
+      ) async {
+        final app = await open(tester, _sunday);
+        await tapVisible(tester, _start);
+        await typeInto(tester, _box(0), 'Keep this draft through navigation.');
+        final leave = action == 'Close'
+            ? tester
+                  .widget<FsButton>(
+                    find.byKey(const ValueKey<String>('fs-self-check-close')),
+                  )
+                  .onPressed!
+            : tester.widget<FsPageBar>(find.byType(FsPageBar)).onBack;
+        tester
+            .widget<StatefulNavigationShell>(
+              find.byType(StatefulNavigationShell),
+            )
+            .goBranch(ShellDestinations.all.indexOf(ShellDestinations.train));
+        leave();
+        await tester.pumpAndSettle();
+        await openTab(tester, 'Walk');
+        expect(
+          tester.widget<TextField>(_box(0)).controller!.text,
+          'Keep this draft through navigation.',
+        );
+        expect(await app.savedJournal(tester), isEmpty);
+      });
+    }
+
+    for (final action in ['Close', 'Back']) {
+      for (final root in [false, true]) {
+        testWidgets(
+          'retained $action is inert before ${root ? 'root' : 'nested'} cover layout',
+          (tester) async {
+            final app = await open(tester, _sunday);
+            await tapVisible(tester, _start);
+            await typeInto(
+              tester,
+              _box(0),
+              'Keep the answer during the cover.',
+            );
+            final leave = action == 'Close'
+                ? tester
+                      .widget<FsButton>(
+                        find.byKey(
+                          const ValueKey<String>('fs-self-check-close'),
+                        ),
+                      )
+                      .onPressed!
+                : tester.widget<FsPageBar>(find.byType(FsPageBar)).onBack;
+            unawaited(
+              showDialog<void>(
+                context: tester.element(_box(0)),
+                useRootNavigator: root,
+                builder: (_) =>
+                    const AlertDialog(content: Text('Immediate cover stays')),
+              ),
+            );
+            leave();
+            await tester.pumpAndSettle();
+            expect(find.text('Immediate cover stays'), findsOneWidget);
+            Navigator.of(
+              tester.element(find.text('Immediate cover stays')),
+            ).pop();
+            await tester.pumpAndSettle();
+            expect(
+              tester.widget<TextField>(_box(0)).controller!.text,
+              'Keep the answer during the cover.',
+            );
+            expect(await app.savedJournal(tester), isEmpty);
+          },
+        );
+      }
+    }
+
+    testWidgets('only the current expired page Back can leave', (tester) async {
+      final app = await open(tester, _sunday);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'Private old store.');
+      final oldBack = tester.widget<FsPageBar>(find.byType(FsPageBar)).onBack;
+      final oldClose = tester
+          .widget<FsButton>(
+            find.byKey(const ValueKey<String>('fs-self-check-close')),
+          )
+          .onPressed!;
+      final replacement = testStore();
+      expect(replacement.ownerId, app.ownerId);
+      final scope = tester.widget<ProviderScope>(find.byType(ProviderScope));
+      final container = ProviderScope.containerOf(tester.element(_box(0)));
+      container.updateOverrides([
+        localStoreProvider.overrideWithValue(replacement),
+        ...scope.overrides.skip(1),
+      ]);
+      oldBack();
+      oldClose();
+      await tester.pumpAndSettle();
+      expect(find.text('This self-check is no longer open.'), findsOneWidget);
+      oldBack();
+      oldClose();
+      await tester.pumpAndSettle();
+      expect(find.text('This self-check is no longer open.'), findsOneWidget);
+      tester.widget<FsPageBar>(find.byType(FsPageBar)).onBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(SelfCheckPage), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final action in ['Close', 'Back']) {
+      testWidgets('a double $action leaves the self-check once', (
+        tester,
+      ) async {
+        await open(tester, _sunday);
+        await tapVisible(tester, _start);
+        final leave = action == 'Close'
+            ? tester
+                  .widget<FsButton>(
+                    find.byKey(const ValueKey<String>('fs-self-check-close')),
+                  )
+                  .onPressed!
+            : tester.widget<FsPageBar>(find.byType(FsPageBar)).onBack;
+        leave();
+        leave();
+        await tester.pumpAndSettle();
+        expect(find.byType(SelfCheckPage), findsNothing);
+        expect(find.byType(JournalPage), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('only the current status page Back can leave', (tester) async {
+      final app = await open(tester, DateTime(2026, 11, 15, 23, 58));
+      await tapVisible(tester, _start);
+      final oldBack = tester.widget<FsPageBar>(find.byType(FsPageBar)).onBack;
+      final oldClose = tester
+          .widget<FsButton>(
+            find.byKey(const ValueKey<String>('fs-self-check-close')),
+          )
+          .onPressed!;
+      app.clock.time = DateTime(2026, 11, 16, 0, 4);
+      await backgroundAndResume(tester);
+      expect(find.text(SelfCheckText.notToday), findsOneWidget);
+      oldBack();
+      oldClose();
+      await tester.pumpAndSettle();
+      expect(find.text(SelfCheckText.notToday), findsOneWidget);
+      tester.widget<FsPageBar>(find.byType(FsPageBar)).onBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(SelfCheckPage), findsNothing);
+    });
+
+    testWidgets('a retained Save is inert immediately after switching tabs', (
+      tester,
+    ) async {
+      final app = await open(tester, _sunday);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'Not submitted on another tab.');
+      final save = tester.widget<FsButton>(_save).onPressed!;
+      tester
+          .widget<StatefulNavigationShell>(find.byType(StatefulNavigationShell))
+          .goBranch(ShellDestinations.all.indexOf(ShellDestinations.train));
+      save();
+      await tester.pumpAndSettle();
+      expect(await app.savedJournal(tester), isEmpty);
+      await openTab(tester, 'Walk');
+      expect(
+        tester.widget<TextField>(_box(0)).controller!.text,
+        'Not submitted on another tab.',
+      );
+      await tapVisible(tester, _save);
+      expect(await app.savedJournal(tester), hasLength(1));
+    });
+
+    for (final root in [false, true]) {
+      testWidgets(
+        'a retained Save is inert immediately after ${root ? 'root' : 'nested'} cover opens',
+        (tester) async {
+          final app = await open(tester, _sunday);
+          await tapVisible(tester, _start);
+          await typeInto(tester, _box(0), 'Wait until the cover closes.');
+          final save = tester.widget<FsButton>(_save).onPressed!;
+          unawaited(
+            showDialog<void>(
+              context: tester.element(_box(0)),
+              useRootNavigator: root,
+              builder: (_) =>
+                  const AlertDialog(content: Text('Immediate cover')),
+            ),
+          );
+          save();
+          await tester.pumpAndSettle();
+          expect(await app.savedJournal(tester), isEmpty);
+          expect(find.text('Immediate cover'), findsOneWidget);
+          Navigator.of(tester.element(find.text('Immediate cover'))).pop();
+          await tester.pumpAndSettle();
+          expect(
+            tester.widget<TextField>(_box(0)).controller!.text,
+            'Wait until the cover closes.',
+          );
+          await tapVisible(tester, _save);
+          expect(await app.savedJournal(tester), hasLength(1));
+        },
+      );
+    }
+
+    for (final cover in ['tab', 'nested', 'root']) {
+      testWidgets('retained Save cannot submit while covered by $cover', (
+        tester,
+      ) async {
+        final app = await open(tester, _sunday);
+        await tapVisible(tester, _start);
+        await typeInto(tester, _box(0), 'Private pending answer.');
+        final save = tester.widget<FsButton>(_save).onPressed!;
+        if (cover == 'tab') {
+          await openTab(tester, 'Train');
+        } else {
+          unawaited(
+            showDialog<void>(
+              context: tester.element(_box(0)),
+              useRootNavigator: cover == 'root',
+              builder: (_) => const AlertDialog(content: Text('Cover remains')),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+        save();
+        await tester.pumpAndSettle();
+        expect(await app.savedJournal(tester), isEmpty);
+        if (cover == 'tab') {
+          await openTab(tester, 'Walk');
+        } else {
+          expect(find.text('Cover remains'), findsOneWidget);
+          Navigator.of(tester.element(find.text('Cover remains'))).pop();
+          await tester.pumpAndSettle();
+        }
+        expect(
+          tester.widget<TextField>(_box(0)).controller!.text,
+          'Private pending answer.',
+        );
+        await tapVisible(tester, _save);
+        expect(
+          (await app.savedJournal(tester)).single.text,
+          contains('Private pending answer.'),
+        );
+      });
+    }
+
+    for (final deleted in [false, true]) {
+      testWidgets(
+        'a save already in flight keeps its covering root dialog (deleted: $deleted)',
+        (tester) async {
+          final journal = TestJournalRepository();
+          final app = await open(tester, _sunday, journal: journal);
+          await tapVisible(tester, _start);
+          await typeInto(tester, _box(0), 'A legitimate save.');
+          final gate = journal.gate = Completer<void>();
+          await tapVisible(tester, _save);
+          unawaited(
+            showDialog<void>(
+              context: tester.element(_box(0)),
+              useRootNavigator: true,
+              builder: (_) =>
+                  const AlertDialog(content: Text('Keep this cover')),
+            ),
+          );
+          await tester.pumpAndSettle();
+          journal.gate = null;
+          gate.complete();
+          await tester.pumpAndSettle();
+          expect(find.text('Keep this cover'), findsOneWidget);
+          expect(
+            (await app.savedJournal(tester)).single.text,
+            contains('A legitimate save.'),
+          );
+          if (deleted) {
+            final saved = (await app.savedJournal(tester)).single;
+            await journal.apply(
+              JournalChange.delete(
+                id: 'deleted-under-cover',
+                ownerId: app.ownerId,
+                entryId: saved.id,
+                at: _sunday,
+              ),
+            );
+            await tester.pumpAndSettle();
+          }
+          Navigator.of(tester.element(find.text('Keep this cover'))).pop();
+          await tester.pumpAndSettle();
+          expect(
+            find.text(
+              deleted
+                  ? 'This entry is no longer in your journal.'
+                  : SelfCheckText.saved,
+            ),
+            findsOneWidget,
+          );
+          expect(find.byType(SelfCheckPage), findsOneWidget);
+        },
+      );
+    }
 
     testWidgets('a tag filter leaves the saved Sabbath check accessible', (
       tester,
@@ -1191,6 +1608,275 @@ void main() {
       expect(entry.utcOffset, firstTap.timeZoneOffset);
       expect(journal.sent.last.id, journal.sent.first.id);
     });
+
+    testWidgets(
+      'duplicate retry preserves an entry edited after its lost answer',
+      (tester) async {
+        final journal = TestJournalRepository()..throwAfterStoring = true;
+        final app = await open(
+          tester,
+          DateTime(2026, 11, 15, 23, 58),
+          journal: journal,
+        );
+        await tapVisible(tester, _start);
+        await typeInto(tester, _box(0), 'My original answer.');
+        await tapVisible(tester, _save);
+        expect(tester.widget<Text>(_message).data, SelfCheckText.failed);
+        final original = (await app.savedJournal(tester)).single;
+        journal.throwAfterStoring = false;
+        await journal.apply(
+          JournalChange.save(
+            id: 'edit-other-tab',
+            ownerId: app.ownerId,
+            entryId: original.id,
+            text: 'Edited on another tab.',
+            source: JournalSource.watch,
+            at: DateTime(2026, 11, 16, 0, 1),
+            baseRevision: original.revision,
+            knownChanges: const {},
+          ),
+        );
+        app.clock.time = DateTime(2026, 11, 16, 0, 4);
+        await backgroundAndResume(tester);
+        await tapVisible(tester, _save);
+        expect(tester.widget<Text>(_message).data, contains('Save again'));
+        expect(
+          tester.widget<TextField>(_box(0)).controller!.text,
+          'My original answer.',
+        );
+        expect(
+          (await app.savedJournal(tester)).single.text,
+          'Edited on another tab.',
+        );
+        final separateAt = app.clock.time = DateTime(2026, 11, 16, 0, 7);
+        await tapVisible(tester, _save);
+        expect(tester.widget<Text>(_message).data, SelfCheckText.another);
+        expect(await app.savedJournal(tester), hasLength(1));
+        app.clock.time = DateTime(2026, 11, 16, 0, 8);
+        await tapVisible(tester, _save);
+        final entries = await app.savedJournal(tester);
+        expect(entries, hasLength(2));
+        final separate = entries.singleWhere(
+          (entry) => entry.id != original.id,
+        );
+        expect(separate.text, contains('My original answer.'));
+        expect(separate.createdAtUtc, separateAt.toUtc());
+        expect(
+          entries.singleWhere((entry) => entry.id == original.id).text,
+          'Edited on another tab.',
+        );
+      },
+    );
+
+    testWidgets(
+      'an unreadable duplicate preserves the draft and can be retried',
+      (tester) async {
+        final journal = _DuplicateReads()..throwAfterStoring = true;
+        final app = await open(tester, _sunday, journal: journal);
+        await tapVisible(tester, _start);
+        await typeInto(tester, _box(0), 'Keep this answer.');
+        await tapVisible(tester, _save);
+        final original = (await app.savedJournal(tester)).single;
+        journal.throwAfterStoring = false;
+        journal.failVerification = true;
+        await tapVisible(tester, _save);
+        expect(tester.widget<Text>(_message).data, SelfCheckText.failed);
+        expect(
+          tester.widget<TextField>(_box(0)).controller!.text,
+          'Keep this answer.',
+        );
+        expect((await app.savedJournal(tester)).single.id, original.id);
+        journal.failVerification = false;
+        await tapVisible(tester, _save);
+        final saved = (await app.savedJournal(tester)).single;
+        expect(saved.id, original.id);
+        expect(saved.revision, original.revision);
+        expect(saved.createdAtUtc, original.createdAtUtc);
+      },
+    );
+
+    testWidgets('an edit during duplicate verification is not accepted', (
+      tester,
+    ) async {
+      final journal = _DuplicateReads()..throwAfterStoring = true;
+      final app = await open(tester, _sunday, journal: journal);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'Draft to preserve.');
+      await tapVisible(tester, _save);
+      final original = (await app.savedJournal(tester)).single;
+      journal.throwAfterStoring = false;
+      final gate = journal.verificationGate = Completer<void>();
+      await tapVisible(tester, _save);
+      expect(journal.verificationStarted.isCompleted, isTrue);
+      await journal.apply(
+        JournalChange.save(
+          id: 'edit-during-verification',
+          ownerId: app.ownerId,
+          entryId: original.id,
+          text: 'Changed while reading.',
+          source: JournalSource.watch,
+          at: _sunday.add(const Duration(minutes: 1)),
+          baseRevision: original.revision,
+        ),
+      );
+      journal.verificationGate = null;
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(_message).data, SelfCheckText.failed);
+      expect(
+        tester.widget<TextField>(_box(0)).controller!.text,
+        'Draft to preserve.',
+      );
+      await tapVisible(tester, _save);
+      expect(tester.widget<Text>(_message).data, contains('Save again'));
+      expect(
+        (await app.savedJournal(tester)).single.text,
+        'Changed while reading.',
+      );
+    });
+
+    testWidgets('store replacement retires a held duplicate verification', (
+      tester,
+    ) async {
+      final journal = _DuplicateReads()..throwAfterStoring = true;
+      final app = await open(tester, _sunday, journal: journal);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'Only the first store.');
+      await tapVisible(tester, _save);
+      final original = (await app.savedJournal(tester)).single;
+      journal.throwAfterStoring = false;
+      final gate = journal.verificationGate = Completer<void>();
+      await tapVisible(tester, _save);
+      expect(journal.verificationStarted.isCompleted, isTrue);
+      final replacement = testStore();
+      expect(replacement.ownerId, app.ownerId);
+      final scope = tester.widget<ProviderScope>(find.byType(ProviderScope));
+      final container = ProviderScope.containerOf(tester.element(_save));
+      container.updateOverrides([
+        localStoreProvider.overrideWithValue(replacement),
+        ...scope.overrides.skip(1),
+      ]);
+      await tester.pumpAndSettle();
+      journal.verificationGate = null;
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Only the first store.', skipOffstage: false),
+        findsNothing,
+      );
+      expect(find.text('This self-check is no longer open.'), findsOneWidget);
+      expect(
+        await tester.runAsync(
+          () => replacement.journal.watchEntries(replacement.ownerId).first,
+        ),
+        isEmpty,
+      );
+      expect(
+        (await tester.runAsync(
+          () => journal.entry(app.ownerId, original.id),
+        ))?.text,
+        original.text,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'a restored text with a later revision is not the original duplicate',
+      (tester) async {
+        final journal = TestJournalRepository()..throwAfterStoring = true;
+        final app = await open(tester, _sunday, journal: journal);
+        await tapVisible(tester, _start);
+        await typeInto(tester, _box(0), 'Original draft.');
+        await tapVisible(tester, _save);
+        final original = (await app.savedJournal(tester)).single;
+        journal.throwAfterStoring = false;
+        for (final (id, text, revision) in [
+          ('outside-one', 'Other words.', original.revision),
+          ('outside-two', original.text, original.revision + 1),
+        ]) {
+          await journal.apply(
+            JournalChange.save(
+              id: id,
+              ownerId: app.ownerId,
+              entryId: original.id,
+              text: text,
+              source: JournalSource.watch,
+              at: _sunday.add(const Duration(minutes: 1)),
+              baseRevision: revision,
+            ),
+          );
+        }
+        await tapVisible(tester, _save);
+        expect(tester.widget<Text>(_message).data, contains('Save again'));
+        expect(
+          tester.widget<TextField>(_box(0)).controller!.text,
+          'Original draft.',
+        );
+        expect(
+          (await app.savedJournal(tester)).single.revision,
+          original.revision + 2,
+        );
+      },
+    );
+
+    test(
+      'a committed duplicate verifies against SQLite millisecond precision',
+      () async {
+        final directory = await Directory.systemTemp.createTemp(
+          'fs-self-check-duplicate-',
+        );
+        addTearDown(() => directory.delete(recursive: true));
+        final base = await openLocalStoreIn(directory, background: false);
+        final store = LocalStore(
+          ownerId: base.ownerId,
+          days: base.days,
+          journal: _LostAnswerRepository(base.journal),
+          settings: base.settings,
+          workouts: base.workouts,
+          close: base.close,
+        );
+        final providers = ProviderContainer(
+          overrides: [localStoreProvider.overrideWithValue(store)],
+        );
+        try {
+          final subscription = providers.listen(
+            journalEntriesProvider,
+            (_, _) {},
+          );
+          final actions = providers.read(journalActionsProvider);
+          final at = JournalMoment.capture(
+            DateTime(2026, 11, 15, 23, 58, 2, 123, 456),
+          );
+          Future<SelfCheckSave> save(Set<String> known) =>
+              actions.saveSelfCheck(
+                store: store,
+                isCurrent: () => true,
+                changeId: 'retry-change',
+                entryId: 'retry-entry',
+                text: SelfCheck.entryText(['A precise answer.', '', ''])!,
+                at: at,
+                sabbath: const LocalDate(2026, 11, 15),
+                knownChanges: known,
+                confirmedAnother: false,
+              );
+          expect(await save({}), SelfCheckSave.failed);
+          expect(await save({'retry-change'}), SelfCheckSave.saved);
+          final entry = (await store.journal.entry(
+            store.ownerId,
+            'retry-entry',
+          ))!;
+          expect(
+            entry.createdAtUtc.millisecondsSinceEpoch,
+            at.utc.millisecondsSinceEpoch,
+          );
+          expect(entry.revision, 1);
+          subscription.close();
+        } finally {
+          providers.dispose();
+          await store.close();
+        }
+      },
+    );
 
     testWidgets(
       'Save again after deleting a Sunday entry uses the Monday tap',
