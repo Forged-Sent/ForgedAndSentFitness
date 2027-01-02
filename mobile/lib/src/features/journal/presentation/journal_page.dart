@@ -94,6 +94,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
   Object? _openingAnniversary;
   String? _anniversaryMessage;
   final _unverifiedRows = <String, int>{};
+  final _rowRetries = <(String, int), Object>{};
   (LocalDate, _JournalView, JournalTag?)? _verificationView;
   final _statusKey = GlobalKey();
   Object? _resultMarker;
@@ -228,12 +229,21 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     return revision != null && entry.revision <= revision;
   }
 
+  void _markUnverified(JournalEntry entry) {
+    final pending = _unverifiedRows[entry.id];
+    if (pending == null || pending < entry.revision) {
+      _unverifiedRows[entry.id] = entry.revision;
+    }
+  }
+
   void _verifyRows(LocalStore store) {
     if (!_isCurrentStore(store) || _unverifiedRows.isEmpty) return;
     final entries = ref.read(journalEntriesProvider);
     if (entries.isLoading || entries.hasError) return;
     final generation = store.journal.generation(store.ownerId);
     for (final entry in entries.requireValue) {
+      // A direct retry is already checking this exact revision.
+      if (_rowRetries.containsKey((entry.id, entry.revision))) continue;
       if (entry.ownerId == store.ownerId && _needsVerification(entry)) {
         unawaited(_verifyRow(store, entry, generation));
       }
@@ -321,9 +331,15 @@ class _JournalPageState extends ConsumerState<JournalPage> {
               (current == null || !_sameVersion(current, shown.entry)))) {
         break;
       }
+      // The watch can still contain a deleted entry. Keep its old words
+      // and actions hidden while the second direct read is pending.
+      _rowRetries[(shown.entry.id, shown.entry.revision)] = request;
+      setState(() => _markUnverified(shown.entry));
     }
 
     if (!_isCurrentStore(store)) return;
+    final row = (shown.entry.id, shown.entry.revision);
+    if (identical(_rowRetries[row], request)) _rowRetries.remove(row);
     final isOpening = identical(_openingAnniversary, request);
     final canNavigate = isOpening && _canReadAnniversary(store, today);
     if (isOpening) setState(() => _openingAnniversary = null);
@@ -343,10 +359,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
         return;
       }
       setState(() {
-        final pending = _unverifiedRows[entry.id];
-        if (pending == null || pending < entry.revision) {
-          _unverifiedRows[entry.id] = entry.revision;
-        }
+        _markUnverified(entry);
         if (canNavigate) {
           _anniversaryMessage = differs
               ? _changedPrayerMessage
@@ -435,6 +448,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       _message = null;
       _resultMarker = null;
       _unverifiedRows.clear();
+      _rowRetries.clear();
       _verificationView = null;
       _cancelAnniversaryRead();
     }

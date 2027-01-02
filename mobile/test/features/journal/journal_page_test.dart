@@ -1796,7 +1796,9 @@ void main() {
         await openTab(tester, 'Walk');
         final watch = Completer<void>();
         final entry = Completer<void>();
+        final retry = Completer<void>();
         addTearDown(() {
+          if (!retry.isCompleted) retry.complete();
           if (!watch.isCompleted) watch.complete();
           if (!entry.isCompleted) entry.complete();
         });
@@ -1804,7 +1806,14 @@ void main() {
         journal.entryGate = entry.future;
         await tapVisible(tester, _readIt);
         await journal.apply(_changeAnniversary(store, delete: true));
+        journal.entryGate = retry.future;
         entry.complete();
+        await tester.pumpAndSettle();
+        expect(journal.entryReads, 2);
+        expect(find.text('Private old words.'), findsNothing);
+        expect(entryBox, findsNothing);
+        expect(find.byType(JournalEntryPage), findsNothing);
+        retry.complete();
         await tester.pumpAndSettle();
         expect(find.text('Private old words.'), findsNothing);
         expect(entryBox, findsNothing);
