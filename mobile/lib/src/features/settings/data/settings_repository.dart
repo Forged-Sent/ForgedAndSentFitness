@@ -1,9 +1,13 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show SimpleSelectStatement;
+
+import '../../../core/local_date.dart';
 import '../../../storage/app_database.dart';
 import '../domain/appearance.dart';
+import '../domain/devotional_reminder.dart';
 
-/// Device-only settings: two choices of his, and one thing the app remembers.
+/// Device-only settings.
 abstract interface class SettingsRepository {
   /// Whether what is set here is still there after the app is closed.
   bool get durable;
@@ -27,6 +31,28 @@ abstract interface class SettingsRepository {
 
   /// Remembers that he has been asked. It is never set back.
   Future<void> markRestAlertAsked();
+
+  /// The morning devotional's reminder (record
+  /// `2026-12-06-settings-reminders`, choice B). Off until he turns it on.
+  Stream<DevotionalReminder> watchDevotionalReminder();
+
+  /// The same, read once.
+  Future<DevotionalReminder> devotionalReminder();
+
+  /// Whether it is on and its time are stored together, in one step.
+  /// A changed setting clears its previous schedule and delivery history.
+  Future<void> setDevotionalReminder(DevotionalReminder reminder);
+
+  /// The days for which the phone was given a reminder as it is set now, each
+  /// with its moment.
+  Future<Map<LocalDate, DateTime>> remindersGiven();
+
+  Future<void> setRemindersGiven(Map<LocalDate, DateTime> given);
+
+  /// Recent dates whose reminders were observed as delivered.
+  Future<Set<LocalDate>> observedReminderDays();
+
+  Future<void> setObservedReminderDays(Set<LocalDate> days);
 }
 
 class DriftSettingsRepository implements SettingsRepository {
@@ -34,6 +60,9 @@ class DriftSettingsRepository implements SettingsRepository {
 
   static const String _showPreviewPoints = 'show_preview_points';
   static const String _restAlertAsked = 'rest_alert_asked';
+  static const String _devotionalReminder = 'devotional_reminder';
+  static const String _remindersGiven = 'devotional_reminders_given';
+  static const String _observedReminder = 'devotional_reminder_observed';
   static const String _appearance = 'appearance';
 
   final AppDatabase _db;
@@ -85,6 +114,96 @@ class DriftSettingsRepository implements SettingsRepository {
       .insertOnConflictUpdate(
         AppSettingsCompanion.insert(key: _restAlertAsked, value: 'true'),
       );
+
+  @override
+  Stream<DevotionalReminder> watchDevotionalReminder() => _reminderRow
+      .watchSingleOrNull()
+      .map((row) => DevotionalReminder.fromStored(row?.value));
+
+  @override
+  Future<DevotionalReminder> devotionalReminder() async =>
+      DevotionalReminder.fromStored(
+        (await _reminderRow.getSingleOrNull())?.value,
+      );
+
+  SimpleSelectStatement<$AppSettingsTable, AppSettingRow> get _reminderRow =>
+      _db.select(_db.appSettings)
+        ..where((t) => t.key.equals(_devotionalReminder));
+
+  @override
+  Future<void> setDevotionalReminder(DevotionalReminder reminder) =>
+      _db.transaction(() async {
+        if (await devotionalReminder() == reminder) return;
+        await _db
+            .into(_db.appSettings)
+            .insertOnConflictUpdate(
+              AppSettingsCompanion.insert(
+                key: _devotionalReminder,
+                value: reminder.stored,
+              ),
+            );
+        await (_db.delete(
+          _db.appSettings,
+        )..where((t) => t.key.isIn([_remindersGiven, _observedReminder]))).go();
+      });
+
+  @override
+  Future<Set<LocalDate>> observedReminderDays() async {
+    final row = await (_db.select(
+      _db.appSettings,
+    )..where((t) => t.key.equals(_observedReminder))).getSingleOrNull();
+    if (row == null || row.value.isEmpty) return <LocalDate>{};
+    try {
+      // The original format was a single ISO date in the same row.
+      return row.value.split(',').map(LocalDate.parse).toSet();
+    } on FormatException {
+      return <LocalDate>{};
+    }
+  }
+
+  @override
+  Future<void> setObservedReminderDays(Set<LocalDate> days) => _db
+      .into(_db.appSettings)
+      .insertOnConflictUpdate(
+        AppSettingsCompanion.insert(
+          key: _observedReminder,
+          value: days.join(','),
+        ),
+      );
+
+  @override
+  Future<Map<LocalDate, DateTime>> remindersGiven() async {
+    final row = await (_db.select(
+      _db.appSettings,
+    )..where((t) => t.key.equals(_remindersGiven))).getSingleOrNull();
+    if (row == null || row.value.isEmpty) return <LocalDate, DateTime>{};
+    try {
+      return <LocalDate, DateTime>{
+        for (final one in row.value.split(','))
+          LocalDate.parse(
+            one.split('=').first,
+          ): DateTime.fromMillisecondsSinceEpoch(
+            int.parse(one.split('=').last),
+            isUtc: true,
+          ),
+      };
+    } on FormatException {
+      return <LocalDate, DateTime>{};
+    }
+  }
+
+  @override
+  Future<void> setRemindersGiven(Map<LocalDate, DateTime> given) => _db
+      .into(_db.appSettings)
+      .insertOnConflictUpdate(
+        AppSettingsCompanion.insert(
+          key: _remindersGiven,
+          value: <String>[
+            for (final MapEntry(key: day, value: at) in given.entries)
+              '$day=${at.millisecondsSinceEpoch}',
+          ].join(','),
+        ),
+      );
 }
 
 /// Settings held in memory only: the web preview and widget tests.
@@ -100,6 +219,7 @@ class MemorySettingsRepository implements SettingsRepository {
   final StreamController<void> _changes = StreamController<void>.broadcast();
   bool _show;
   bool _asked;
+  DevotionalReminder _reminder = const DevotionalReminder();
   Appearance _appearance;
 
   @override
@@ -142,4 +262,44 @@ class MemorySettingsRepository implements SettingsRepository {
 
   @override
   Future<void> markRestAlertAsked() async => _asked = true;
+
+  @override
+  Stream<DevotionalReminder> watchDevotionalReminder() {
+    return Stream<DevotionalReminder>.multi((controller) {
+      controller.add(_reminder);
+      final changes = _changes.stream.listen((_) => controller.add(_reminder));
+      controller.onCancel = changes.cancel;
+    });
+  }
+
+  @override
+  Future<DevotionalReminder> devotionalReminder() async => _reminder;
+
+  @override
+  Future<void> setDevotionalReminder(DevotionalReminder reminder) async {
+    if (_reminder == reminder) return;
+    _reminder = reminder;
+    _observedDays = const <LocalDate>{};
+    _givenReminders = <LocalDate, DateTime>{};
+    _changes.add(null);
+  }
+
+  Set<LocalDate> _observedDays = const <LocalDate>{};
+
+  @override
+  Future<Set<LocalDate>> observedReminderDays() async => _observedDays;
+
+  @override
+  Future<void> setObservedReminderDays(Set<LocalDate> days) async {
+    _observedDays = Set<LocalDate>.unmodifiable(days);
+  }
+
+  Map<LocalDate, DateTime> _givenReminders = <LocalDate, DateTime>{};
+
+  @override
+  Future<Map<LocalDate, DateTime>> remindersGiven() async => _givenReminders;
+
+  @override
+  Future<void> setRemindersGiven(Map<LocalDate, DateTime> given) async =>
+      _givenReminders = given;
 }

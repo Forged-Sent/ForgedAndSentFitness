@@ -124,6 +124,23 @@ The first starts today's workout, adds two sets to the first lift, logs the seco
 
 It passed on 2026-11-22 on `FS_S1_Restart_API_36`, a Sunday, with the clock moved to Monday.
 
+## The reminder test
+
+`integration_test/devotional_reminder_test.dart` proves that the phone gives the morning devotional's reminder at its minute, that a tap opens the reading, and that turning it off leaves none. It takes about four minutes and needs a hand from outside the app.
+
+```sh
+flutter test integration_test/devotional_reminder_test.dart -d <device id>
+# Android emulator only. When it prints "allow notifications", set the timing first.
+# Omit this first command to exercise inexact delivery on a fresh emulator.
+adb shell appops set com.forgedandsent.forged_and_sent SCHEDULE_EXACT_ALARM allow
+# Grant notification permission last. This releases the waiting test.
+adb shell pm grant com.forgedandsent.forged_and_sent android.permission.POST_NOTIFICATIONS
+# when it prints "given ... after its minute": open the list and tap "Today's reading is ready"
+adb shell cmd statusbar expand-notifications
+```
+
+**Not run yet** on any device.
+
 ## The reorder restart test
 
 Two files prove that a new order of a workout's exercises survives the app being killed (record `2026-12-05-reorder-exercises`, choice A). They are run like the workout restart test, with the same clock, and start with the app not installed. The second also runs at 3.12 times the text size: set the phone's text size before the first.

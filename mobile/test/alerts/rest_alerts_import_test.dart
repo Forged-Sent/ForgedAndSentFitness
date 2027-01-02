@@ -7,11 +7,16 @@ import 'package:flutter_test/flutter_test.dart';
 /// never import it.
 ///
 /// The rest timer's alert uses `flutter_local_notifications`, and
-/// `timezone` for the type of date that package takes. One file may
-/// import them: the adapter. One file may import the adapter: the one
-/// that picks it on a phone, which the web build leaves out.
+/// `timezone` for the type of date that package takes. The morning
+/// devotional's reminder uses them too. Three files may import them: the
+/// two adapters and the set-up they share. One file may import those: the
+/// one that picks them on a phone, which the web build leaves out.
 void main() {
-  const adapter = 'lib/src/alerts/local_notification_rest_alerts.dart';
+  const adapters = <String>{
+    'lib/src/alerts/local_notification_devotional_reminders.dart',
+    'lib/src/alerts/local_notification_rest_alerts.dart',
+    'lib/src/alerts/phone_notifications.dart',
+  };
   const picker = 'lib/src/alerts/open_rest_alerts_native.dart';
 
   final packageImport = RegExp(
@@ -26,15 +31,15 @@ void main() {
       .where((file) => file.path.endsWith('.dart'))
       .toList();
 
-  test('only the adapter imports the notification package', () {
+  test('only the adapters import the notification package', () {
     final all = sources();
-    expect(all.map(path), contains(adapter));
+    expect(all.map(path), containsAll(adapters));
 
     final importers = <String>[
       for (final file in all)
         if (packageImport.hasMatch(file.readAsStringSync())) path(file),
     ];
-    expect(importers, <String>[adapter]);
+    expect(importers.toSet(), adapters);
   });
 
   test('the adapter is reached only through the file that picks it on a '
@@ -45,6 +50,14 @@ void main() {
     ];
 
     expect(naming('local_notification_rest_alerts.dart'), <String>[picker]);
+    expect(naming('local_notification_devotional_reminders.dart'), <String>[
+      picker,
+    ]);
+    expect(
+      naming('phone_notifications.dart').toSet(),
+      <String>{...adapters, picker}
+        ..remove('lib/src/alerts/phone_notifications.dart'),
+    );
     expect(naming('open_rest_alerts_native.dart'), <String>[
       'lib/src/alerts/open_rest_alerts.dart',
     ]);

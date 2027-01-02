@@ -2,12 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import 'phone_notifications.dart';
 import 'rest_alerts.dart';
 
 /// [RestAlerts] on Android and iOS: a local notification the phone is
 /// asked to show at a set moment, through `flutter_local_notifications`.
 ///
-/// The only file in the app that imports that package (a test holds this).
+/// Only the files of this folder that a test names import that package.
 ///
 /// **On time or late.** On Android the phone is asked with an alarm. An
 /// alarm is on time only when the app may set exact alarms. Android 11 and
@@ -40,8 +41,8 @@ import 'rest_alerts.dart';
 /// that iOS gives at the same moment could therefore be heard twice.
 /// None of the iOS side has been run.
 class LocalNotificationRestAlerts implements RestAlerts {
-  LocalNotificationRestAlerts({FlutterLocalNotificationsPlugin? plugin})
-    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  LocalNotificationRestAlerts({PhoneNotifications? phone})
+    : _phone = phone ?? PhoneNotifications();
 
   /// Everything an alert says. It names no exercise, weight or number.
   static const String alertText = 'Rest is over';
@@ -57,8 +58,11 @@ class LocalNotificationRestAlerts implements RestAlerts {
   /// stored end follows it. Never shown.
   static const String marker = 'fs-rest-alert';
 
-  final FlutterLocalNotificationsPlugin _plugin;
-  Future<void>? _ready;
+  final PhoneNotifications _phone;
+
+  FlutterLocalNotificationsPlugin get _plugin => _phone.plugin;
+
+  AndroidFlutterLocalNotificationsPlugin? get _android => _phone.android;
 
   /// The stored end as the alert carries it: a whole number, the
   /// microseconds since 1970 in UTC. Nothing else is ever put in a tag.
@@ -109,36 +113,7 @@ class LocalNotificationRestAlerts implements RestAlerts {
         ),
       );
 
-  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
-      .resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin
-      >();
-
-  IOSFlutterLocalNotificationsPlugin? get _ios => _plugin
-      .resolvePlatformSpecificImplementation<
-        IOSFlutterLocalNotificationsPlugin
-      >();
-
-  /// Sets the plugin up, once. This asks him nothing: on iOS the plugin
-  /// would otherwise prompt for permission here, at app launch.
-  Future<void> _setUp() {
-    final ready = _ready ??= _plugin
-        .initialize(
-          settings: const InitializationSettings(
-            android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-            iOS: DarwinInitializationSettings(
-              requestAlertPermission: false,
-              requestBadgePermission: false,
-              requestSoundPermission: false,
-              defaultPresentBadge: false,
-            ),
-          ),
-        )
-        .then<void>((_) {});
-    // A set-up that failed is tried again by the next call.
-    ready.then<void>((_) {}, onError: (Object _) => _ready = null);
-    return ready;
-  }
+  Future<void> _setUp() => _phone.setUp();
 
   @override
   bool get supported =>
@@ -147,26 +122,10 @@ class LocalNotificationRestAlerts implements RestAlerts {
           defaultTargetPlatform == TargetPlatform.iOS);
 
   @override
-  Future<bool> allowed() async {
-    await _setUp();
-    final android = _android;
-    if (android != null)
-      return await android.areNotificationsEnabled() ?? false;
-    final options = await _ios?.checkPermissions();
-    return options?.isEnabled ?? false;
-  }
+  Future<bool> allowed() => _phone.allowed();
 
   @override
-  Future<bool> ask() async {
-    await _setUp();
-    final android = _android;
-    if (android != null) {
-      // Android 13 and later show the system prompt; earlier versions have
-      // none and answer how the phone's settings stand.
-      return await android.requestNotificationsPermission() ?? false;
-    }
-    return await _ios?.requestPermissions(alert: true, sound: true) ?? false;
-  }
+  Future<bool> ask() => _phone.ask();
 
   @override
   Future<bool> onTime() async {

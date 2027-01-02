@@ -11,8 +11,10 @@ import '../../../design/fs_section_head.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../devotional/domain/devotional.dart';
+import '../application/devotional_reminder_keeper.dart';
 import '../application/preview_points_provider.dart';
 import 'appearance_card.dart';
+import 'devotional_reminder_section.dart';
 
 /// What Settings says when a change to a setting could not be saved. The
 /// reading says the same when Amen could not be saved.
@@ -67,6 +69,12 @@ class SettingsPage extends ConsumerWidget {
               const AppearanceCard(),
               const SizedBox(height: FsSpacing.block),
               _PreviewPointsCard(key: ObjectKey(store), store: store),
+              if (ref
+                  .watch(devotionalReminderKeeperProvider)
+                  .supported) ...<Widget>[
+                const SizedBox(height: FsSpacing.block),
+                DevotionalReminderSection(key: _ReminderStoreKey(store)),
+              ],
               const SizedBox(height: FsSpacing.block),
               FsCard(
                 child: Column(
@@ -120,6 +128,10 @@ class SettingsPage extends ConsumerWidget {
       ],
     );
   }
+}
+
+class _ReminderStoreKey extends ObjectKey {
+  const _ReminderStoreKey(LocalStore store) : super(store);
 }
 
 class _PreviewPointsCard extends ConsumerStatefulWidget {
