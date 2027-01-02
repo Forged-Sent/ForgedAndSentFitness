@@ -331,7 +331,7 @@ void main() {
           await tester.tap(heroButton(FsHeroActionKind.journal));
           await tester.pumpAndSettle();
           await typeInto(tester, entryBox, 'Pen: $_marker');
-          await tapVisible(tester, entrySave);
+          await saveNewEntry(tester);
           await tester.tap(
             find.byKey(ValueKey<String>('fs-journal-entry-$id')),
           );
