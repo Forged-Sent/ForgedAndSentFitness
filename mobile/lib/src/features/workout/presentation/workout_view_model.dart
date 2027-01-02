@@ -1248,8 +1248,10 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   }) {
     final changeIds = <String, String>{};
     return (text) async {
-      if (!identical(ref.read(localStoreProvider), store)) return false;
       try {
+        if (!ref.mounted || !identical(ref.read(localStoreProvider), store)) {
+          return false;
+        }
         return await store.workouts.saveLiftNote(
           store.ownerId,
           sessionId: sessionId,
@@ -1262,7 +1264,9 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
           expectedChangeId: expectedChangeId,
           text: text,
         );
-      } on LiftNoteStoreFailure {
+      } on Object {
+        // Keep the draft retryable. Even an unexpected error can include
+        // the private words and must not escape to diagnostics.
         return false;
       }
     };

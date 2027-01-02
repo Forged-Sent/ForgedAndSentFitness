@@ -1,5 +1,34 @@
 part of 'workout_page.dart';
 
+/// The editor lives on the root navigator. Its owner is the workout page,
+/// even if the list recycles the row while the keyboard is open.
+class _LiftNoteOpening {
+  _LiftNoteOpening(this.exercise);
+
+  final SessionExercise exercise;
+  ModalRoute<void>? route;
+  bool retired = false;
+
+  bool hasLiftIn(WorkoutSession? session) =>
+      session != null &&
+      !session.finished &&
+      session.exercises.any(
+        (row) => row.id == exercise.id && row.movementId == exercise.movementId,
+      );
+
+  void retire() {
+    retired = true;
+    final closing = route;
+    if (closing == null) return;
+    route = null;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (closing.isActive) closing.navigator?.removeRoute(closing);
+      })
+      ..ensureVisualUpdate();
+  }
+}
+
 class _LiftNoteEditor extends ConsumerStatefulWidget {
   const _LiftNoteEditor({
     required this.store,

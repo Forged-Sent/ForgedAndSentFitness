@@ -559,6 +559,60 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
   ModalRoute<dynamic>? _liftPickerRoute;
   bool _pickingLift = false;
+  _LiftNoteOpening? _noteEditor;
+
+  Future<void> _editNote(
+    WorkoutSession session,
+    SessionExercise exercise,
+    LiftNote? revision,
+  ) async {
+    if (_noteEditor != null || !_ownsStore || !_onScreen) return;
+    final store = widget.store;
+    final page = ModalRoute.of(context);
+    final opening = _LiftNoteOpening(exercise);
+    bool current() =>
+        !opening.retired &&
+        page?.isCurrent == true &&
+        _ownsStore &&
+        _onScreen &&
+        _shown == session.id &&
+        opening.hasLiftIn(_orderSession) &&
+        !_boxesClosed(session) &&
+        !_swapPending(exercise);
+    if (!current()) return;
+    // Outside the builder so a rebuilt dialog keeps its change IDs.
+    final save = _model.liftNoteSaver(
+      store,
+      session.id,
+      exercise,
+      expectedChangeId: revision?.changeId,
+    );
+    _noteEditor = opening;
+    try {
+      await showFsDialog<void>(
+        context,
+        builder: (dialog) {
+          opening.route = ModalRoute.of<void>(dialog);
+          // The root navigator can rebuild this before the nested page
+          // finishes disposing. Never read the page's ref from here.
+          if (opening.retired || !mounted || page?.isCurrent != true) {
+            opening.retire();
+            return const SizedBox.shrink();
+          }
+          return _LiftNoteEditor(
+            store: store,
+            movementName: exercise.name,
+            initialText: revision?.sessionId == session.id
+                ? revision!.body.value
+                : '',
+            onSave: (text) => current() ? save(text) : Future.value(false),
+          );
+        },
+      );
+    } finally {
+      _noteEditor = null;
+    }
+  }
 
   /// False while the page's tab is offstage. Unlike [_onScreen], a route
   /// over the page, such as the picker itself, does not change it.
@@ -907,6 +961,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// The workout the page showed is gone, and everything the page knew of it
   /// goes with it: another takes its place with nothing of it to say.
   void _releaseSession() {
+    _noteEditor?.retire();
     _retireLiftPicker();
     _shown = null;
     _drawn = null;
@@ -1100,6 +1155,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
   @override
   void dispose() {
+    _noteEditor?.retire();
     _retireLiftPicker();
     // What this page said did not save is forgotten as he leaves it. What
     // failed in the moment he left, or while the line that says so was out
@@ -1955,6 +2011,9 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       _retireLiftPicker();
     }
     _onScreen = _branchActive && (ModalRoute.isCurrentOf(context) ?? true);
+    if (!_onScreen || _noteEditor?.hasLiftIn(view?.session) == false) {
+      _noteEditor?.retire();
+    }
     if (!_onScreen || (view == null && _target?.failure != null)) {
       _cancelReveal();
     }
@@ -2350,6 +2409,8 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
                 removing: _writes.removing.value,
                 sessionId: session.id,
                 sessionStartedAtUtc: session.startedAtUtc,
+                onEditNote: (revision) =>
+                    _editNote(session, session.exercises[i], revision),
                 unsaved: _unsaved,
                 onRemove: _removeSet,
                 onSwap: _offersSwap(session, session.exercises[i], library)

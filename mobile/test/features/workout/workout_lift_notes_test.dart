@@ -86,6 +86,7 @@ class _RefusingNotes extends TestWorkoutRepository {
   _RefusingNotes(super.days);
 
   bool refuse = true;
+  bool unexpectedFailure = false;
   Completer<void>? saveGate;
   bool startedSaving = false;
 
@@ -101,6 +102,7 @@ class _RefusingNotes extends TestWorkoutRepository {
   }) async {
     startedSaving = true;
     await saveGate?.future;
+    if (unexpectedFailure) throw StateError('private save details');
     if (refuse) throw const LiftNoteStoreFailure();
     return super.saveLiftNote(
       ownerId,
@@ -118,9 +120,11 @@ class _FailingOrderNotes extends TestWorkoutRepository {
   _FailingOrderNotes(super.days);
 
   bool failOrderReads = true;
+  int orderReads = 0;
 
   @override
   Future<int?> readLiftNoteOrder(String ownerId, String sessionId) async {
+    orderReads++;
     if (failOrderReads) throw const LiftNoteStoreFailure();
     return super.readLiftNoteOrder(ownerId, sessionId);
   }
@@ -191,7 +195,216 @@ Future<void> _replaceStore(WidgetTester tester, LocalStore store) async {
   await tester.pumpAndSettle();
 }
 
+Future<LocalStore> _openExistingNote(WidgetTester tester) async {
+  final store = testStore();
+  await tester.runAsync(() async {
+    await store.workouts.storeOtherWorkout(
+      _otherSession('first', liftingEvening, store.ownerId),
+    );
+    expect(
+      await _save(store.workouts, _reminder, owner: store.ownerId),
+      isTrue,
+    );
+  });
+  await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+  await openTodaysWorkout(tester);
+  await showOnWorkoutPage(tester, _noteButton(0));
+  return store;
+}
+
+LocalStore _failedNoteStore() {
+  final days = TestDayRepository();
+  final base = testStore(days: days);
+  return LocalStore(
+    ownerId: base.ownerId,
+    days: days,
+    journal: base.journal,
+    settings: base.settings,
+    workouts: _FailingOrderNotes(days),
+    close: base.close,
+  );
+}
+
 void main() {
+  for (final updated in ['', 'Updated reminder']) {
+    testWidgets('retired note action cannot reopen stale words after a '
+        '${updated.isEmpty ? 'clear' : 'replacement'} on the same row', (
+      tester,
+    ) async {
+      final store = await _openExistingNote(tester);
+      final stale = tester.widget<FsButton>(_noteButton(0)).onPressed!;
+      expect(
+        await tester.runAsync(
+          () => _save(
+            store.workouts,
+            updated,
+            owner: store.ownerId,
+            change: 'changed',
+            expected: 'note-one',
+          ),
+        ),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      expect(_noteButton(0), findsOneWidget);
+      stale();
+      await tester.pumpAndSettle();
+      expect(find.byKey(_fieldKey, skipOffstage: false), findsNothing);
+      await _openEditor(tester, 0);
+      expect(tester.widget<TextField>(_field).controller!.text, updated);
+    });
+  }
+
+  for (final event in ['page removal', 'finish', 'discard']) {
+    testWidgets('the note editor retires on $event without a stale save', (
+      tester,
+    ) async {
+      final store = await _openExistingNote(tester);
+      final nested = Navigator.of(tester.element(_noteButton(0)));
+      await _openEditor(tester, 0);
+      await tester.enterText(_field, 'Do not store this draft');
+      await tester.pumpAndSettle();
+      final save = tester.widget<FsButton>(find.byKey(_saveKey)).onPressed!;
+      switch (event) {
+        case 'page removal':
+          nested.pop();
+        case 'finish':
+          await tester.runAsync(
+            () => store.workouts.finishSession(
+              'first',
+              liftingEvening.add(const Duration(minutes: 20)),
+            ),
+          );
+        case 'discard':
+          await tester.runAsync(() async {
+            expect(
+              await store.workouts.discardSession(
+                'first',
+                seen: await store.workouts.seen(
+                  store.ownerId,
+                  LocalDate.of(liftingEvening),
+                ),
+              ),
+              DiscardOutcome.discarded,
+            );
+          });
+      }
+      await tester.pumpAndSettle();
+      save();
+      await tester.pumpAndSettle();
+      expect(find.byKey(_fieldKey, skipOffstage: false), findsNothing);
+      final saved = await tester.runAsync(
+        () => store.workouts.watchLiftNote(store.ownerId, _movement).first,
+      );
+      expect(saved?.body.value, _reminder);
+    });
+  }
+
+  testWidgets('a retained note retry cannot reload a covered, newer, '
+      'recovered or disposed row', (tester) async {
+    final store = _failedNoteStore();
+    final workouts = store.workouts as _FailingOrderNotes;
+    await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+    await openTodaysWorkout(tester);
+    await startWorkout(tester);
+    final retry = find.widgetWithText(FsButton, 'RETRY NOTE').first;
+    await showOnWorkoutPage(tester, retry);
+    final stale = tester.widget<FsButton>(retry).onPressed!;
+    final reads = workouts.orderReads;
+    final cover = _coverEditor(tester);
+    await tester.pumpAndSettle();
+    stale();
+    await tester.pumpAndSettle();
+    expect(workouts.orderReads, reads);
+    await tester.tap(find.text('CLOSE COVER'));
+    await tester.pumpAndSettle();
+    await cover;
+    await tapVisible(tester, retry);
+    await tester.pumpAndSettle();
+    expect(workouts.orderReads, reads + 1);
+    stale();
+    await tester.pumpAndSettle();
+    expect(workouts.orderReads, reads + 1);
+    workouts.failOrderReads = false;
+    final second = tester.widget<FsButton>(retry).onPressed!;
+    await tapVisible(tester, retry);
+    await tester.pumpAndSettle();
+    expect(_noteButton(0), findsOneWidget);
+    second();
+    await tester.pumpAndSettle();
+    expect(workouts.orderReads, reads + 2);
+    await systemBack(tester);
+    expect(second, returnsNormally);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a retained note retry cannot reload a replacement store '
+      'with the same owner and workout', (tester) async {
+    final original = _failedNoteStore();
+    final replacement = _failedNoteStore();
+    final next = replacement.workouts as _FailingOrderNotes;
+    await tester.runAsync(() async {
+      for (final store in [original, replacement]) {
+        await store.workouts.storeOtherWorkout(
+          _otherSession('first', liftingEvening, store.ownerId),
+        );
+      }
+    });
+    await pumpApp(tester, store: original, clock: TestClock(liftingEvening));
+    await openTodaysWorkout(tester);
+    final retry = find.widgetWithText(FsButton, 'RETRY NOTE').first;
+    await showOnWorkoutPage(tester, retry);
+    final retired = tester.widget<FsButton>(retry).onPressed!;
+    await _replaceStore(tester, replacement);
+    await showOnWorkoutPage(tester, retry);
+    final reads = next.orderReads;
+    expect(reads, greaterThan(0));
+    next.failOrderReads = false;
+    retired();
+    await tester.pumpAndSettle();
+    expect(next.orderReads, reads);
+    await tapVisible(tester, retry);
+    await tester.pumpAndSettle();
+    expect(_noteButton(0), findsOneWidget);
+  });
+
+  testWidgets('an unexpected note save failure keeps an editable draft', (
+    tester,
+  ) async {
+    final days = TestDayRepository();
+    final workouts = _RefusingNotes(days)
+      ..refuse = false
+      ..unexpectedFailure = true;
+    final base = testStore(days: days);
+    await pumpApp(
+      tester,
+      store: LocalStore(
+        ownerId: base.ownerId,
+        days: days,
+        journal: base.journal,
+        settings: base.settings,
+        workouts: workouts,
+        close: base.close,
+      ),
+      clock: TestClock(liftingEvening),
+    );
+    await openTodaysWorkout(tester);
+    await startWorkout(tester);
+    await _openEditor(tester, 0);
+    await tester.enterText(_field, _reminder);
+    await tapVisible(tester, find.byKey(_saveKey));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.widget<TextField>(_field).controller!.text, _reminder);
+    expect(find.textContaining('Could not confirm the note'), findsOneWidget);
+    expect(find.textContaining('private save details'), findsNothing);
+    workouts.unexpectedFailure = false;
+    await tapVisible(tester, find.byKey(_saveKey));
+    await tester.pumpAndSettle();
+    expect(_field, findsNothing);
+  });
+
   for (final switchTab in [true, false]) {
     testWidgets('a retained lift-note opener only works on the visible '
         'workout (switch tab: $switchTab)', (tester) async {
@@ -990,8 +1203,8 @@ void main() {
     });
   }
 
-  testWidgets('an older session stays without its editor after a newer note '
-      'is cleared, and its retained opener cannot write', (tester) async {
+  testWidgets('after a newer note is cleared, an existing draft cannot write '
+      'and an old action cannot reopen the editor', (tester) async {
     final store = testStore();
     await tester.runAsync(
       () => store.workouts.storeOtherWorkout(
@@ -1003,6 +1216,8 @@ void main() {
     await showOnWorkoutPage(tester, _noteButton(0));
     expect(_noteButton(0), findsOneWidget);
     final staleOpen = tester.widget<FsButton>(_noteButton(0)).onPressed!;
+    await _openEditor(tester, 0);
+    await tester.enterText(_field, 'Stale draft');
 
     await tester.runAsync(() async {
       await store.workouts.storeOtherWorkout(
@@ -1042,9 +1257,6 @@ void main() {
     expect(_noteButton(0), findsNothing);
     expect(find.text(_reminder), findsNothing);
 
-    staleOpen();
-    await tester.pumpAndSettle();
-    await tester.enterText(_field, 'Stale draft');
     await tapVisible(tester, find.byKey(_saveKey));
     await tester.pumpAndSettle();
     expect(
@@ -1064,6 +1276,9 @@ void main() {
     await tapVisible(tester, find.text('CANCEL'));
     await tester.pumpAndSettle();
     expect(_noteButton(0), findsNothing);
+    staleOpen();
+    await tester.pumpAndSettle();
+    expect(find.byKey(_fieldKey, skipOffstage: false), findsNothing);
   });
 
   testWidgets('the current workout can clear its note and add one again', (

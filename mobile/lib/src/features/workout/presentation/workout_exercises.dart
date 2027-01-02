@@ -226,6 +226,7 @@ class _LiveExercise extends ConsumerWidget {
     required this.model,
     required this.sessionId,
     required this.sessionStartedAtUtc,
+    required this.onEditNote,
     required this.track,
   });
 
@@ -276,6 +277,8 @@ class _LiveExercise extends ConsumerWidget {
 
   final DateTime sessionStartedAtUtc;
 
+  final ValueChanged<LiftNote?> onEditNote;
+
   /// Follows one write, named by what it changes.
   final void Function(String change, Future<bool> Function() start) track;
 
@@ -287,39 +290,6 @@ class _LiveExercise extends ConsumerWidget {
       exercise.canRemove(set) &&
       !removing.contains(set.id) &&
       !_unsavedIn(unsaved, set);
-
-  Future<void> _openLiftNote(
-    BuildContext context,
-    WidgetRef ref,
-    LocalStore renderedStore,
-    String initialText,
-    String? expectedChangeId,
-  ) async {
-    if (!context.mounted ||
-        !TickerMode.valuesOf(context).enabled ||
-        ModalRoute.of(context)?.isCurrent == false ||
-        ModalRoute.of(Navigator.of(context).context)?.isCurrent == false) {
-      return;
-    }
-    final store = ref.read(localStoreProvider);
-    if (!identical(store, renderedStore)) return;
-    // Made outside the builder, so a rebuilt dialog keeps its change IDs.
-    final onSave = model.liftNoteSaver(
-      store,
-      sessionId,
-      exercise,
-      expectedChangeId: expectedChangeId,
-    );
-    await showFsDialog<void>(
-      context,
-      builder: (_) => _LiftNoteEditor(
-        store: store,
-        movementName: exercise.name,
-        initialText: initialText,
-        onSave: onSave,
-      ),
-    );
-  }
 
   GlobalKey? _setMarker(String id) {
     if (failedSetTarget?.id == id) return failedSetTarget?.label;
@@ -342,6 +312,34 @@ class _LiveExercise extends ConsumerWidget {
     final note = ref.watch(noteProvider);
     final orderProvider = workoutLiftNoteOrderProvider(sessionId);
     final storedOrder = ref.watch(orderProvider);
+    // The keyed row can survive a swap, a cleared note or another failed
+    // load. A retained action belongs only to the reads that drew it.
+    bool currentNoteAction() {
+      if (!context.mounted ||
+          !identical(context.widget, this) ||
+          closed ||
+          !TickerMode.valuesOf(context).enabled ||
+          ModalRoute.isCurrentOf(context) != true ||
+          ModalRoute.isCurrentOf(Navigator.of(context).context) == false ||
+          !identical(noteStore, ref.read(localStoreProvider)) ||
+          !identical(note, ref.read(noteProvider)) ||
+          !identical(storedOrder, ref.read(orderProvider))) {
+        return false;
+      }
+      final session = ref
+          .read(workoutViewModelProvider(model.key))
+          .value
+          ?.session;
+      return session != null &&
+          !session.finished &&
+          session.id == sessionId &&
+          session.ownerId == noteStore.ownerId &&
+          session.startedAtUtc == sessionStartedAtUtc &&
+          index < session.exercises.length &&
+          session.exercises[index].id == exercise.id &&
+          session.exercises[index].movementId == exercise.movementId;
+    }
+
     // The stored order is never before the start, so until it is read the
     // start can only hide a note, never show one this workout may not have.
     final noteOrder =
@@ -586,8 +584,13 @@ class _LiveExercise extends ConsumerWidget {
               onPressed: closed
                   ? null
                   : () {
-                      ref.invalidate(orderProvider);
-                      ref.invalidate(noteProvider);
+                      if (!currentNoteAction()) return;
+                      if (storedOrder.hasError && !storedOrder.isLoading) {
+                        ref.invalidate(orderProvider);
+                      }
+                      if (note.hasError && !note.isLoading) {
+                        ref.invalidate(noteProvider);
+                      }
                     },
             ),
           ),
@@ -609,13 +612,9 @@ class _LiveExercise extends ConsumerWidget {
                   : 'Edit note for next time on ${exercise.name}',
               onPressed: closed
                   ? null
-                  : () => _openLiftNote(
-                      context,
-                      ref,
-                      noteStore,
-                      editable?.body.value ?? '',
-                      revision?.changeId,
-                    ),
+                  : () {
+                      if (currentNoteAction()) onEditNote(revision);
+                    },
             ),
           ),
         ],
