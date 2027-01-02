@@ -29,6 +29,10 @@ class _SitOutControlState extends ConsumerState<SitOutControl> {
   bool _busy = false;
   String? _error;
 
+  void _clearError() {
+    if (_error != null) setState(() => _error = null);
+  }
+
   bool _isCurrent(TodayView shown) =>
       mounted &&
       identical(shown.store, ref.read(localStoreProvider)) &&
@@ -94,6 +98,15 @@ class _SitOutControlState extends ConsumerState<SitOutControl> {
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
     final view = widget.view;
+    // Clear a previous result at the source change. A save that finishes
+    // afterward can still report its own outcome on the refreshed page.
+    ref.listen(todayDateProvider, (_, _) => _clearError());
+    ref.listen(
+      sitOutHistoryProvider(
+        view.store,
+      ).select((state) => state.hasError ? null : state.value),
+      (_, _) => _clearError(),
+    );
     final updatingDay = view.date != widget.today;
     final history = view.sitOut;
     final active = history?.activeOn(view.date);
@@ -182,7 +195,7 @@ class _SitOutControlState extends ConsumerState<SitOutControl> {
   }
 }
 
-class _SitOutConfirmation extends ConsumerWidget {
+class _SitOutConfirmation extends ConsumerStatefulWidget {
   const _SitOutConfirmation({
     required this.store,
     required this.day,
@@ -196,15 +209,38 @@ class _SitOutConfirmation extends ConsumerWidget {
   final bool durable;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SitOutConfirmation> createState() =>
+      _SitOutConfirmationState();
+}
+
+class _SitOutConfirmationState extends ConsumerState<_SitOutConfirmation> {
+  bool _obsolete = false;
+
+  bool get _matchesPage =>
+      identical(widget.store, ref.read(localStoreProvider)) &&
+      widget.day == ref.read(todayDateProvider);
+
+  void _retire() {
+    if (!_obsolete) setState(() => _obsolete = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     void answer(bool confirmed) {
-      if (!context.mounted || ModalRoute.isCurrentOf(context) != true) return;
-      if (confirmed && !identical(store, ref.read(localStoreProvider))) return;
+      if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+      if (confirmed && (_obsolete || !_matchesPage)) return;
       Navigator.of(context).pop(confirmed);
     }
 
     // This route can outlive the Today page that opened it.
-    if (!identical(ref.watch(localStoreProvider), store)) {
+    ref.listen(localStoreProvider, (_, store) {
+      if (!identical(widget.store, store)) _retire();
+    });
+    ref.listen(todayDateProvider, (_, day) {
+      if (widget.day != day) _retire();
+    });
+    _obsolete = _obsolete || !_matchesPage;
+    if (_obsolete) {
       return FsDialog(
         title: 'Page changed',
         children: const [],
@@ -212,7 +248,8 @@ class _SitOutConfirmation extends ConsumerWidget {
       );
     }
     final body = FsText.body.copyWith(color: FsColors.of(context).text);
-    final start = active;
+    final start = widget.active;
+    final day = widget.day;
     final last = day.addDays(sitOutDays - 1);
     return FsDialog(
       title: start == null ? 'Sit out a week' : 'Return early',
@@ -231,7 +268,7 @@ class _SitOutConfirmation extends ConsumerWidget {
           ),
           const SizedBox(height: FsSpacing.block),
           Text(
-            durable
+            widget.durable
                 ? 'Your dates stay on this device. You can come back early.'
                 : 'This preview keeps your dates until you close it.',
             style: body,

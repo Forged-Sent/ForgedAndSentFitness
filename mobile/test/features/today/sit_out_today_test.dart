@@ -361,12 +361,13 @@ void main() {
     await _tapControl(tester, _start);
     expect(find.textContaining('From Monday, December 28'), findsOneWidget);
     await _advance(tester, clock, _date.addDays(1));
-    await tapVisible(tester, _startConfirm);
+    expect(_startConfirm, findsNothing);
+    expect(find.text('PAGE CHANGED'), findsOneWidget);
+    await _advance(tester, clock, _date);
+    expect(_startConfirm, findsNothing);
+    await tapVisible(tester, find.text('CLOSE'));
     expect((await _history(tester, app.store)).spans, isEmpty);
-    expect(
-      find.text('The day or sit-out changed. Check the dates and try again.'),
-      findsOneWidget,
-    );
+    await _advance(tester, clock, _date.addDays(1));
     await _tapControl(tester, _start);
     expect(find.textContaining('From Tuesday, December 29'), findsOneWidget);
     await tapVisible(tester, _startConfirm);
@@ -443,7 +444,7 @@ void main() {
     expect((await _history(tester, store)).spans, isEmpty);
   });
 
-  testWidgets('an owner switch hides an open return confirmation', (
+  testWidgets('an owner switch permanently retires an open confirmation', (
     tester,
   ) async {
     final first = testStore(settings: _SitOutSettings());
@@ -455,6 +456,9 @@ void main() {
     expect(_returnConfirm, findsOneWidget);
     expect(find.textContaining('two starts in 90 days'), findsOneWidget);
     await pumpApp(tester, store: second, clock: clock);
+    expect(_returnConfirm, findsNothing);
+    expect(find.textContaining('two starts in 90 days'), findsNothing);
+    await pumpApp(tester, store: first, clock: clock);
     expect(_returnConfirm, findsNothing);
     expect(find.textContaining('two starts in 90 days'), findsNothing);
     await tapVisible(tester, find.text('CLOSE'));
@@ -571,6 +575,56 @@ void main() {
     await _startSitOut(tester);
     expect((await _history(tester, store)).spans.single.start, _date);
   });
+
+  testWidgets('a failed return no longer hides the next day’s start block', (
+    tester,
+  ) async {
+    final settings = _SitOutSettings();
+    final store = testStore(settings: settings);
+    final clock = TestClock(_morning(_date));
+    await pumpApp(tester, store: store, clock: clock);
+    await _startSitOut(tester);
+    await _advance(tester, clock, _date.addDays(6));
+    settings.failSave = true;
+    await _returnEarly(tester);
+    final failure = find.text(
+      'The sit-out change could not be saved. Try again.',
+    );
+    expect(failure, findsOneWidget);
+
+    await _advance(tester, clock, _date.addDays(7));
+    await _showControl(tester, _start);
+    expect(tester.widget<FsButton>(_start).onPressed, isNull);
+    expect(
+      find.text('Take at least one ordinary day between sit-outs.'),
+      findsOneWidget,
+    );
+    expect(failure, findsNothing);
+    expect((await _history(tester, store)).spans.single.returnedOn, isNull);
+  });
+
+  testWidgets(
+    'a history change clears an obsolete save error on the same day',
+    (tester) async {
+      final settings = _SitOutSettings()..failSave = true;
+      final store = testStore(settings: settings);
+      await pumpApp(tester, store: store, clock: TestClock(_morning(_date)));
+      await _startSitOut(tester);
+      final failure = find.text(
+        'The sit-out change could not be saved. Try again.',
+      );
+      expect(failure, findsOneWidget);
+
+      settings.failSave = false;
+      await settings.changeSitOutHistory(
+        store.ownerId,
+        (history) => history.startOn(_date),
+      );
+      await tester.pumpAndSettle();
+      expect(_return, findsOneWidget);
+      expect(failure, findsNothing);
+    },
+  );
 
   testWidgets(
     'the confirmation fits at large text and Android back cancels it',
