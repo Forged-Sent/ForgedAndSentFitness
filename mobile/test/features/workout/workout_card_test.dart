@@ -27,6 +27,7 @@ import 'package:go_router/go_router.dart';
 import '../../support/fs_test_support.dart'
     show
         TestWorkoutRepository,
+        loadAppFonts,
         loadBundledWorkoutLibrary,
         openTab,
         pumpApp,
@@ -120,7 +121,8 @@ void main() {
   late WorkoutLibrary library;
   late WorkoutCardCatalog catalog;
 
-  setUpAll(() {
+  setUpAll(() async {
+    await loadAppFonts();
     library = loadBundledWorkoutLibrary();
     catalog = WorkoutCardCatalog.fromJson(
       File(WorkoutLibrary.movementsAsset).readAsStringSync(),
@@ -227,62 +229,236 @@ void main() {
     },
   );
 
-  testWidgets(
-    'hold a card refresh on page two without revealing old pixels or losing zoom',
-    (tester) async {
-      final store = testStore();
-      final workouts = store.workouts;
-      await tester.runAsync(() async {
-        final start = DateTime(2026, 11, 9, 18);
-        await workouts.seedSession(
-          newSession(
-            'chosen',
-            start,
-            owner: store.ownerId,
-            exercises: [
-              for (var i = 0; i < 7; i++)
-                exercise('lift-$i', position: i, movementId: 'Back Squat'),
-            ],
-          ),
-        );
-        for (var i = 0; i < 7; i++) {
-          for (var j = 0; j < 3; j++) {
-            await workouts.setReps('lift-$i-s$j', i + 1);
-            await workouts.setWeight('lift-$i-s$j', 105);
-          }
-        }
-        await workouts.finishSession(
+  Future<ProviderContainer> openMultiLiftCard(
+    WidgetTester tester,
+    Future<WorkoutCardCatalog> Function() readCatalog,
+  ) async {
+    final store = testStore();
+    final workouts = store.workouts;
+    await tester.runAsync(() async {
+      final start = DateTime(2026, 11, 9, 18);
+      await workouts.seedSession(
+        newSession(
           'chosen',
-          start.add(const Duration(minutes: 28)),
-        );
-      });
-      final waiting = Completer<WorkoutCardCatalog>();
-      var delayed = false;
-      final container = ProviderContainer(
-        overrides: [
-          localStoreProvider.overrideWithValue(store),
-          workoutLibraryProvider.overrideWith((ref) async => library),
-          workoutCardCatalogProvider.overrideWith(
-            (ref) async => delayed ? await waiting.future : catalog,
-          ),
-        ],
+          start,
+          owner: store.ownerId,
+          exercises: [
+            for (var i = 0; i < 7; i++)
+              exercise('lift-$i', position: i, movementId: 'Back Squat'),
+          ],
+        ),
       );
-      addTearDown(container.dispose);
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-            home: Scaffold(
-              body: WorkoutCardButton(
-                workout: const WorkoutKey(_day, 'chosen'),
-                ownerId: store.ownerId,
-              ),
+      for (var i = 0; i < 7; i++) {
+        for (var j = 0; j < 3; j++) {
+          await workouts.setReps('lift-$i-s$j', i + 1);
+          await workouts.setWeight('lift-$i-s$j', 105);
+        }
+      }
+      await workouts.finishSession(
+        'chosen',
+        start.add(const Duration(minutes: 28)),
+      );
+    });
+    final container = ProviderContainer(
+      overrides: [
+        localStoreProvider.overrideWithValue(store),
+        workoutLibraryProvider.overrideWith((ref) async => library),
+        workoutCardCatalogProvider.overrideWith((ref) => readCatalog()),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: FsTheme.light,
+          home: Scaffold(
+            body: WorkoutCardButton(
+              workout: const WorkoutKey(_day, 'chosen'),
+              ownerId: store.ownerId,
             ),
           ),
         ),
-      );
-      await tester.tap(find.byKey(const ValueKey('fs-view-workout-card')));
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('fs-view-workout-card')));
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  testWidgets(
+    'card keyboard traversal keeps lift choices in view across both wraps',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 480);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openMultiLiftCard(tester, () async => catalog);
+
+      void expectFocus(Finder control) {
+        final target = FocusManager.instance.primaryFocus?.context;
+        expect(
+          find.descendant(
+            of: control,
+            matching: find.byElementPredicate((e) => identical(e, target)),
+            matchRoot: true,
+          ),
+          findsOneWidget,
+          reason: 'Expected keyboard focus inside $control',
+        );
+        expect(control.hitTestable(), findsOneWidget);
+      }
+
+      Future<void> tab(Finder control, {bool reverse = false}) async {
+        if (reverse) {
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        }
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        if (reverse) {
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        }
+        await tester.pumpAndSettle();
+        expectFocus(control);
+      }
+
+      final close = find.byType(CloseButton);
+      final back = find.widgetWithText(TextButton, 'Back to card');
+      final lifts = [
+        for (var i = 1; i <= 7; i++)
+          find.ancestor(
+            of: find.textContaining('$i. Barbell Back Squat'),
+            matching: find.byType(TextButton),
+          ),
+      ];
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+      await tester.pumpAndSettle();
+      await tab(find.widgetWithIcon(IconButton, Icons.chevron_left));
+      await tab(find.byType(TextButton));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expectFocus(lifts.first);
+      await tab(close, reverse: true);
+      await tab(back, reverse: true);
+      for (final lift in lifts.reversed) {
+        await tab(lift, reverse: true);
+      }
+      for (final lift in lifts.skip(1)) {
+        await tab(lift);
+      }
+      await tab(back);
+      await tab(close);
+      await tab(lifts.first);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 1.5);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      await tab(find.byType(TextButton));
+      await tab(find.widgetWithIcon(IconButton, Icons.chevron_right));
+      await tab(find.byType(Slider));
+      await tab(find.widgetWithIcon(IconButton, Icons.zoom_out_map));
+      await tab(close);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'card zoom keeps the panned centre for keyboard and slider adjustments',
+    (tester) async {
+      await openMultiLiftCard(tester, () async => catalog);
+      final viewer = find.byType(InteractiveViewer);
+      final controller = tester
+          .widget<InteractiveViewer>(viewer)
+          .transformationController!;
+      final center = tester.getSize(viewer).center(Offset.zero);
+      final slider = find.byType(Slider);
+      tester.widget<Slider>(slider).onChanged!(3);
+      await tester.pumpAndSettle();
+      await tester.timedDrag(
+        viewer,
+        const Offset(46, 38),
+        const Duration(seconds: 1),
+      );
+      await tester.pumpAndSettle();
+      final point = controller.toScene(center);
+      expect(point.dx, lessThan(center.dx));
+      expect(point.dy, lessThan(center.dy));
+      await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(slider).value, 3.5);
+      expect(controller.toScene(center), offsetMoreOrLessEquals(point));
+      tester.widget<Slider>(slider).onChanged!(2.5);
+      await tester.pumpAndSettle();
+      expect(controller.toScene(center), offsetMoreOrLessEquals(point));
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit0);
+      await tester.pumpAndSettle();
+      expect(controller.value, Matrix4.identity());
+    },
+  );
+
+  testWidgets(
+    'card keyboard panning reaches every edge and plain arrows still page',
+    (tester) async {
+      await openMultiLiftCard(tester, () async => catalog);
+      final viewer = find.byType(InteractiveViewer);
+      final image = find.byKey(const ValueKey('fs-card-image'));
+      final slider = find.byType(Slider);
+      final bounds = tester.getRect(viewer);
+      expect(
+        find.byTooltip('Pan when zoomed with Shift + arrow keys'),
+        findsOneWidget,
+      );
+      tester.widget<Slider>(slider).onChanged!(4);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(image).left, lessThan(bounds.left));
+      Future<void> pan(LogicalKeyboardKey key) async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        for (var i = 0; i < 8; i++) {
+          await tester.sendKeyEvent(key);
+          await tester.pump();
+        }
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pumpAndSettle();
+      }
+
+      await pan(LogicalKeyboardKey.arrowLeft);
+      await pan(LogicalKeyboardKey.arrowUp);
+      expect(
+        tester.getRect(image).topLeft,
+        offsetMoreOrLessEquals(bounds.topLeft),
+      );
+      await pan(LogicalKeyboardKey.arrowRight);
+      await pan(LogicalKeyboardKey.arrowDown);
+      expect(
+        tester.getRect(image).bottomRight,
+        offsetMoreOrLessEquals(bounds.bottomRight),
+      );
+      expect(tester.widget<Slider>(slider).value, 4);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel(RegExp('Page 2 of')), findsOneWidget);
+      expect(tester.widget<Slider>(slider).value, 1);
+      expect(
+        tester.getRect(image).center,
+        offsetMoreOrLessEquals(bounds.center),
+      );
+    },
+  );
+
+  testWidgets(
+    'hold a card refresh on page two without revealing old pixels or losing zoom',
+    (tester) async {
+      final waiting = Completer<WorkoutCardCatalog>();
+      var delayed = false;
+      final container = await openMultiLiftCard(
+        tester,
+        () async => delayed ? await waiting.future : catalog,
+      );
       await tester.tap(find.byTooltip('Next page'));
       await tester.pumpAndSettle();
       tester.widget<Slider>(find.byType(Slider)).onChanged!(2);

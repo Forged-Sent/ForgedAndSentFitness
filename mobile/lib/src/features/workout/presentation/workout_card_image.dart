@@ -267,6 +267,22 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
   Widget _liftPicker(WorkoutCard card, FsColors colors) {
     final generation = _generation;
     final style = TextButton.styleFrom(foregroundColor: colors.text);
+    Widget choice(String label, {int? page, FocusNode? focusNode}) => Builder(
+      builder: (context) => TextButton(
+        focusNode: focusNode,
+        style: style,
+        onPressed: () => _closePicker(generation, page: page),
+        onFocusChange: (focused) {
+          // Tab can wrap in either direction through the fixed Close button.
+          if (focused &&
+              FocusManager.instance.highlightMode ==
+                  FocusHighlightMode.traditional) {
+            Scrollable.ensureVisible(context, alignment: 0.5);
+          }
+        },
+        child: Text(label),
+      ),
+    );
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -280,34 +296,44 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
           ),
           for (final (start, page) in _pagesOfCard.indexed)
             for (final i in page.starts)
-              TextButton(
+              choice(
+                '${i + 1}. ${card.exercises[i].name} · Page ${start + 1}',
                 focusNode: i == 0 ? _firstLift : null,
-                style: style,
-                onPressed: () => _closePicker(generation, page: start),
-                child: Text(
-                  '${i + 1}. ${card.exercises[i].name} · Page ${start + 1}',
-                ),
+                page: start,
               ),
-          TextButton(
-            style: style,
-            onPressed: () => _closePicker(generation),
-            child: const Text('Back to card'),
-          ),
+          choice('Back to card'),
         ],
       ),
     );
   }
 
-  void _zoom(double scale, int generation, {bool relative = false}) {
+  void _adjustView(
+    int generation, {
+    double? zoom,
+    double zoomBy = 0,
+    Offset pan = Offset.zero,
+  }) {
     if (!_canUse(generation) || _picking) return;
-    if (relative) scale += _tc.value.getMaxScaleOnAxis();
-    final s = scale.clamp(1.0, 4.0);
+    final s = (zoom ?? _tc.value.getMaxScaleOnAxis() + zoomBy).clamp(1.0, 4.0);
     final c = _size.center(Offset.zero);
+    // Keep the scene point under the centre, including after a touch pan.
+    final shift = (c - _tc.toScene(c)) * s + pan.scale(c.dx, c.dy);
+    // FittedBox can leave margins. Stop at the painted card's edges.
+    final fitted = applyBoxFit(
+      BoxFit.contain,
+      Size(_width, _pagesOfCard[_index].height),
+      _size,
+    ).destination;
+    double translation(double viewport, double extent, double delta) {
+      final room = (extent * s - viewport).clamp(0.0, double.infinity) / 2;
+      return viewport * (1 - s) / 2 + delta.clamp(-room, room);
+    }
+
     _tc.value = Matrix4.identity()
       ..setEntry(0, 0, s)
       ..setEntry(1, 1, s)
-      ..setEntry(0, 3, c.dx * (1 - s))
-      ..setEntry(1, 3, c.dy * (1 - s));
+      ..setEntry(0, 3, translation(_size.width, fitted.width, shift.dx))
+      ..setEntry(1, 3, translation(_size.height, fitted.height, shift.dy));
   }
 
   @override
@@ -333,19 +359,40 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
               _go(-1, generation),
           const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
               _go(1, generation),
+          const SingleActivator(
+            LogicalKeyboardKey.arrowLeft,
+            shift: true,
+          ): () =>
+              _adjustView(generation, pan: const Offset(1, 0)),
+          const SingleActivator(
+            LogicalKeyboardKey.arrowRight,
+            shift: true,
+          ): () =>
+              _adjustView(generation, pan: const Offset(-1, 0)),
+          const SingleActivator(LogicalKeyboardKey.arrowUp, shift: true): () =>
+              _adjustView(generation, pan: const Offset(0, 1)),
+          const SingleActivator(
+            LogicalKeyboardKey.arrowDown,
+            shift: true,
+          ): () =>
+              _adjustView(generation, pan: const Offset(0, -1)),
           const SingleActivator(LogicalKeyboardKey.equal): () =>
-              _zoom(0.5, generation, relative: true),
+              _adjustView(generation, zoomBy: 0.5),
           const SingleActivator(LogicalKeyboardKey.minus): () =>
-              _zoom(-0.5, generation, relative: true),
+              _adjustView(generation, zoomBy: -0.5),
           const SingleActivator(LogicalKeyboardKey.digit0): () =>
-              _zoom(1, generation),
+              _adjustView(generation, zoom: 1),
         },
       },
       child: Focus(
         focusNode: _focus,
+        skipTraversal: true,
         autofocus: true,
         child: _picking
-            ? _liftPicker(widget.card!, colors)
+            ? FocusTraversalGroup(
+                policy: WidgetOrderTraversalPolicy(),
+                child: _liftPicker(widget.card!, colors),
+              )
             : Column(
                 children: [
                   Expanded(
@@ -428,7 +475,10 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
                     ),
                   Row(
                     children: [
-                      Icon(Icons.zoom_in, color: colors.textMuted),
+                      Tooltip(
+                        message: 'Pan when zoomed with Shift + arrow keys',
+                        child: Icon(Icons.zoom_in, color: colors.textMuted),
+                      ),
                       Expanded(
                         child: ValueListenableBuilder<Matrix4>(
                           valueListenable: _tc,
@@ -440,14 +490,15 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
                             value: m.getMaxScaleOnAxis().clamp(1.0, 4.0),
                             semanticFormatterCallback: (v) =>
                                 'Zoom ${(v * 100).round()} percent',
-                            onChanged: (scale) => _zoom(scale, generation),
+                            onChanged: (scale) =>
+                                _adjustView(generation, zoom: scale),
                           ),
                         ),
                       ),
                       IconButton(
                         tooltip: 'Reset zoom',
                         icon: const Icon(Icons.zoom_out_map),
-                        onPressed: () => _zoom(1, generation),
+                        onPressed: () => _adjustView(generation, zoom: 1),
                       ),
                     ],
                   ),
