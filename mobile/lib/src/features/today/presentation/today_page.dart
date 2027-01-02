@@ -148,8 +148,13 @@ class TodayPage extends ConsumerWidget {
               ? _LoadFailedCard(onRetry: retry)
               : const _LoadingCard(),
         ),
-        if (view != null)
-          Padding(
+        // Retain the day-change notice while the new program is loading.
+        // Hidden habit controls must also leave keyboard traversal.
+        Visibility(
+          key: ObjectKey(habitsModel),
+          visible: view != null,
+          maintainState: true,
+          child: Padding(
             padding: const EdgeInsets.fromLTRB(
               FsSpacing.page,
               0,
@@ -162,6 +167,7 @@ class TodayPage extends ConsumerWidget {
               model: habitsModel,
             ),
           ),
+        ),
       ],
     );
   }

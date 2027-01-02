@@ -28,7 +28,10 @@ class YourTwoCard extends ConsumerStatefulWidget {
   ConsumerState<YourTwoCard> createState() => _YourTwoCardState();
 }
 
-class _YourTwoCardState extends ConsumerState<YourTwoCard> {
+class _YourTwoCardState extends ConsumerState<YourTwoCard>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
   bool _checking = false;
   bool get _active =>
       mounted && identical(widget.model, ref.read(personalHabitsModelProvider));
@@ -47,10 +50,10 @@ class _YourTwoCardState extends ConsumerState<YourTwoCard> {
   Future<void> _check(
     HabitSlot slot,
     PersonalHabit habit, {
+    required LocalDate day,
     required bool checked,
   }) async {
-    if (!_active || _checking) return;
-    final day = widget.day;
+    if (!_active || _checking || day != widget.day) return;
     final now = LocalDate.of(ref.read(clockProvider).now());
     if (now != day) {
       setState(() => _tapAgainOn = now);
@@ -65,14 +68,16 @@ class _YourTwoCardState extends ConsumerState<YourTwoCard> {
     try {
       await widget.model.setChecked(slot, habit, day, checked: checked);
     } on PersonalHabitStoreFailure catch (error) {
-      if (_active && widget.day == day) {
+      if (_active) {
         setState(() {
           _failedCheck = (
             habitId: habit.id,
-            day: day,
+            day: widget.day,
             message: error is PersonalHabitsUnreadable
                 ? _unreadableHabits
-                : _saveFailure,
+                : widget.day == day
+                ? _saveFailure
+                : "The previous day’s habit did not save.",
           );
         });
       }
@@ -104,6 +109,7 @@ class _YourTwoCardState extends ConsumerState<YourTwoCard> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final provider = personalHabitsProvider(widget.model);
     final state = ref.watch(provider);
     final habits = state.isLoading ? null : state.asData?.value;
@@ -163,7 +169,8 @@ class _YourTwoCardState extends ConsumerState<YourTwoCard> {
   }
 
   Widget _habitRow(HabitSlot slot, PersonalHabit habit) {
-    final checked = habit.checkedOn(widget.day);
+    final day = widget.day;
+    final checked = habit.checkedOn(day);
     final failed = _failedCheck;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -176,7 +183,7 @@ class _YourTwoCardState extends ConsumerState<YourTwoCard> {
           checked: checked,
           onTap: _checking
               ? null
-              : () => _check(slot, habit, checked: !checked),
+              : () => _check(slot, habit, day: day, checked: !checked),
         ),
         if (failed != null &&
             failed.habitId == habit.id &&
@@ -274,7 +281,8 @@ class _HabitEditorState extends ConsumerState<_HabitEditor> {
       setState(() => _failure = 'Enter a habit name.');
       return;
     }
-    _submit(() => widget.onSave(_name.text));
+    final name = _name.text.replaceAll(RegExp(r'[\r\n]+'), ' ');
+    _submit(() => widget.onSave(name));
   }
 
   Future<void> _submit(Future<void> Function() action) async {

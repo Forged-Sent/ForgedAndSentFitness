@@ -16,6 +16,7 @@ import 'package:forged_and_sent/src/design/fs_section_head.dart';
 import 'package:forged_and_sent/src/features/today/data/drift_personal_habits_repository.dart';
 import 'package:forged_and_sent/src/features/today/data/personal_habits_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/personal_habit.dart';
+import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/today/presentation/personal_habits_model.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/storage/app_database.dart';
@@ -115,6 +116,27 @@ class _SlowHabits extends MemoryPersonalHabitsRepository {
     writes++;
     await pending?.future;
     return super.update(change);
+  }
+}
+
+class _SlowFailureHabits extends MemoryPersonalHabitsRepository {
+  Completer<void>? pending;
+  @override
+  Future<void> update(PersonalHabits Function(PersonalHabits) change) async {
+    if (pending case final wait?) {
+      await wait.future;
+      throw const PersonalHabitStoreFailure();
+    }
+    return super.update(change);
+  }
+}
+
+class _HeldNewDay extends TestDayRepository {
+  final ready = Completer<void>();
+  @override
+  Stream<DayRecord> watchDay(String ownerId, LocalDate day) async* {
+    if (day == _nextDay) await ready.future;
+    yield* super.watchDay(ownerId, day);
   }
 }
 
@@ -442,6 +464,141 @@ void main() {
       expect((await _habit(tester, _first)).checked, isTrue);
     },
   );
+
+  testWidgets(
+    'rollover notice survives a held day and stale tap cannot change it',
+    (tester) async {
+      final clock = TestClock(DateTime(2026, 11, 10, 23, 59));
+      final habits = MemoryPersonalHabitsRepository();
+      final days = _HeldNewDay();
+      final base = testStore(days: days);
+      final store = LocalStore(
+        ownerId: base.ownerId,
+        days: base.days,
+        journal: base.journal,
+        settings: base.settings,
+        workouts: base.workouts,
+        personalHabits: habits,
+        close: base.close,
+      );
+      await pumpApp(tester, clock: clock, store: store);
+      await _add(tester, _first, _name);
+      final box = _key('fs-habit-box-first');
+      await _show(tester, box);
+      final oldTap = tester.widget<FsBoxRow>(box).onTap!;
+      clock.time = DateTime(2026, 11, 11);
+      await tester.tap(box);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Loading today…'), findsOneWidget);
+      expect(box, findsNothing);
+      oldTap();
+      await tester.pump();
+      days.ready.complete();
+      await tester.pumpAndSettle();
+      await _show(tester, box);
+      expect(
+        find.text('The day changed. Tap the habit again.'),
+        findsOneWidget,
+      );
+      oldTap();
+      await tester.pumpAndSettle();
+      expect(
+        (await tester.runAsync(
+          () => habits.watch().first,
+        ))![_first]!.checkedOn(_nextDay),
+        isFalse,
+      );
+      await _showAndTap(tester, box);
+      expect(
+        (await tester.runAsync(
+          () => habits.watch().first,
+        ))![_first]!.checkedOn(_nextDay),
+        isTrue,
+      );
+      expect(find.text('The day changed. Tap the habit again.'), findsNothing);
+    },
+  );
+
+  testWidgets('rollover notice does not follow a replacement owner', (
+    tester,
+  ) async {
+    final clock = TestClock(DateTime(2026, 11, 10, 23, 59));
+    final habits = MemoryPersonalHabitsRepository();
+    final days = _HeldNewDay();
+    final base = testStore(days: days);
+    final store = LocalStore(
+      ownerId: base.ownerId,
+      days: base.days,
+      journal: base.journal,
+      settings: base.settings,
+      workouts: base.workouts,
+      personalHabits: habits,
+      close: base.close,
+    );
+    await pumpApp(tester, clock: clock, store: store);
+    await _add(tester, _first, _name);
+    await _show(tester, _key('fs-habit-box-first'));
+    clock.time = DateTime(2026, 11, 11);
+    await tester.tap(_key('fs-habit-box-first'));
+    await tester.pump();
+    await pumpApp(
+      tester,
+      clock: clock,
+      store: _storeWith(MemoryPersonalHabitsRepository(), owner: 'other'),
+    );
+    await _show(tester, _key('fs-add-habit-first'));
+    expect(find.text('The day changed. Tap the habit again.'), findsNothing);
+    days.ready.complete();
+  });
+
+  testWidgets('pending failed check remains visible after day load', (
+    tester,
+  ) async {
+    final clock = TestClock(DateTime(2026, 11, 10, 23, 59));
+    final habits = _SlowFailureHabits();
+    final days = _HeldNewDay();
+    final base = testStore(days: days);
+    final store = LocalStore(
+      ownerId: base.ownerId,
+      days: base.days,
+      journal: base.journal,
+      settings: base.settings,
+      workouts: base.workouts,
+      personalHabits: habits,
+      close: base.close,
+    );
+    await pumpApp(tester, clock: clock, store: store);
+    await _add(tester, _first, _name);
+    await _show(tester, _key('fs-habit-box-first'));
+    habits.pending = Completer<void>();
+    await tester.tap(_key('fs-habit-box-first'));
+    await tester.pump();
+    clock.time = DateTime(2026, 11, 11);
+    await tester.pump(const Duration(minutes: 1));
+    habits.pending!.complete();
+    await tester.pump();
+    days.ready.complete();
+    await tester.pumpAndSettle();
+    await _show(tester, _key('fs-habit-box-first'));
+    expect(find.text('The previous day’s habit did not save.'), findsOneWidget);
+    await scrollTodayToTop(tester);
+    await _show(tester, _key('fs-habit-box-first'));
+    expect(find.text('The previous day’s habit did not save.'), findsOneWidget);
+    habits.pending = null;
+    await _showAndTap(tester, _key('fs-habit-box-first'));
+    expect(find.text('The previous day’s habit did not save.'), findsNothing);
+  });
+
+  testWidgets('pasted line breaks become spaces in habit name', (tester) async {
+    final habits = MemoryPersonalHabitsRepository();
+    await pumpApp(tester, store: _storeWith(habits));
+    await _add(tester, _first, 'Read\r\nten\npages');
+    expect(
+      (await tester.runAsync(() => habits.watch().first))![_first]!.name,
+      'Read ten pages',
+    );
+  });
 
   testWidgets('a failed check clears after editing, removal or a new day', (
     tester,
