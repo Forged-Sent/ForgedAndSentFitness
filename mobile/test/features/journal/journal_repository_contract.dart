@@ -17,6 +17,7 @@ JournalChange saveOf(
   String prompt = 'What possession has too much of your heart?',
   Set<String>? knownChanges,
   int? baseRevision,
+  Set<JournalTag>? tags,
 }) => JournalChange.save(
   id: changeId,
   ownerId: ownerId,
@@ -25,6 +26,7 @@ JournalChange saveOf(
   source: source,
   knownChanges: knownChanges,
   baseRevision: baseRevision,
+  tags: tags,
   at: at ?? DateTime(2026, 11, 12, 6, 30),
   prompt: prompt,
 );
@@ -43,6 +45,45 @@ JournalChange deleteOf(
   at: at ?? DateTime(2026, 11, 12, 9),
   baseRevision: baseRevision,
   knownChanges: knownChanges,
+);
+
+/// The local date of [answerOf]'s default tap.
+const LocalDate dec31 = LocalDate(2026, 12, 31);
+
+/// "Mark answered" on the entry [entryId], tapped at [at].
+JournalChange answerOf(
+  String changeId,
+  String entryId, {
+  DateTime? at,
+  String ownerId = owner,
+  LocalDate? answeredOn,
+  Set<String>? knownChanges,
+  int? baseRevision,
+}) => JournalChange.markAnswered(
+  id: changeId,
+  ownerId: ownerId,
+  entryId: entryId,
+  at: at ?? DateTime(2026, 12, 31, 20, 15),
+  answeredOn: answeredOn,
+  knownChanges: knownChanges,
+  baseRevision: baseRevision,
+);
+
+/// Puts the prayer [entryId] back under "Praying for".
+JournalChange reopenOf(
+  String changeId,
+  String entryId, {
+  DateTime? at,
+  String ownerId = owner,
+  Set<String>? knownChanges,
+  int? baseRevision,
+}) => JournalChange.reopen(
+  id: changeId,
+  ownerId: ownerId,
+  entryId: entryId,
+  at: at ?? DateTime(2026, 12, 31, 20, 16),
+  knownChanges: knownChanges,
+  baseRevision: baseRevision,
 );
 
 /// The rules every journal store follows. Run against the Drift store and
@@ -539,5 +580,476 @@ void journalRepositoryContract(Future<JournalRepository> Function() open) {
     expect(seen, anyElement(equals(<String>['one'])));
     expect(seen, anyElement(equals(<String>['one, edited'])));
     expect(seen.last, isEmpty);
+  });
+
+  group('tags and the prayer lists (record '
+      '2026-12-06-journal-tags-and-prayers, choice A)', () {
+    Future<JournalEntry> read(String entryId) async =>
+        (await journal.entry(owner, entryId))!;
+
+    test('an entry saved with Prayer and Family has exactly those tags, and '
+        'is found under Praying for', () async {
+      expect(
+        await journal.apply(
+          saveOf(
+            'c1',
+            'j1',
+            'For my son.',
+            tags: {JournalTag.prayer, JournalTag.family},
+          ),
+        ),
+        JournalOutcome.applied,
+      );
+
+      final entry = await read('j1');
+      // In the order the tags are listed, whatever order he picked them in.
+      expect(entry.tags.toList(), [JournalTag.family, JournalTag.prayer]);
+      expect(entry.answeredOn, isNull);
+      expect(entry.isPrayingFor, isTrue);
+      expect(entry.isAnswered, isFalse);
+      final list = await entries();
+      expect(JournalPrayers.prayingFor(list).map((e) => e.id), ['j1']);
+      expect(JournalPrayers.answered(list), isEmpty);
+    });
+
+    test(
+      'each of the eight tags is kept, and an entry can have none',
+      () async {
+        await journal.apply(
+          saveOf('c1', 'j1', 'All of them.', tags: JournalTag.values.toSet()),
+        );
+        await journal.apply(saveOf('c2', 'j2', 'Nothing named.'));
+        await journal.apply(
+          saveOf('c3', 'j3', 'An empty set.', tags: const <JournalTag>{}),
+        );
+
+        expect((await read('j1')).tags.toList(), JournalTag.values);
+        expect((await read('j2')).tags, isEmpty);
+        expect((await read('j3')).tags, isEmpty);
+      },
+    );
+
+    test('no tag is taken from his words, however much they sound like a '
+        'prayer', () async {
+      await journal.apply(
+        saveOf('c1', 'j1', 'Dear God, Lord, I pray for my family. Prayer.'),
+      );
+
+      expect((await read('j1')).tags, isEmpty);
+      expect(JournalPrayers.prayingFor(await entries()), isEmpty);
+    });
+
+    test('"Mark answered" moves a prayer to Answered with the local date of '
+        'the tap; "Undo" and reopening move it back', () async {
+      await journal.apply(
+        saveOf(
+          'c1',
+          'j1',
+          'For my son.',
+          tags: {JournalTag.prayer, JournalTag.family},
+        ),
+      );
+
+      // Late in the evening: the date is the one on his phone.
+      expect(
+        await journal.apply(
+          answerOf('c2', 'j1', at: DateTime(2026, 12, 31, 23, 59)),
+        ),
+        JournalOutcome.applied,
+      );
+      var entry = await read('j1');
+      expect(entry.answeredOn, dec31);
+      expect(entry.isAnswered, isTrue);
+      expect(entry.text, 'For my son.');
+      expect(entry.tags.toList(), [JournalTag.family, JournalTag.prayer]);
+      expect(entry.revision, 2);
+      // Marking is not an edit of his words.
+      expect(entry.editedAtUtc, isNull);
+      var list = await entries();
+      expect(JournalPrayers.prayingFor(list), isEmpty);
+      expect(JournalPrayers.answered(list).single.answeredOn, dec31);
+
+      // "Undo" straight after: back under Praying for.
+      expect(
+        await journal.apply(reopenOf('c3', 'j1', knownChanges: {'c2'})),
+        JournalOutcome.applied,
+      );
+      entry = await read('j1');
+      expect(entry.answeredOn, isNull);
+      expect(entry.isPrayingFor, isTrue);
+
+      // Answered on a later day, reopened, and the reopening undone: the
+      // date it had comes back.
+      await journal.apply(answerOf('c4', 'j1', at: DateTime(2027, 1, 2, 7)));
+      expect((await read('j1')).answeredOn, const LocalDate(2027, 1, 2));
+      await journal.apply(reopenOf('c5', 'j1'));
+      expect((await read('j1')).isPrayingFor, isTrue);
+      await journal.apply(
+        answerOf('c6', 'j1', answeredOn: const LocalDate(2027, 1, 2)),
+      );
+      entry = await read('j1');
+      expect(entry.answeredOn, const LocalDate(2027, 1, 2));
+      expect(entry.revision, 6);
+      list = await entries();
+      expect(JournalPrayers.answered(list).single.id, 'j1');
+      // The change list says only that the entry was saved.
+      expect(
+        (await journal.changesFor(owner, 'j1')).map((c) => c.kind),
+        everyElement(JournalChangeKind.save),
+      );
+    });
+
+    test('only an entry tagged Prayer can be marked answered: for any other, '
+        'nothing is written', () async {
+      await journal.apply(
+        saveOf('c1', 'j1', 'For my wife.', tags: {JournalTag.family}),
+      );
+      await journal.apply(saveOf('c2', 'j2', 'No tags.'));
+
+      expect(
+        await journal.apply(answerOf('c3', 'j1')),
+        JournalOutcome.changedElsewhere,
+      );
+      expect(
+        await journal.apply(answerOf('c4', 'j2')),
+        JournalOutcome.changedElsewhere,
+      );
+      expect(
+        await journal.apply(reopenOf('c5', 'j2')),
+        JournalOutcome.changedElsewhere,
+      );
+      // Nor an entry that is not there.
+      expect(
+        await journal.apply(answerOf('c6', 'nope')),
+        JournalOutcome.entryGone,
+      );
+
+      for (final id in ['j1', 'j2']) {
+        final entry = await read(id);
+        expect(entry.answeredOn, isNull, reason: id);
+        expect(entry.revision, 1, reason: id);
+        expect(await journal.changesFor(owner, id), hasLength(1), reason: id);
+      }
+      expect(await journal.entry(owner, 'nope'), isNull);
+      expect(await journal.changesFor(owner, 'nope'), isEmpty);
+      expect(JournalPrayers.answered(await entries()), isEmpty);
+    });
+
+    test('editing his words keeps the tags and the answered date', () async {
+      await journal.apply(
+        saveOf(
+          'c1',
+          'j1',
+          'For my son.',
+          tags: {JournalTag.prayer, JournalTag.family},
+        ),
+      );
+      await journal.apply(answerOf('c2', 'j1'));
+
+      // The entry page and the box under the reading name no tags.
+      final later = DateTime(2027, 1, 3, 8);
+      expect(
+        await journal.apply(
+          saveOf(
+            'c3',
+            'j1',
+            'For my son, who came home.',
+            at: later,
+            baseRevision: 2,
+          ),
+        ),
+        JournalOutcome.applied,
+      );
+
+      final entry = await read('j1');
+      expect(entry.text, 'For my son, who came home.');
+      expect(entry.tags.toList(), [JournalTag.family, JournalTag.prayer]);
+      expect(entry.answeredOn, dec31);
+      expect(entry.editedAtUtc, later.toUtc());
+      expect(entry.revision, 3);
+    });
+
+    test('a save that names tags sets exactly those; keeping Prayer keeps '
+        'the answered date', () async {
+      await journal.apply(
+        saveOf(
+          'c1',
+          'j1',
+          'Words.',
+          tags: {JournalTag.prayer, JournalTag.family},
+        ),
+      );
+      await journal.apply(answerOf('c2', 'j1'));
+      await journal.apply(
+        saveOf(
+          'c3',
+          'j1',
+          'Words.',
+          tags: {JournalTag.prayer, JournalTag.grateful},
+        ),
+      );
+
+      var entry = await read('j1');
+      expect(entry.tags.toList(), [JournalTag.grateful, JournalTag.prayer]);
+      expect(entry.answeredOn, dec31);
+
+      await journal.apply(
+        saveOf('c4', 'j1', 'Words.', tags: const <JournalTag>{}),
+      );
+      entry = await read('j1');
+      expect(entry.tags, isEmpty);
+      expect(entry.answeredOn, isNull);
+    });
+
+    test('taking the Prayer tag off clears the answered date; putting it '
+        'back lists it under Praying for again', () async {
+      await journal.apply(
+        saveOf('c1', 'j1', 'Words.', tags: {JournalTag.prayer}),
+      );
+      await journal.apply(answerOf('c2', 'j1'));
+      await journal.apply(saveOf('c3', 'j1', 'Words.', tags: {JournalTag.win}));
+
+      var entry = await read('j1');
+      expect(entry.tags.toList(), [JournalTag.win]);
+      expect(entry.answeredOn, isNull);
+      expect(entry.isPrayer, isFalse);
+      var list = await entries();
+      expect(JournalPrayers.prayingFor(list), isEmpty);
+      expect(JournalPrayers.answered(list), isEmpty);
+
+      await journal.apply(
+        saveOf('c4', 'j1', 'Words.', tags: {JournalTag.win, JournalTag.prayer}),
+      );
+      entry = await read('j1');
+      expect(entry.answeredOn, isNull);
+      list = await entries();
+      expect(JournalPrayers.prayingFor(list).single.id, 'j1');
+      expect(JournalPrayers.answered(list), isEmpty);
+    });
+
+    test('a mark or a change of tags from a page that saw an older copy is '
+        'refused, and the newer copy stands', () async {
+      await journal.apply(
+        saveOf('c1', 'j1', 'Words.', tags: {JournalTag.prayer}),
+      );
+      // The tag is taken off on another page.
+      await journal.apply(
+        saveOf('c2', 'j1', 'Words.', tags: const <JournalTag>{}),
+      );
+      expect(
+        await journal.apply(answerOf('c3', 'j1', baseRevision: 1)),
+        JournalOutcome.changedElsewhere,
+      );
+
+      // The tag is back, but this page still saw revision 1.
+      await journal.apply(
+        saveOf('c4', 'j1', 'Words.', tags: {JournalTag.prayer}),
+      );
+      expect(
+        await journal.apply(answerOf('c5', 'j1', baseRevision: 1)),
+        JournalOutcome.changedElsewhere,
+      );
+      expect((await read('j1')).answeredOn, isNull);
+      expect(
+        await journal.apply(answerOf('c6', 'j1', baseRevision: 3)),
+        JournalOutcome.applied,
+      );
+
+      // A page filled before the mark cannot take the tag off over it.
+      expect(
+        await journal.apply(
+          saveOf(
+            'c7',
+            'j1',
+            'Words.',
+            tags: const <JournalTag>{},
+            baseRevision: 3,
+          ),
+        ),
+        JournalOutcome.changedElsewhere,
+      );
+      final entry = await read('j1');
+      expect(entry.answeredOn, dec31);
+      expect(entry.isPrayer, isTrue);
+      expect(entry.revision, 4);
+      expect((await journal.changesFor(owner, 'j1')).map((c) => c.id), [
+        'c1',
+        'c2',
+        'c4',
+        'c6',
+      ]);
+    });
+
+    test('another owner can neither tag, mark nor reopen an entry, nor see '
+        'it on either list', () async {
+      await journal.apply(
+        saveOf('c1', 'j1', 'Mine.', tags: {JournalTag.prayer}),
+      );
+      expect(
+        await journal.apply(answerOf('c2', 'j1', ownerId: 'someone-else')),
+        JournalOutcome.entryGone,
+      );
+      expect(
+        await journal.apply(
+          saveOf(
+            'c3',
+            'j1',
+            'Mine.',
+            ownerId: 'someone-else',
+            tags: const <JournalTag>{},
+          ),
+        ),
+        JournalOutcome.entryGone,
+      );
+      await journal.apply(answerOf('c4', 'j1'));
+      expect(
+        await journal.apply(reopenOf('c5', 'j1', ownerId: 'someone-else')),
+        JournalOutcome.entryGone,
+      );
+      // Nor send, under his own name, a mark that is stored.
+      expect(
+        await journal.apply(answerOf('c4', 'j1', ownerId: 'someone-else')),
+        JournalOutcome.entryGone,
+      );
+
+      final theirs = await entries('someone-else');
+      expect(theirs, isEmpty);
+      expect(JournalPrayers.prayingFor(theirs), isEmpty);
+      expect(JournalPrayers.answered(theirs), isEmpty);
+      final entry = await read('j1');
+      expect(entry.isAnswered, isTrue);
+      expect(entry.tags.toList(), [JournalTag.prayer]);
+      expect(entry.revision, 2);
+    });
+
+    test('the same mark, or the same change of tags, sent twice is applied '
+        'once, also after "Undo"', () async {
+      await journal.apply(
+        saveOf('c1', 'j1', 'Words.', tags: {JournalTag.prayer}),
+      );
+      final mark = answerOf('c2', 'j1');
+      expect(await journal.apply(mark), JournalOutcome.applied);
+      expect(await journal.apply(mark), JournalOutcome.duplicate);
+      expect((await read('j1')).revision, 2);
+
+      await journal.apply(reopenOf('c3', 'j1'));
+      // A late copy of the mark does not answer it again.
+      expect(await journal.apply(mark), JournalOutcome.duplicate);
+      var entry = await read('j1');
+      expect(entry.isPrayingFor, isTrue);
+      expect(entry.revision, 3);
+
+      final tagging = saveOf('c4', 'j1', 'Words.', tags: {JournalTag.win});
+      expect(await journal.apply(tagging), JournalOutcome.applied);
+      await journal.apply(
+        saveOf('c5', 'j1', 'Words.', tags: {JournalTag.prayer}),
+      );
+      expect(await journal.apply(tagging), JournalOutcome.duplicate);
+      entry = await read('j1');
+      expect(entry.tags.toList(), [JournalTag.prayer]);
+      expect(entry.revision, 5);
+      expect(await journal.changesFor(owner, 'j1'), hasLength(5));
+    });
+
+    test('a delete takes a prayer off both lists for good', () async {
+      await journal.apply(
+        saveOf(
+          'c1',
+          'j1',
+          'Answered.',
+          tags: {JournalTag.prayer, JournalTag.family},
+        ),
+      );
+      await journal.apply(answerOf('c2', 'j1'));
+      await journal.apply(
+        saveOf('c3', 'j2', 'Still praying.', tags: {JournalTag.prayer}),
+      );
+
+      expect(await journal.apply(deleteOf('c4', 'j1')), JournalOutcome.applied);
+      expect(await journal.apply(deleteOf('c5', 'j2')), JournalOutcome.applied);
+
+      final list = await entries();
+      expect(list, isEmpty);
+      expect(JournalPrayers.prayingFor(list), isEmpty);
+      expect(JournalPrayers.answered(list), isEmpty);
+      expect(
+        await journal.apply(reopenOf('c6', 'j1')),
+        JournalOutcome.entryGone,
+      );
+      expect(
+        await journal.apply(answerOf('c7', 'j2')),
+        JournalOutcome.entryGone,
+      );
+      expect(
+        await journal.apply(
+          saveOf('c8', 'j2', 'Back.', tags: {JournalTag.prayer}),
+        ),
+        JournalOutcome.entryGone,
+      );
+      // Nor does a late copy of the mark bring anything back.
+      expect(
+        await journal.apply(answerOf('c2', 'j1')),
+        JournalOutcome.entryGone,
+      );
+      expect(await journal.entry(owner, 'j1'), isNull);
+      expect(await journal.entry(owner, 'j2'), isNull);
+    });
+
+    test('Answered lists the most recently answered first', () async {
+      await journal.apply(
+        saveOf(
+          'c1',
+          'j1',
+          'One.',
+          tags: {JournalTag.prayer},
+          at: DateTime(2026, 12, 1, 7),
+        ),
+      );
+      await journal.apply(
+        saveOf(
+          'c2',
+          'j2',
+          'Two.',
+          tags: {JournalTag.prayer},
+          at: DateTime(2026, 12, 2, 7),
+        ),
+      );
+      await journal.apply(
+        saveOf(
+          'c3',
+          'j3',
+          'Three.',
+          tags: {JournalTag.prayer},
+          at: DateTime(2026, 12, 3, 7),
+        ),
+      );
+      await journal.apply(answerOf('c4', 'j3', at: DateTime(2026, 12, 20, 7)));
+      await journal.apply(answerOf('c5', 'j1', at: DateTime(2026, 12, 25, 7)));
+
+      final list = await entries();
+      expect(JournalPrayers.answered(list).map((e) => e.id), ['j1', 'j3']);
+      expect(JournalPrayers.prayingFor(list).map((e) => e.id), ['j2']);
+    });
+
+    test('the list is sent again after a mark', () async {
+      await journal.apply(
+        saveOf('c1', 'j1', 'Words.', tags: {JournalTag.prayer}),
+      );
+      final seen = <LocalDate?>[];
+      final listening = journal
+          .watchEntries(owner)
+          .listen((list) => seen.add(list.single.answeredOn));
+      addTearDown(listening.cancel);
+      await pumpEventQueue();
+
+      await journal.apply(answerOf('c2', 'j1'));
+      await pumpEventQueue();
+      await journal.apply(reopenOf('c3', 'j1'));
+      await pumpEventQueue();
+
+      expect(seen.first, isNull);
+      expect(seen, contains(dec31));
+      expect(seen.last, isNull);
+    });
   });
 }

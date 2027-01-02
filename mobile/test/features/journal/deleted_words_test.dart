@@ -89,6 +89,68 @@ void main() {
   // On the database's own isolate, as on a phone.
   Future<LocalStore> open(Directory folder) => openLocalStoreIn(folder);
 
+  test(
+    'deletion removes the words, tag and answered date of a prayer from native files',
+    () async {
+      final folder = await temporaryFolder();
+      final store = await open(folder);
+      final owner = store.ownerId;
+      final markers = ['private-words-8521', '"prayer"', '2028-09-13'];
+      try {
+        expect(
+          await store.journal.apply(
+            saveOf(
+              'c1',
+              'entry',
+              markers.first,
+              ownerId: owner,
+              tags: {JournalTag.prayer},
+            ),
+          ),
+          JournalOutcome.applied,
+        );
+        final entry = (await store.journal.entry(owner, 'entry'))!;
+        expect(
+          await store.journal.apply(
+            JournalChange.markAnswered(
+              id: 'c2',
+              ownerId: owner,
+              entryId: 'entry',
+              at: DateTime(2028, 9, 13, 12),
+              baseRevision: entry.revision,
+            ),
+          ),
+          JournalOutcome.applied,
+        );
+        for (final marker in markers) {
+          expect(_found(folder, marker), greaterThan(0));
+        }
+        final answered = (await store.journal.entry(owner, 'entry'))!;
+        expect(answered.isAnswered, isTrue);
+        expect(
+          await store.journal.apply(
+            deleteOf(
+              'c3',
+              'entry',
+              ownerId: owner,
+              baseRevision: answered.revision,
+            ),
+          ),
+          JournalOutcome.applied,
+        );
+        expect(await store.journal.entry(owner, 'entry'), isNull);
+        for (final marker in markers) {
+          expect(_found(folder, marker), 0);
+        }
+      } finally {
+        await store.close();
+      }
+      for (final marker in markers) {
+        expect(_found(folder, marker), 0);
+      }
+    },
+  );
+
   test('the words of a deleted entry, its question, and what it said before '
       'he changed it are in none of the files, while the app is open and '
       'after it is closed; another entry keeps its words', () async {
