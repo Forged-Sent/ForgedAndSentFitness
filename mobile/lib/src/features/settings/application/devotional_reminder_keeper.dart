@@ -37,6 +37,9 @@ enum ReminderTrouble {
   /// It is on, and the phone does not show this app's notifications.
   notAllowed,
 
+  /// The stored reminder or its delivery history could not be read.
+  settingsUnreadable,
+
   /// The phone did not take a reminder, or did not take one back.
   phoneFailed,
 }
@@ -211,7 +214,21 @@ class DevotionalReminderKeeper {
 
   Future<void> _sync() async {
     if (_disposed) return;
-    final reminder = await _settings.devotionalReminder();
+    final DevotionalReminder reminder;
+    final Map<LocalDate, DateTime> before;
+    final Set<LocalDate> observed;
+    try {
+      reminder = await _settings.devotionalReminder();
+      if (_disposed) return;
+      before = reminder.on ? await _settings.remindersGiven() : const {};
+      if (_disposed) return;
+      observed = reminder.on
+          ? await _settings.observedReminderDays()
+          : const {};
+    } on Object {
+      _say(ReminderTrouble.settingsUnreadable);
+      return;
+    }
     if (_disposed) return;
     final waiting = await _reminders.waiting();
     if (_disposed) return;
@@ -241,9 +258,7 @@ class DevotionalReminderKeeper {
     final now = _clock.now();
     final ahead = _clockAhead();
     final today = LocalDate.of(now);
-    final before = await _settings.remindersGiven();
     final todays = before[today];
-    final observed = await _settings.observedReminderDay();
 
     // A day's number comes round again after a month, so one that waits for a
     // moment far from this one is another day's.
@@ -266,26 +281,20 @@ class DevotionalReminderKeeper {
             !stillWaits(day, at))
           day: at,
     };
-    // It is evidence only when allowed. A day no later than one observed
-    // already stays so, also if the channel is turned off afterwards.
-    final delivered = <LocalDate, DateTime>{
-      for (final MapEntry(key: day, value: at) in gone.entries)
-        if (allowed == true ||
-            (observed != null && day.iso.compareTo(observed.iso) <= 0))
-          day: at,
-    };
-    // Where the phone does not say, nothing is concluded and nothing is
-    // thrown away: a later sync can still judge it.
-    final kept = allowed == null ? gone : delivered;
-    final latest = allowed == true && gone.isNotEmpty
-        ? gone.keys.reduce((a, b) => a.iso.compareTo(b.iso) >= 0 ? a : b)
-        : null;
+    final oldest = today.addDays(-_evidenceFor.inDays);
     final observedDays = <LocalDate>{
-      if (observed != null) observed,
-      ...delivered.keys,
+      for (final day in observed)
+        if (day.iso.compareTo(oldest.iso) >= 0) day,
+      if (allowed == true) ...gone.keys,
+    };
+    // A failed permission read leaves past instants pending judgment. Hold
+    // those dates back from scheduling so their evidence survives the retry.
+    final kept = <LocalDate, DateTime>{
+      for (final MapEntry(key: day, value: at) in gone.entries)
+        if (allowed == null || observedDays.contains(day)) day: at,
     };
     final reminded = observedDays.contains(today);
-    final row = _row(reminder, now, observedDays: observedDays);
+    final row = _row(reminder, now, skipDays: {...observedDays, ...kept.keys});
 
     final taken = <LocalDate, DateTime>{};
     for (final (:day, :at) in row) {
@@ -339,8 +348,9 @@ class DevotionalReminderKeeper {
     if (_disposed) return;
 
     try {
-      if (latest != null && latest != observed) {
-        await _settings.setObservedReminderDay(latest);
+      if (observedDays.length != observed.length ||
+          !observedDays.containsAll(observed)) {
+        await _settings.setObservedReminderDays(observedDays);
       }
       if (_disposed) return;
       await _settings.setRemindersGiven(<LocalDate, DateTime>{
@@ -365,18 +375,17 @@ class DevotionalReminderKeeper {
   static bool Function(({LocalDate day, DateTime at})) _isOn(LocalDate day) =>
       (one) => one.day == day;
 
-  /// The next [days] reminders. Skip each observed calendar day even if
-  /// moving west put it ahead of the current date.
+  /// The next [days] reminders, excluding delivered or unresolved dates.
   List<({LocalDate day, DateTime at})> _row(
     DevotionalReminder reminder,
     DateTime now, {
-    required Set<LocalDate> observedDays,
+    required Set<LocalDate> skipDays,
   }) {
     final row = <({LocalDate day, DateTime at})>[];
     for (var n = 0; row.length < days; n++) {
       final day = LocalDate.of(now).addDays(n);
       final at = _timeOn(day, reminder.hour, reminder.minute);
-      if (!at.isAfter(now.toUtc()) || observedDays.contains(day)) continue;
+      if (!at.isAfter(now.toUtc()) || skipDays.contains(day)) continue;
       row.add((day: day, at: at));
     }
     return row;

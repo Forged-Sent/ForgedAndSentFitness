@@ -29,6 +29,8 @@ abstract final class ReminderText {
       'so none comes.';
   static const String phoneFailed =
       'Your phone did not take this change. Close the app and open it again.';
+  static const String settingsUnreadable =
+      'Your reminder settings could not be loaded. Close the app and open it again.';
 }
 
 /// Settings: the morning devotional's reminder, off until he turns it on.
@@ -91,6 +93,7 @@ class _DevotionalReminderSectionState
         ReminderTrouble.notAllowed =>
           reminder.on ? ReminderText.notAllowed : null,
         ReminderTrouble.phoneFailed => ReminderText.phoneFailed,
+        ReminderTrouble.settingsUnreadable => ReminderText.settingsUnreadable,
       },
     };
 
