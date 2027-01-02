@@ -41,11 +41,127 @@ Future<void> _saveFromPen(WidgetTester tester, String text) async {
   await tapVisible(tester, entrySave);
 }
 
+class _StaleWatchJournal extends TestJournalRepository {
+  bool emptyFirst = false;
+  Completer<void>? watchGate;
+  @override
+  Stream<List<JournalEntry>> watchEntries(String ownerId) {
+    final live = super.watchEntries(ownerId).asyncMap((entries) async {
+      await watchGate?.future;
+      return entries;
+    });
+    if (!emptyFirst) return live;
+    emptyFirst = false;
+    return _prependEmpty(live);
+  }
+
+  Stream<List<JournalEntry>> _prependEmpty(
+    Stream<List<JournalEntry>> live,
+  ) async* {
+    yield const [];
+    yield* live;
+  }
+}
+
 void main() {
   setUpAll(loadAppFonts);
 
   group('the saved card (built on choice A of the record '
       '2026-12-06-journal-after-a-save)', () {
+    testWidgets('stale empty first watch cannot call a successful save gone', (
+      tester,
+    ) async {
+      final journal = _StaleWatchJournal();
+      await pumpApp(tester, store: testStore(journal: journal));
+      await tester.tap(heroButton(FsHeroActionKind.journal));
+      await tester.pumpAndSettle();
+      await typeInto(tester, entryBox, 'Private new words.');
+      final gate = journal.watchGate = Completer<void>();
+      addTearDown(() {
+        if (!gate.isCompleted) gate.complete();
+      });
+      journal.emptyFirst = true;
+      await tapVisible(tester, entrySave);
+      expect(find.text(JournalEntryText.gone), findsNothing);
+      journal.watchGate = null;
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(_words).data, 'Private new words.');
+    });
+
+    testWidgets(
+      'returning to saved card cannot expose a deleted entry while watch lags',
+      (tester) async {
+        final journal = _StaleWatchJournal();
+        final app = await pumpApp(tester, store: testStore(journal: journal));
+        await _saveFromPen(tester, 'Private words before deletion.');
+        final id = (await app.savedJournal(tester)).single.id;
+        await openTab(tester, 'Walk');
+        final gate = journal.watchGate = Completer<void>();
+        addTearDown(() {
+          if (!gate.isCompleted) gate.complete();
+        });
+        await journal.apply(
+          JournalChange.delete(
+            id: 'deleted-on-walk',
+            ownerId: app.ownerId,
+            entryId: id,
+            at: referenceTime,
+          ),
+        );
+        await tester.pump();
+        await openTab(tester, 'Today');
+        expect(find.text('Private words before deletion.'), findsNothing);
+        expect(_words, findsNothing);
+        journal.watchGate = null;
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(find.text(JournalEntryText.gone), findsOneWidget);
+      },
+    );
+
+    testWidgets('saved card callbacks cannot act from another tab', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await _saveFromPen(tester, 'Private saved.');
+      final oldDone = tester.widget<FsButton>(_done).onPressed!;
+      final oldAnother = tester.widget<FsButton>(_another).onPressed!;
+      await openTab(tester, 'Walk');
+      oldDone();
+      oldAnother();
+      await tester.pumpAndSettle();
+      expect(find.byType(JournalPage), findsOneWidget);
+      await openTab(tester, 'Today');
+      expect(_card, findsOneWidget);
+      expect(find.text('Private saved.'), findsOneWidget);
+    });
+
+    testWidgets('old saved-card retry cannot restart a recovered read', (
+      tester,
+    ) async {
+      final journal = TestJournalRepository();
+      final app = await pumpApp(tester, store: testStore(journal: journal));
+      await _saveFromPen(tester, 'Kept words.');
+      final entry = (await app.savedJournal(tester)).single;
+      final provider = savedEntryProvider(entry.id);
+      final container = ProviderScope.containerOf(tester.element(_card));
+      journal.failReads = true;
+      container.invalidate(provider);
+      await tester.pumpAndSettle();
+      final retry = tester
+          .widget<FsButton>(find.widgetWithText(FsButton, 'TRY AGAIN'))
+          .onPressed!;
+      journal.failReads = false;
+      await tapVisible(tester, find.text('TRY AGAIN'));
+      expect(find.text('Kept words.'), findsOneWidget);
+      journal.failReads = true;
+      retry();
+      await tester.pumpAndSettle();
+      expect(find.text('Kept words.'), findsOneWidget);
+      expect(find.text('TRY AGAIN'), findsNothing);
+    });
+
     testWidgets('after a save from the pen it says the entry is saved, shows '
         'its start, and that only he can read it', (tester) async {
       final app = await pumpApp(tester);
@@ -192,6 +308,29 @@ void main() {
       await tapVisible(tester, savedOpenJournal);
       expect(find.byType(JournalPage), findsOneWidget);
       expect(find.text('Third entry.'), findsOneWidget);
+    });
+
+    testWidgets('before a save, system Back, Back and Close from Today’s pen '
+        'all return to Today', (tester) async {
+      final app = await pumpApp(tester);
+      final routes = <Future<void> Function()>[
+        () => systemBack(tester),
+        () => tapVisible(tester, find.text('‹ BACK')),
+        () => tapVisible(
+          tester,
+          find.byKey(const ValueKey<String>('fs-entry-close')),
+        ),
+      ];
+      for (final leave in routes) {
+        await tester.tap(heroButton(FsHeroActionKind.journal));
+        await tester.pumpAndSettle();
+        await typeInto(tester, entryBox, 'Not saved.');
+        await leave();
+        expect(find.byType(TodayPage), findsOneWidget);
+        expect(find.byType(JournalEntryPage), findsNothing);
+        expect(find.byType(JournalPage), findsNothing);
+      }
+      expect(await app.savedJournal(tester), isEmpty);
     });
 
     testWidgets('"Write another" gives an empty box, and what he writes there '

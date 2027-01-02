@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../domain/journal_entry.dart';
 
 /// The boundary between the journal screens and wherever entries are kept.
@@ -10,6 +12,13 @@ abstract interface class JournalRepository {
   /// Whether what is saved survives closing the app. False only for the
   /// in-memory store, and the screens say so.
   bool get durable;
+
+  /// In-process owner generation, advanced synchronously after an applied
+  /// change commits through this repository instance.
+  int generation(String ownerId);
+
+  /// Current generation followed by committed changes for this owner.
+  Stream<int> watchGeneration(String ownerId);
 
   /// One owner's entries that have not been deleted, newest first: the
   /// current list at once, then again after every change.
@@ -72,4 +81,25 @@ class StoredJournalChange {
 
   /// This change's place in this database's order of journal changes.
   final int counter;
+}
+
+/// An in-process signal; it contains no journal text or persistent data.
+class JournalGenerations {
+  final _values = <String, int>{};
+  final _events = StreamController<String>.broadcast(sync: true);
+
+  int current(String ownerId) => _values[ownerId] ?? 0;
+
+  void changed(String ownerId) {
+    _values[ownerId] = current(ownerId) + 1;
+    _events.add(ownerId);
+  }
+
+  Stream<int> watch(String ownerId) => Stream.multi((controller) {
+    final sub = _events.stream.listen((id) {
+      if (id == ownerId) controller.add(current(ownerId));
+    });
+    controller.add(current(ownerId));
+    controller.onCancel = sub.cancel;
+  });
 }
