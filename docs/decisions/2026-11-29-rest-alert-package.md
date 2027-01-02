@@ -2,7 +2,7 @@
 kind: decision
 decision_id: 2026-11-29-rest-alert-package
 title: The rest alert uses flutter_local_notifications 22.3.3 with timezone 0.11.2
-status: decided
+status: superseded
 decided_on: 2026-11-29
 decided_by: maintainer
 recorded_from: conversation of 2026-11-29

@@ -4,8 +4,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_shell.dart';
 import 'package:forged_and_sent/src/features/journal/domain/journal_entry.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
@@ -146,6 +149,56 @@ String _all(WorkoutSession session) => <Object?>[
 
 void main() {
   setUpAll(loadAppFonts);
+
+  for (final replayRoute in [false, true]) {
+    testWidgets(
+      replayRoute
+          ? 'write about route history cannot open for a replacement store'
+          : 'a retained write about tap cannot open for a replacement store',
+      (tester) async {
+        final app = await _finished(tester);
+        final replacement = testStore();
+        expect(replacement.ownerId, app.ownerId);
+        await showOnWorkoutPage(tester, _write);
+        final context = tester.element(find.byType(WorkoutPage));
+        final router = GoRouter.of(context);
+        final container = ProviderScope.containerOf(context, listen: false);
+        final scope = tester.widget<ProviderScope>(find.byType(ProviderScope));
+        final write = tester.widget<FsButton>(_write).onPressed!;
+        GoRouterState? route;
+        if (replayRoute) {
+          await _openEntry(tester);
+          expect(find.text(_question), findsOneWidget);
+          route = router.state;
+          router.go('/train');
+          await tester.pumpAndSettle();
+        }
+
+        container.updateOverrides([
+          localStoreProvider.overrideWithValue(replacement),
+          ...scope.overrides.skip(1),
+        ]);
+        if (route == null) {
+          write();
+        } else {
+          await tester.pumpAndSettle();
+          router.go(route.uri.toString(), extra: route.extra);
+        }
+        await tester.pumpAndSettle();
+
+        expect(find.text(_question), findsNothing);
+        expect(find.byType(JournalEntryPage), findsNothing);
+        expect(find.byType(WorkoutPage), findsOneWidget);
+        expect(entryBox, findsNothing);
+        expect(
+          await tester.runAsync(
+            () => replacement.journal.watchEntries(replacement.ownerId).first,
+          ),
+          isEmpty,
+        );
+      },
+    );
+  }
 
   test('the question line names the day and the title', () {
     expect(

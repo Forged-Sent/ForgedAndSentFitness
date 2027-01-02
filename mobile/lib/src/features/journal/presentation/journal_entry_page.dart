@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_store.dart';
 import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../core/event_id.dart';
@@ -25,10 +27,13 @@ abstract final class JournalEntryText {
       'faith. Only you can read your journal. It is never scored.';
   static const String hint = 'Write it down.';
   static const String empty = 'Write something first.';
+  static const String tooLong = 'Shorten your entry before saving.';
   static const String failed =
       'That did not save. Your entry is still here. Try again.';
   static const String deleteFailed =
       'That did not delete. Your entry is still here. Try again.';
+  static const String deleteChanged =
+      'This entry changed. Reopen it before deleting.';
   static const String delete = 'Delete this entry';
   static const String deleteSure = 'Tap again to delete this entry';
   static const String gone = 'This entry is no longer in your journal.';
@@ -46,10 +51,21 @@ abstract final class JournalEntryText {
 /// no set, no weight and no id, so nothing written here can find its way
 /// back to the workout.
 class AboutWorkout {
-  const AboutWorkout({required this.day, required this.title});
+  const AboutWorkout({required this.day, required this.title}) : _store = null;
+
+  AboutWorkout.fromStore({
+    required LocalStore store,
+    required this.day,
+    required this.title,
+  }) : _store = WeakReference(store);
 
   final LocalDate day;
   final String title;
+
+  // Route history may keep the extra after its store closes.
+  final WeakReference<LocalStore>? _store;
+
+  bool belongsTo(LocalStore store) => identical(_store?.target, store);
 
   /// The entry's question line: "Workout, Tue, Dec 8: Full Body A".
   String get question => 'Workout, ${shortDate(day)}: $title';
@@ -94,6 +110,41 @@ class JournalEntryPage extends ConsumerStatefulWidget {
 }
 
 class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
+  late final LocalStore _openedWith = ref.read(localStoreProvider);
+  bool _storeChanged = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = ref.watch(localStoreProvider);
+    _storeChanged |=
+        !identical(store, _openedWith) ||
+        widget.about?.belongsTo(store) == false;
+    if (_storeChanged) {
+      // Drop the controller, pending confirmation and route hold together.
+      // A matching owner or entry id does not identify a local store.
+      return _EntryNotice(
+        message: 'Your journal changed. Go back to open it again.',
+        onBack: widget.onDone,
+      );
+    }
+    return _EntryEditor(page: widget, store: store);
+  }
+}
+
+class _EntryEditor extends ConsumerStatefulWidget {
+  const _EntryEditor({required this.page, required this.store});
+
+  final JournalEntryPage page;
+  final LocalStore store;
+
+  @override
+  ConsumerState<_EntryEditor> createState() => _EntryEditorState();
+}
+
+class _EntryEditorState extends ConsumerState<_EntryEditor> {
+  bool get _active =>
+      mounted && identical(widget.store, ref.read(localStoreProvider));
+
   final TextEditingController _text = TextEditingController();
 
   /// The entry's text has been put in the box. Done once, so what he types
@@ -107,6 +158,8 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   /// The words the box was filled with: what is in the box and is not
   /// these is his, typed here and not yet saved.
   String? _filledText;
+  Set<JournalTag> _tags = const <JournalTag>{};
+  bool _requiresReopen = false;
 
   /// The id of every change this page has sent for its entry, stored or
   /// not: a save of its own that was stored without an answer is not
@@ -125,8 +178,8 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   DateTime? _newAt;
 
   /// The last save sent and not known to have been stored: its change id
-  /// and its text. Trying the same text again sends the same change.
-  ({String changeId, String text})? _attempt;
+  /// and its content. Trying the same content again sends the same change.
+  ({String changeId, String text, Set<JournalTag> tags})? _attempt;
 
   /// While a save or a delete is on its way he stays on the page.
   final StayWhileBusy _stay = StayWhileBusy();
@@ -142,6 +195,8 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   VoidCallback? _leaving;
   String? _message;
   bool _deleteArmed = false;
+  bool _deleteConflict = false;
+  String? _deleteChangeId;
 
   @override
   void didChangeDependencies() {
@@ -157,10 +212,14 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   }
 
   Future<void> _save(JournalEntry? editing) async {
-    if (_busy) return;
+    if (!_active || _busy) return;
     final text = JournalText.clean(_text.text);
     if (text == null) {
-      setState(() => _message = JournalEntryText.empty);
+      setState(() {
+        _message = _text.text.trim().isEmpty
+            ? JournalEntryText.empty
+            : JournalEntryText.tooLong;
+      });
       return;
     }
     final String entryId;
@@ -176,11 +235,16 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
       _busy = true;
       _message = null;
     });
-    final attempt = _attempt != null && _attempt!.text == text
-        ? _attempt!
-        : (changeId: ref.read(eventIdProvider)(), text: text);
+    final previous = _attempt;
+    final attempt =
+        previous != null &&
+            previous.text == text &&
+            setEquals(previous.tags, _tags)
+        ? previous
+        : (changeId: ref.read(eventIdProvider)(), text: text, tags: _tags);
+    final knownChanges = Set<String>.of(_sent);
     _attempt = attempt;
-    final about = widget.about;
+    final about = widget.page.about;
     // Recorded before the answer comes: a save can be stored and its
     // answer lost.
     _sent.add(attempt.changeId);
@@ -192,24 +256,33 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
           text: text,
           at: at,
           baseRevision: editing == null ? null : _filledRevision,
-          knownChanges: Set<String>.of(_sent),
+          knownChanges: knownChanges,
+          tags: attempt.tags,
           source: about == null ? JournalSource.pen : JournalSource.workout,
           prompt: about?.question ?? '',
         );
-    if (!mounted) return;
+    if (!_active) return;
     switch (result) {
       case EntrySave.saved:
-        final onSaved = widget.onSaved;
+        final onSaved = widget.page.onSaved;
         setState(
           () => _leaving = onSaved == null
-              ? widget.onDone
+              ? widget.page.onDone
               : () => onSaved(entryId),
         );
       case EntrySave.failed:
         _notStored(() => _message = JournalEntryText.failed);
       case EntrySave.separate:
         // Nothing was written over the entry as it now stands.
-        _notStored(_goOnAsNewEntry);
+        _notStored(() {
+          // Once separate, the draft belongs to this page even if its
+          // words match the entry that originally filled the editor.
+          if (_separate || !_filled || _hasEditedWords) {
+            _goOnAsNewEntry();
+          } else {
+            _requiresReopen = true;
+          }
+        });
     }
   }
 
@@ -219,7 +292,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   void _notStored(VoidCallback say) {
     setState(say);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _busy = false);
+      if (_active) setState(() => _busy = false);
     });
   }
 
@@ -232,18 +305,22 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     _attempt = null;
     _sent.clear();
     _deleteArmed = false;
+    _deleteConflict = false;
+    _deleteChangeId = null;
     _message = JournalEntryText.separate;
   }
 
-  /// True when the box holds words of his that were typed here over an
-  /// entry and are not saved.
-  bool get _hasUnsavedWords {
-    final typed = _text.text.trim();
-    return _filled && typed.isNotEmpty && typed != _filledText;
+  /// Only independently edited words may become a new entry after a
+  /// conflict. Changing tags alone does not make a copy of the old words.
+  bool get _hasEditedWords {
+    final text = _text.text.trim();
+    return text.isNotEmpty && text != _filledText?.trim();
   }
 
   Future<void> _delete(JournalEntry entry) async {
-    if (_busy) return;
+    if (!_active || _busy || _deleteConflict) return;
+    final revision = _filledRevision;
+    if (revision == null || entry.ownerId != widget.store.ownerId) return;
     if (!_deleteArmed) {
       setState(() => _deleteArmed = true);
       return;
@@ -252,20 +329,29 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
       _busy = true;
       _message = null;
     });
-    final deleted = await ref.read(journalActionsProvider).delete(entry.id);
-    if (!mounted) return;
-    if (deleted) {
-      setState(() => _leaving = widget.onDone);
+    final result = await ref
+        .read(journalActionsProvider)
+        .delete(
+          changeId: _deleteChangeId ??= ref.read(eventIdProvider)(),
+          entryId: entry.id,
+          baseRevision: revision,
+          knownChanges: _sent,
+        );
+    if (!_active) return;
+    if (result == EntryDelete.deleted) {
+      setState(() => _leaving = widget.page.onDone);
       return;
     }
     _notStored(() {
       _deleteArmed = false;
-      _message = JournalEntryText.deleteFailed;
+      _deleteConflict = result == EntryDelete.changed;
+      if (!_deleteConflict) _message = JournalEntryText.deleteFailed;
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final store = widget.store;
     // Another tab's pages are kept with their tickers off.
     if (TickerMode.valuesOf(context).enabled && _leaving != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _leaveStored());
@@ -276,41 +362,51 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     final entries = ref.watch(journalEntriesProvider);
 
     JournalEntry? editing;
-    if (widget.entryId != null && !_separate) {
-      final list = entries.value;
+    if (widget.page.entryId != null && !_separate) {
+      // Do not seed an editor from a previous store's cached list.
+      final list = entries.isLoading || entries.hasError ? null : entries.value;
       if (list == null) {
         return _plain(
-          entries.hasError
+          entries.hasError && !entries.isLoading
               ? 'Your journal could not be read.'
               : 'Loading your entry…',
         );
       }
       for (final entry in list) {
-        if (entry.id == widget.entryId) editing = entry;
+        if (entry.id == widget.page.entryId && entry.ownerId == store.ownerId) {
+          editing = entry;
+        }
       }
       if (editing == null) {
         // His own save or delete is on its way; its answer decides.
         if (_busy) return _plain('');
         // Gone, and not from this page: deleted somewhere else, or never
         // here. With nothing of his in the box there is nothing to keep.
-        if (!_hasUnsavedWords) return _plain(JournalEntryText.gone);
+        if (!_hasEditedWords) return _plain(JournalEntryText.gone);
         // Deleted somewhere else while he was changing it here. The box
         // and what he typed stay; the page goes on as a new entry.
         _goOnAsNewEntry();
+      } else if (_requiresReopen) {
+        return _plain('This entry changed. Reopen it from your journal.');
       } else if (!_filled) {
         _filled = true;
         _filledRevision = editing.revision;
         _filledText = editing.text;
+        _tags = editing.tags;
         _text.text = editing.text;
       }
     }
-    final isNew = widget.entryId == null || _separate;
+    final isNew = widget.page.entryId == null || _separate;
+    final message = [
+      if (_message case final message?) message,
+      if (_deleteConflict) JournalEntryText.deleteChanged,
+    ].join(' ');
 
     final when = editing == null
         ? '${shortDate(today)} · ${clockTime(ref.read(clockProvider).now())}'
         : '${shortDate(editing.day)} · ${clockTime(editing.createdAtLocal)}';
     // The question the entry answers, or the workout it is about.
-    final question = editing?.prompt ?? widget.about?.question ?? '';
+    final question = editing?.prompt ?? widget.page.about?.question ?? '';
     final note = FsText.bodySmall.copyWith(color: colors.textMuted);
 
     // Not a lazy list: the page is short, and every control on it should
@@ -352,6 +448,22 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
             minLines: 7,
             enabled: !_busy,
           ),
+          const SizedBox(height: FsSpacing.heroGap),
+          Semantics(header: true, child: Text('Tags', style: note)),
+          Wrap(
+            spacing: FsSpacing.heroGap,
+            children: <Widget>[
+              for (final tag in JournalTag.values)
+                FilterChip(
+                  label: Text(tag.label),
+                  selected: _tags.contains(tag),
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
+                  onSelected: _busy
+                      ? null
+                      : (selected) => _chooseTag(tag, selected),
+                ),
+            ],
+          ),
           if (!durable) ...<Widget>[
             const SizedBox(height: 8),
             Text(
@@ -361,12 +473,12 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
           ],
           Semantics(
             liveRegion: true,
-            child: _message == null
+            child: message.isEmpty
                 ? const SizedBox.shrink()
                 : Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
-                      _message!,
+                      message,
                       key: const ValueKey<String>('fs-entry-message'),
                       style: FsText.bodySmall.copyWith(
                         color: colors.danger,
@@ -391,7 +503,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
             label: 'Close',
             onPressed: _busy ? null : _leave,
           ),
-          if (editing != null) ...<Widget>[
+          if (editing != null && !_deleteConflict) ...<Widget>[
             const SizedBox(height: FsSpacing.block),
             Align(
               alignment: Alignment.centerLeft,
@@ -412,11 +524,25 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     return page;
   }
 
+  void _chooseTag(JournalTag tag, bool selected) {
+    if (!_active || _busy) return;
+    final next = Set<JournalTag>.of(_tags);
+    if (selected) {
+      next.add(tag);
+    } else {
+      next.remove(tag);
+    }
+    setState(() {
+      _tags = JournalTag.ordered(next);
+      _deleteArmed = false;
+    });
+  }
+
   /// Leaves after a change was stored, if the page is the one drawn. Nothing
   /// is waited for between that look and the leaving, so no tap can come in
   /// between and be undone.
   void _leaveStored() {
-    if (!mounted || !TickerMode.valuesOf(context).enabled) return;
+    if (!_active || !TickerMode.valuesOf(context).enabled) return;
     final leave = _leaving;
     _leaving = null;
     leave?.call();
@@ -425,10 +551,21 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   /// The page bar's Back, and Close. They wait while a change is on its way,
   /// also a tap that comes before the page is drawn again after Save.
   void _leave() {
-    if (!_busy) widget.onDone();
+    if (_active && !_busy) widget.page.onDone();
   }
 
-  Widget _plain(String message) {
+  Widget _plain(String message) =>
+      _EntryNotice(message: message, onBack: _leave);
+}
+
+class _EntryNotice extends StatelessWidget {
+  const _EntryNotice({required this.message, required this.onBack});
+
+  final String message;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
     final colors = FsColors.of(context);
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -438,9 +575,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
         FsSpacing.pageBottom,
       ),
       children: <Widget>[
-        // His own save can still be refused, and his words then come back:
-        // this page is not left before the answer either.
-        FsPageBar(onBack: _leave, trailing: 'Write it down'),
+        FsPageBar(onBack: onBack, trailing: 'Write it down'),
         const SizedBox(height: FsSpacing.block),
         Text(
           message,

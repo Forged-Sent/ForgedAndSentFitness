@@ -126,8 +126,10 @@ void main() {
     expect(lockedSummary, findsNothing);
     expect((await sessionOn(tester, day))!.finished, isFalse);
 
-    // He scrolls back up to the set, adds the weight, and on the second
-    // set types a weight and no reps.
+    // Fix it brings this required field into view on the phone. Do not
+    // let the typing helper scroll to it before checking the landing.
+    await tester.pumpAndSettle();
+    expect(weightField(0, 0).hitTestable(), findsOneWidget);
     await dragToTop(tester, scrollableOf(WorkoutPage));
     await typeNumber(tester, weightField(0, 0), '135');
     await typeNumber(tester, weightField(0, 1), '140');
@@ -148,6 +150,20 @@ void main() {
     expect(find.byType(FsDialog), findsNothing);
     expect(lockedSummary, findsNothing);
     expect((await sessionOn(tester, day))!.finished, isFalse);
+
+    // Review the second set, leaving both entered weights alone.
+    await showOnWorkoutPage(tester, finishWorkoutButton);
+    await tester.tap(finishWorkoutButton);
+    await tester.pumpAndSettle();
+    await pumpUntilFound(tester, anyway);
+    await showAndTap(tester, find.textContaining('a weight but no reps').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(FsDialog), findsNothing);
+    expect(repsField(0, 1).hitTestable(), findsOneWidget);
+    final reviewing = (await sessionOn(tester, day))!;
+    expect(reviewing.finished, isFalse);
+    expect(reviewing.exercises.first.sets[1].weightLb, 140);
+    expect(reviewing.exercises.first.sets[1].reps, isNull);
 
     // Finish without them.
     await showOnWorkoutPage(tester, finishWorkoutButton);

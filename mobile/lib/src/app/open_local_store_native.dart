@@ -3,6 +3,7 @@ import 'dart:io';
 import '../features/journal/data/drift_journal_repository.dart';
 import '../features/settings/data/settings_repository.dart';
 import '../features/today/data/drift_day_repository.dart';
+import '../features/today/data/drift_personal_habits_repository.dart';
 import '../features/workout/data/drift_workout_repository.dart';
 import '../storage/native_storage.dart';
 import 'local_store.dart';
@@ -32,8 +33,12 @@ Future<LocalStore> openLocalStoreIn(
   return LocalStore(
     ownerId: ownerId,
     days: days,
-    journal: DriftJournalRepository(database),
+    journal: DriftJournalRepository(
+      database,
+      afterDelete: () => overwriteSpaceFreedBefore(database),
+    ),
     settings: DriftSettingsRepository(database),
+    personalHabits: DriftPersonalHabitsRepository(database, ownerId),
     workouts: DriftWorkoutRepository(database, days),
     close: database.close,
   );

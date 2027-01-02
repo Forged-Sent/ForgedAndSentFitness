@@ -1392,7 +1392,7 @@
       "type": "decision",
       "label": "Whether a deleted entry's words leave the app's files at once",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: overwrite freed space and empty the write-ahead file after a delete, finished at the next start if held up; leave it and say so; or encrypt the journal now and rewrite the file. Flash storage below the files is beyond any choice.",
+      "detail": "Decided 2026-12-26, choice A: overwrite the space a delete frees. The app keeps no write-ahead file, so there is none to empty. Flash storage below the files is beyond any choice.",
       "prompts": [
         "p17"
       ],
@@ -1740,7 +1740,7 @@
       "type": "contract",
       "label": "Settings (FNS-015) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed contract for the sections of Settings that are not built: each section belongs to one contract and is drawn only when its feature is built. Three questions in it are open records: appearance, daily reminders, and where he downloads his data.",
+      "detail": "Proposed contract for the sections of Settings that are not built: each section belongs to one contract and is drawn only when its feature is built. Its three questions, appearance, daily reminders and where he downloads his data, are decided; appearance is built.",
       "prompts": [
         "p17",
         "p15"
@@ -3116,9 +3116,9 @@
       "group": "today",
       "availability": "implemented",
       "outcome": "Change how the app behaves for him, and reach his journal, the credits and Build status.",
-      "gap": "One switch exists. The prototype's sixteen sections are not built; reminders and health are stubs there and delete is incomplete (U8).",
-      "nextAction": "Answer FNS-015's three open records, then approve or change it; each other section comes with its own contract. Sign-in and security belongs to S4a.",
-      "waitingOn": "maintainer-decision",
+      "gap": "Light or dark and one switch exist. The prototype's sixteen sections are not built; reminders and health are stubs there and delete is incomplete (U8).",
+      "nextAction": "Approve FNS-015 or change it; each other section comes with its own contract. Sign-in and security belongs to S4a.",
+      "waitingOn": "maintainer-approval",
       "items": [
         {
           "label": "Preview points switch, off by default (Q5)",
@@ -3199,10 +3199,23 @@
         },
         {
           "label": "Appearance",
-          "state": "remaining",
+          "state": "built",
+          "work": [
+            "Settings: light or dark"
+          ],
           "blockedBy": [
-            "c-settings",
             "c-settings-appearance"
+          ],
+          "note": "Choice B of the record, decided on 2026-12-26: Dark, Light or Follow the phone, kept on this phone.",
+          "tests": [
+            {
+              "path": "mobile/test/features/settings/appearance_test.dart",
+              "contains": "own look, immediately and on an in-memory relaunch"
+            },
+            {
+              "path": "mobile/test/features/settings/appearance_test.dart",
+              "contains": "after SQLite reopens with"
+            }
           ]
         },
         {
@@ -3303,7 +3316,8 @@
         "drawExportSettings"
       ],
       "tests": [
-        "mobile/test/features/settings/settings_page_test.dart"
+        "mobile/test/features/settings/settings_page_test.dart",
+        "mobile/test/features/settings/appearance_test.dart"
       ],
       "routes": [
         {
@@ -3321,6 +3335,11 @@
           "kind": "page",
           "label": "Settings page",
           "path": "mobile/lib/src/features/settings/presentation/settings_page.dart"
+        },
+        {
+          "kind": "widget",
+          "label": "Light or dark card",
+          "path": "mobile/lib/src/features/settings/presentation/appearance_card.dart"
         },
         {
           "kind": "store",
@@ -5088,8 +5107,8 @@
       "group": "walk",
       "availability": "implemented",
       "outcome": "Read his private journal entries and open or start one.",
-      "gap": "The Walk tab opens on the journal. Tags, the prayer tabs, search, 'On this day', the saved card and export are not built, and the journal stays on the phone, unencrypted (Q8). They are a proposed section of FNS-003 with seven open records.",
-      "nextAction": "Answer the seven open records of the proposed journal section (tags and prayers, export, deleted words, the Sabbath self-check, 'On this day', the landing after a save, 'Write about this workout'), then approve the section or change it.",
+      "gap": "The Walk tab opens on the journal. Tags, the prayer tabs, search, 'On this day', the saved card and export are not built, and the app does not send the private journal to a server. It is unencrypted (Q8) and may appear in phone backups. FNS-003 describes the proposed features. Deletion overwrites newly freed database space. Cleanup of older copies can require a retry.",
+      "nextAction": "Build the remaining decided journal features, including the preview before sharing the Sabbath self-check, and review the proposed section for approval.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -5331,7 +5350,7 @@
           "evidence": [
             {
               "path": "mobile/lib/src/features/journal/presentation/journal_page.dart",
-              "contains": "label: 'Open entry from $when. $preview'"
+              "contains": "'Open entry from $when'"
             }
           ]
         }
@@ -5422,11 +5441,13 @@
           ]
         },
         {
-          "label": "What stays on disk after a delete",
-          "state": "remaining",
-          "blockedBy": [
-            "c-journal",
-            "c-journal-deleted"
+          "label": "Deleted words are overwritten in the app's files",
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/deleted_words_test.dart",
+              "contains": "the words of a deleted entry, its question, and what it said before "
+            }
           ]
         },
         {

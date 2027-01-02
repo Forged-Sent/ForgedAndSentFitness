@@ -37,7 +37,8 @@ final journalHasEntryProvider = Provider.autoDispose.family<bool, String>((
   entryId,
 ) {
   final entries = ref.watch(journalEntriesProvider);
-  return !entries.hasError &&
+  return !entries.isLoading &&
+      !entries.hasError &&
       (entries.value?.any((entry) => entry.id == entryId) ?? false);
 });
 
@@ -218,7 +219,7 @@ class DevotionalDraftNotifier extends Notifier<DevotionalDraft> {
     // Recorded before the answer comes: a save can be stored and its
     // answer lost.
     final sent = <String>{...draft.sent, attempt.changeId};
-    state = DevotionalDraft(
+    final pending = DevotionalDraft(
       text: draft.text,
       status: DraftStatus.saving,
       prompt: answered,
@@ -228,6 +229,8 @@ class DevotionalDraftNotifier extends Notifier<DevotionalDraft> {
       sent: sent,
       clears: draft.clears,
     );
+
+    state = pending;
 
     JournalOutcome? outcome;
     try {
@@ -249,7 +252,13 @@ class DevotionalDraftNotifier extends Notifier<DevotionalDraft> {
       // Nothing about the failure is logged: the message could carry text.
       outcome = null;
     }
-    if (!ref.mounted) return;
+    // The notifier can survive a store replacement. Only the draft that
+    // started this write can receive its answer.
+    if (!ref.mounted ||
+        !identical(store, ref.read(localStoreProvider)) ||
+        !identical(state, pending)) {
+      return;
+    }
 
     if (outcome == JournalOutcome.applied ||
         outcome == JournalOutcome.duplicate) {
@@ -300,6 +309,8 @@ enum EntrySave {
   separate,
 }
 
+enum EntryDelete { deleted, changed, failed }
+
 /// Saves and deletes from the entry page.
 class JournalActions {
   JournalActions(this._ref);
@@ -329,6 +340,7 @@ class JournalActions {
     required Set<String> knownChanges,
     JournalSource source = JournalSource.pen,
     String prompt = '',
+    Set<JournalTag>? tags,
   }) async {
     final store = _ref.read(localStoreProvider);
     try {
@@ -343,6 +355,7 @@ class JournalActions {
           prompt: prompt,
           baseRevision: baseRevision,
           knownChanges: knownChanges,
+          tags: tags,
         ),
       );
       return switch (outcome) {
@@ -355,22 +368,86 @@ class JournalActions {
     }
   }
 
-  /// Deletes the entry. True only when the transaction committed.
-  Future<bool> delete(String entryId) async {
+  /// Creates a guarded change once, so Retry can send the same event even
+  /// when the first attempt committed but its answer did not arrive.
+  JournalChange prayerChange({
+    required String entryId,
+    required int revision,
+    required LocalDate? answeredOn,
+  }) {
+    final store = _ref.read(localStoreProvider);
+    final id = _ref.read(eventIdProvider)();
+    final at = _ref.read(clockProvider).now();
+    return answeredOn == null
+        ? JournalChange.reopen(
+            id: id,
+            ownerId: store.ownerId,
+            entryId: entryId,
+            at: at,
+            baseRevision: revision,
+          )
+        : JournalChange.markAnswered(
+            id: id,
+            ownerId: store.ownerId,
+            entryId: entryId,
+            at: at,
+            baseRevision: revision,
+            answeredOn: answeredOn,
+          );
+  }
+
+  Future<EntrySave> applyPrayerChange(JournalChange change) async {
+    final store = _ref.read(localStoreProvider);
+    if (change.ownerId != store.ownerId) return EntrySave.separate;
+    try {
+      switch (await store.journal.apply(change)) {
+        case JournalOutcome.applied:
+          return EntrySave.saved;
+        case JournalOutcome.duplicate:
+          final current = await store.journal.entry(
+            store.ownerId,
+            change.entryId,
+          );
+          return current != null &&
+                  current.isPrayer &&
+                  current.revision == change.baseRevision! + 1 &&
+                  current.answeredOn == change.answeredOn
+              ? EntrySave.saved
+              : EntrySave.separate;
+        case JournalOutcome.entryGone:
+        case JournalOutcome.changedElsewhere:
+          return EntrySave.separate;
+      }
+    } catch (_) {
+      return EntrySave.failed;
+    }
+  }
+
+  /// Deletes the entry only if it still matches the editor's version.
+  Future<EntryDelete> delete({
+    required String changeId,
+    required String entryId,
+    required int baseRevision,
+    required Set<String> knownChanges,
+  }) async {
     final store = _ref.read(localStoreProvider);
     try {
-      await store.journal.apply(
+      final outcome = await store.journal.apply(
         JournalChange.delete(
-          id: _ref.read(eventIdProvider)(),
+          id: changeId,
           ownerId: store.ownerId,
           entryId: entryId,
           at: _ref.read(clockProvider).now(),
+          baseRevision: baseRevision,
+          knownChanges: knownChanges,
         ),
       );
       // Already gone is as good as deleted.
-      return true;
+      return outcome == JournalOutcome.changedElsewhere
+          ? EntryDelete.changed
+          : EntryDelete.deleted;
     } catch (_) {
-      return false;
+      return EntryDelete.failed;
     }
   }
 }
