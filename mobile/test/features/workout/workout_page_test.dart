@@ -393,6 +393,80 @@ void main() {
     expect(find.byType(FsDialog), findsNothing);
   });
 
+  for (final swapping in [false, true]) {
+    testWidgets(
+      'a store change retires the open ${swapping ? 'swap' : 'prayer'} dialog',
+      (tester) async {
+        await pumpApp(tester, clock: TestClock(liftingEvening));
+        await openTodaysWorkout(tester);
+        if (swapping) {
+          await startWorkout(tester);
+          final alt = find.byKey(const ValueKey('fs-swap-0'));
+          await showOnWorkoutPage(tester, alt);
+          await tester.tap(alt);
+        } else {
+          await tester.tap(startWorkoutButton);
+        }
+        await tester.pumpAndSettle();
+        expect(find.byType(FsDialog), findsOneWidget);
+        final scope = tester.widget<ProviderScope>(find.byType(ProviderScope));
+        final other = testStore();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              localStoreProvider.overrideWithValue(other),
+              ...scope.overrides.skip(1),
+            ],
+            child: scope.child,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(FsDialog, skipOffstage: false), findsNothing);
+        expect(
+          find.byType(WorkoutPrayerDialog, skipOffstage: false),
+          findsNothing,
+        );
+        expect(
+          await tester.runAsync(
+            () => other.workouts.readSession(other.ownerId, _monday),
+          ),
+          isNull,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'Go to lift returns with a focused box after the keyboard closes',
+    (tester) async {
+      await pumpApp(tester, clock: TestClock(liftingEvening), textScale: 1.2);
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final go = find.byKey(const ValueKey('fs-go-to-lift'));
+      final box = repsField(0, 0);
+      // Leave room for the caret without triggering a scroll to reveal it.
+      await Scrollable.ensureVisible(tester.element(box), alignment: 0.5);
+      await tester.pumpAndSettle();
+      expect(go, findsOneWidget);
+      final y = tester.getTopLeft(box).dy;
+      await tester.tap(box);
+      await tester.pumpAndSettle();
+      final focus = FocusManager.instance.primaryFocus;
+      expect(tester.getTopLeft(box).dy, closeTo(y, 1));
+      addTearDown(tester.view.resetViewInsets);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 180);
+      await tester.pumpAndSettle();
+      expect(go, findsNothing);
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus, same(focus));
+      expect(go, findsOneWidget);
+      await tapVisible(tester, go);
+      expect(find.byType(FsDialog), findsOneWidget);
+    },
+  );
+
   testWidgets('retained workout controls cannot write across a store change', (
     tester,
   ) async {

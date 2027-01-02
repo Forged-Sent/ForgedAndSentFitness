@@ -10,14 +10,7 @@ import '../../../design/fs_typography_workout.dart';
 /// Decision Q11: the prayer stays in front of starting a workout, with a
 /// visible "Not now" that returns without starting. Android's back button
 /// does what "Not now" does; a tap outside the box does nothing.
-Future<bool> showWorkoutPrayer(BuildContext context, List<String> lines) async {
-  final amen = await showFsDialog<bool>(
-    context,
-    builder: (BuildContext context) => WorkoutPrayerDialog(lines: lines),
-  );
-  return amen ?? false;
-}
-
+///
 /// The prototype's `openWorkoutPrayer`, with the "Not now" button decision
 /// Q11 adds.
 ///

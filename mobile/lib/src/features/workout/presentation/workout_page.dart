@@ -802,16 +802,6 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// place of standing fixed above it.
   bool _topScrolls = false;
 
-  bool _editingSet = false;
-
-  void _updateInputFocus() {
-    final focused = FocusManager.instance.primaryFocus?.context;
-    final editing =
-        focused?.findAncestorStateOfType<_WorkoutPageState>() == this &&
-        focused?.findAncestorStateOfType<EditableTextState>() != null;
-    if (editing != _editingSet) setState(() => _editingSet = editing);
-  }
-
   /// When the phone puts the app in the background it may stop it at any
   /// moment. Every change is already on its way to the store; this waits
   /// for the last of them.
@@ -832,7 +822,6 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   @override
   void initState() {
     super.initState();
-    FocusManager.instance.addListener(_updateInputFocus);
     _openedOn = ref.read(todayDateProvider);
     _writes = ref.read(workoutWritesProvider);
     _writes.picks.addListener(_picksChanged);
@@ -1044,7 +1033,6 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
   @override
   void dispose() {
-    FocusManager.instance.removeListener(_updateInputFocus);
     _retireLiftPicker();
     // What this page said did not save is forgotten as he leaves it. What
     // failed in the moment he left, or while the line that says so was out
@@ -1441,7 +1429,10 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
         // The list says it could not be loaded.
       }
       if (!_ownsStore || _boxesClosed(session)) return;
-      lift = await showSwapDialog(context, exercise.name, groups);
+      lift = await _askForStore<SwapLift>(
+        widget.store,
+        SwapDialog(name: exercise.name, groups: groups),
+      );
     } finally {
       // Release only this picker. A later picker may be reading its list
       // by the time the store answers the first swap.
@@ -1495,9 +1486,12 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     }
     if (!_ownsStore) return;
     // Decision Q11: the prayer comes first, and "Not now" starts nothing.
-    final amen = await showWorkoutPrayer(context, library.prayerLines);
+    final amen = await _askForStore<bool>(
+      widget.store,
+      WorkoutPrayerDialog(lines: library.prayerLines),
+    );
     if (!_ownsStore) return;
-    if (!amen || _shown != null) {
+    if (amen != true || _shown != null) {
       setState(() => _busy = false);
       return;
     }
@@ -1579,7 +1573,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
   // A root dialog can outlive the store that supplied the exercise names.
   // Hide its contents immediately and remove only this exact dialog route.
-  Future<T?> _askBeforeFinish<T>(LocalStore store, Widget question) =>
+  Future<T?> _askForStore<T>(LocalStore store, Widget question) =>
       showFsDialog<T>(
         context,
         builder: (_) => Consumer(
@@ -1654,7 +1648,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     // is his to say, wherever on the page he is and whatever is in its rows.
     final notMade = _writes.notMade(session);
     if (notMade.isNotEmpty) {
-      final keep = await _askBeforeFinish<bool>(
+      final keep = await _askForStore<bool>(
         store,
         _NotSwappedDialog(
           lifts: <({String has, String picked})>[
@@ -1674,7 +1668,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     }
     final check = checkBeforeFinish(session);
     if (!check.clear) {
-      final reply = await _askBeforeFinish<_FinishReply>(
+      final reply = await _askForStore<_FinishReply>(
         store,
         _FinishCheckDialog(check: check),
       );
@@ -2220,11 +2214,12 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     // above it. The scroll view and its list of rows stay the same widgets
     // in the same place, so every row keeps its boxes, and the box he is
     // in its keyboard.
+    // Only the keyboard covers the shortcut. A number box can keep focus
+    // after dismissal. Reserve its slot so the rows stay put as he types.
     final hasJump =
         view.live &&
         session != null &&
         session.exercises.length > 1 &&
-        !_editingSet &&
         !reordering;
     final action = hasJump && MediaQuery.viewInsetsOf(context).bottom == 0
         ? FsButton.mini(
