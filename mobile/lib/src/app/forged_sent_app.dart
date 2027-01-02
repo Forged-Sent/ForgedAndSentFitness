@@ -147,9 +147,13 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
           !identical(check, _workoutCheck) ||
           !identical(store, ref.read(localStoreProvider)) ||
           (bannerToken != null &&
-              !identical(bannerToken, _workoutBannerToken)) ||
-          !ids.any((id) => openWorkoutAlarmKey(store.ownerId, id) == key))
+              !identical(bannerToken, _workoutBannerToken))) {
         return;
+      }
+      if (!ids.any((id) => openWorkoutAlarmKey(store.ownerId, id) == key)) {
+        if (bannerToken != null) unawaited(_dismissTrainReminder());
+        return;
+      }
     } on Object {
       return;
     }
@@ -159,7 +163,17 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
       if (_trainScroll.hasClients) _trainScroll.jumpTo(0);
       _dismissTrainReminder();
     } else if (messenger != null) {
-      _dismissTrainReminder();
+      if (_deferredTrainReminder != null || _trainReminderExit != null) {
+        // A controller can only close the first banner. Wait for the old
+        // one to leave before showing another, then recheck the latest tap.
+        await _dismissTrainReminder();
+        if (!mounted ||
+            !identical(check, _workoutCheck) ||
+            !identical(store, ref.read(localStoreProvider)))
+          return;
+        await _openTrain(store, key);
+        return;
+      }
       final token = _workoutBannerToken = Object();
       final banner = messenger.showMaterialBanner(
         MaterialBanner(
@@ -198,10 +212,22 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
   ScaffoldFeatureController<MaterialBanner, MaterialBannerClosedReason>?
   _deferredTrainReminder;
 
-  void _dismissTrainReminder() {
+  Future<void>? _trainReminderExit;
+
+  Future<void> _dismissTrainReminder() {
     _workoutBannerToken = null;
-    _deferredTrainReminder?.close();
+    final banner = _deferredTrainReminder;
     _deferredTrainReminder = null;
+    if (banner == null) return _trainReminderExit ?? Future<void>.value();
+    final exit = banner.closed.then<void>((_) {});
+    _trainReminderExit = exit;
+    unawaited(
+      exit.then<void>((_) {
+        if (identical(_trainReminderExit, exit)) _trainReminderExit = null;
+      }),
+    );
+    banner.close();
+    return exit;
   }
 
   /// A tap on a reminder opens today's reading, also when it is what started

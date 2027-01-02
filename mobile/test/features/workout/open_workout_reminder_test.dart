@@ -778,37 +778,50 @@ void main() {
     expect(find.byType(TrainPage), findsNothing);
   });
 
-  testWidgets('deferred action rechecks the workout before opening Train', (
-    tester,
-  ) async {
-    final session = (await tester.runAsync(
-      () => _seed(store, 'monday', liftingEvening),
-    ))!;
-    await pumpApp(
-      tester,
-      store: store,
-      clock: TestClock(referenceTime),
-      workoutReminders: phone,
+  for (final finish in [true, false]) {
+    testWidgets(
+      'deferred action closes after workout ${finish ? 'finishes' : 'is discarded'}',
+      (tester) async {
+        final session = (await tester.runAsync(
+          () => _seed(store, 'monday', liftingEvening),
+        ))!;
+        await pumpApp(
+          tester,
+          store: store,
+          clock: TestClock(referenceTime),
+          workoutReminders: phone,
+        );
+        await openTab(tester, 'Walk');
+        await tapVisible(
+          tester,
+          find.byKey(const ValueKey<String>('fs-journal-new')),
+        );
+        await tester.enterText(entryBox, 'Keep this draft');
+        phone.responses.add(openWorkoutAlarmKey(store.ownerId, session.id));
+        await tester.pumpAndSettle();
+        expect(_openTrain, findsOneWidget);
+        await tester.runAsync(() async {
+          if (finish) {
+            await store.workouts.finishSession(session.id, referenceTime);
+          } else {
+            await store.workouts.discard(
+              session.id,
+              owner: store.ownerId,
+              day: session.day,
+            );
+            expect(await store.workouts.readSessionById(session.id), isNull);
+          }
+        });
+        await tapVisible(tester, _openTrain);
+        expect(find.byType(TrainPage), findsNothing);
+        expect(_openTrain, findsNothing);
+        expect(
+          tester.widget<TextField>(entryBox).controller!.text,
+          'Keep this draft',
+        );
+      },
     );
-    await openTab(tester, 'Walk');
-    await tapVisible(
-      tester,
-      find.byKey(const ValueKey<String>('fs-journal-new')),
-    );
-    await tester.enterText(entryBox, 'Keep this draft');
-    phone.responses.add(openWorkoutAlarmKey(store.ownerId, session.id));
-    await tester.pumpAndSettle();
-    expect(_openTrain, findsOneWidget);
-    await tester.runAsync(
-      () => store.workouts.finishSession(session.id, referenceTime),
-    );
-    await tapVisible(tester, _openTrain);
-    expect(find.byType(TrainPage), findsNothing);
-    expect(
-      tester.widget<TextField>(entryBox).controller!.text,
-      'Keep this draft',
-    );
-  });
+  }
 
   testWidgets('a deferred tap cannot navigate after the store changes', (
     tester,
@@ -854,6 +867,105 @@ void main() {
     expect(find.byType(TrainPage), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     providers.dispose();
+  });
+
+  testWidgets('overlapping reminder taps retire safely on store change', (
+    tester,
+  ) async {
+    final other = testStore();
+    await tester.runAsync(() async {
+      await _seed(store, 'monday', liftingEvening);
+      await _seed(other, 'monday', liftingEvening);
+    });
+    final selected = NotifierProvider<_StoreSwitch, LocalStore>(
+      () => _StoreSwitch(store),
+    );
+    final providers = ProviderContainer(
+      overrides: [
+        localStoreProvider.overrideWith((ref) => ref.watch(selected)),
+        clockProvider.overrideWithValue(TestClock(referenceTime)),
+        openWorkoutRemindersProvider.overrideWithValue(phone),
+        workoutLibraryProvider.overrideWith(
+          (ref) async => loadBundledWorkoutLibrary(),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: providers,
+        child: const ForgedSentApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openTab(tester, 'Walk');
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('fs-journal-new')),
+    );
+    final key = openWorkoutAlarmKey(store.ownerId, 'monday');
+    phone.responses.add(key);
+    await tester.pumpAndSettle();
+    expect(_openTrain, findsOneWidget);
+    phone.responses.add(key);
+    await tester.pump();
+    await tester.pump();
+    phone.responses.add(key);
+    await tester.pump();
+    await tester.pump();
+    providers.read(selected.notifier).change(other);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+    expect(_openTrain, findsNothing);
+    expect(find.byType(TrainPage), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    providers.dispose();
+  });
+
+  testWidgets('a newer reminder remains actionable while a banner exits', (
+    tester,
+  ) async {
+    final first = (await tester.runAsync(
+      () => _seed(store, 'monday', liftingEvening),
+    ))!;
+    final second = (await tester.runAsync(
+      () => _seed(
+        store,
+        'tuesday',
+        liftingEvening.subtract(const Duration(days: 3)),
+      ),
+    ))!;
+    await pumpApp(
+      tester,
+      store: store,
+      clock: TestClock(referenceTime),
+      workoutReminders: phone,
+    );
+    await openTab(tester, 'Walk');
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('fs-journal-new')),
+    );
+    await tester.enterText(entryBox, 'Draft stays');
+    phone.responses.add(openWorkoutAlarmKey(store.ownerId, first.id));
+    await tester.pumpAndSettle();
+    phone.responses.add(openWorkoutAlarmKey(store.ownerId, second.id));
+    await tester.pump();
+    await tester.pump();
+    await tester.runAsync(
+      () => store.workouts.finishSession(first.id, referenceTime),
+    );
+    await tester.pumpAndSettle();
+    expect(_openTrain, findsOneWidget);
+    await tapVisible(tester, _openTrain);
+    expect(_openTrain, findsOneWidget);
+    expect(tester.widget<TextField>(entryBox).controller!.text, 'Draft stays');
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('fs-entry-save')),
+    );
+    await tapVisible(tester, _openTrain);
+    expect(find.byType(TrainPage), findsOneWidget);
   });
 
   testWidgets('cold start ignores a key for another workout', (tester) async {
