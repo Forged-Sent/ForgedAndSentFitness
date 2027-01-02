@@ -5,6 +5,7 @@ import '../features/journal/data/memory_journal_repository.dart';
 import '../features/settings/data/settings_repository.dart';
 import '../features/today/data/day_repository.dart';
 import '../features/today/data/memory_day_repository.dart';
+import '../features/today/data/personal_habits_repository.dart';
 import '../features/workout/data/memory_workout_repository.dart';
 import '../features/workout/data/workout_repository.dart';
 
@@ -18,6 +19,7 @@ class LocalStore {
     required this.settings,
     required this.workouts,
     required this.close,
+    this.personalHabits,
   });
 
   /// A store that keeps nothing after the app closes. The web preview and
@@ -30,6 +32,7 @@ class LocalStore {
       journal: MemoryJournalRepository(),
       settings: MemorySettingsRepository(),
       workouts: MemoryWorkoutRepository(days),
+      personalHabits: MemoryPersonalHabitsRepository(),
       close: () async {},
     );
   }
@@ -42,6 +45,7 @@ class LocalStore {
   /// His private journal (decision Q8: on this device only).
   final JournalRepository journal;
   final SettingsRepository settings;
+  final PersonalHabitsRepository? personalHabits;
 
   /// The member's workout plan and sessions. Finishing a session checks
   /// the Workout box in [days].

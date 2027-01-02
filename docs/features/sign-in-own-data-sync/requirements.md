@@ -150,8 +150,9 @@ Written from what `main` stores today (`mobile/lib/src/storage/app_database.dart
 | His creed, the sentence on the My Mission box, and the completion events of that box (item `creed`) | The man | **No** (decided 2026-12-26, record [`2026-12-06-today-my-creed`](../../decisions/2026-12-06-today-my-creed.md), A: "never sent with his days"). The events are in the same table as the others, so the outbox must leave them out; the rules accept only `devotional` and `workout` |
 | Day state (what each box shows) | The man | **No.** Each device works it out from his events with rule R2 |
 | Journal entries and their changes (Q8) | The man | **No** |
+| [Personal habit names and daily checks](../../decisions/2026-12-06-today-your-two-habits.md) | The man | **No.** Owner-specific local settings only. No program completion or pending send is created. |
 | Fasting (Q3) | The man | **No** |
-| Weight, body measurements, injuries, nutrition | The man | **No.** None of them is stored on `main`. The only weight the workout tables hold is the weight on the bar, or the load added to a bodyweight lift; the box for it says not to enter body weight (FNS-004, "Nothing about the body") |
+| Weight, body measurements, injuries, nutrition | The man | **No.** None of them is stored on `main`. The only weight the workout tables hold is the weight on the bar, or the load added to a bodyweight lift. The box for it says not to enter body weight (FNS-004, "Nothing about the body"). A future Sabbath weigh-in, its date, its box check and any count derived from it stay on the phone and never enter the outbox or a sync payload ([record](../../decisions/2026-12-06-today-weigh-in.md), B). Only an [encrypted phone backup](../../decisions/2026-12-07-body-data-in-the-phones-encrypted-backup.md) may include the data. This row grants no export permission. |
 | [Appearance](../../decisions/2026-12-06-settings-appearance.md) | The man | **No** (Settings-Q1 B) |
 | The preview-points switch and whether he was asked to allow rest alerts | The man | **No** (proposed) |
 

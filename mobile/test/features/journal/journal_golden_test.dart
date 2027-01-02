@@ -111,6 +111,40 @@ void main() {
       );
     }, skip: skipOffWindows);
 
+    testWidgets('answered prayers and their tags, $name', (tester) async {
+      final store = testStore();
+      await tester.runAsync(() async {
+        await store.journal.apply(
+          JournalChange.save(
+            id: 'seed-prayer',
+            ownerId: store.ownerId,
+            entryId: 'prayer',
+            text: 'I asked for time to reconnect with my brother.',
+            source: JournalSource.pen,
+            at: DateTime(2026, 11, 5, 18, 40),
+            tags: const {JournalTag.family, JournalTag.prayer},
+          ),
+        );
+        await store.journal.apply(
+          JournalChange.markAnswered(
+            id: 'mark-prayer',
+            ownerId: store.ownerId,
+            entryId: 'prayer',
+            at: DateTime(2026, 11, 11, 21, 15),
+            baseRevision: 1,
+          ),
+        );
+      });
+      await pumpApp(tester, themeMode: themeMode, clock: clock(), store: store);
+      await openJournal(tester);
+      await tapVisible(tester, find.widgetWithText(ChoiceChip, 'Answered'));
+      await loadHeroPhoto(tester);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/journal_answered_$name.png'),
+      );
+    }, skip: skipOffWindows);
+
     testWidgets('an entry open to be changed, $name', (tester) async {
       await appWithEntries(tester, themeMode);
       await openJournal(tester);

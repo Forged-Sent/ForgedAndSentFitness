@@ -17,7 +17,9 @@ import '../../../design/fs_typography.dart';
 import '../../settings/application/preview_points_provider.dart';
 import '../domain/completion_event.dart';
 import '../domain/day_box.dart';
+import 'personal_habits_model.dart';
 import 'today_view_model.dart';
+import 'your_two_card.dart';
 
 /// What every screen says where nothing is kept after the app closes: the
 /// web preview, or a phone whose storage could not be opened.
@@ -70,13 +72,12 @@ class TodayPage extends ConsumerWidget {
     final store = ref.watch(localStoreProvider);
     final state = ref.watch(todayViewModelProvider);
     final dayFailed = !state.isLoading && state.hasError;
-    // Keep a same-store view during a refresh, under its own date. Drop it
-    // when the store changes or when a new day cannot be read.
+    final habitsModel = ref.watch(personalHabitsModelProvider);
+    final habitState = ref.watch(personalHabitsProvider(habitsModel));
+    final habits = habitState.hasError ? null : habitState.value;
     final retained = state.value;
     final view =
-        retained != null &&
-            retained.belongsTo(store) &&
-            (retained.date == today || !state.hasError)
+        retained != null && retained.belongsTo(store) && retained.date == today
         ? retained
         : null;
     final date = view?.date ?? today;
@@ -84,6 +85,7 @@ class TodayPage extends ConsumerWidget {
     void openBox(TodayView shown, VoidCallback open) {
       if (!context.mounted ||
           !shown.belongsTo(ref.read(localStoreProvider)) ||
+          shown.date != ref.read(todayDateProvider) ||
           !identical(shown, ref.read(todayViewModelProvider).value)) {
         return;
       }
@@ -131,7 +133,13 @@ class TodayPage extends ConsumerWidget {
             ),
           ],
         ),
-        if (view != null) _ProgressPanel(view: view),
+        if (view != null)
+          _ProgressPanel(
+            view: view,
+            personalDone: habits?.checkedOn(date) ?? 0,
+            personalTotal: habits?.count ?? 0,
+            habitsUnavailable: habitState.hasError,
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             FsSpacing.page,
@@ -150,6 +158,26 @@ class TodayPage extends ConsumerWidget {
               ? _LoadFailedCard(onRetry: retry)
               : const _LoadingCard(),
         ),
+        // Retain the day-change notice while the new program is loading.
+        // Hidden habit controls must also leave keyboard traversal.
+        Visibility(
+          key: ObjectKey(habitsModel),
+          visible: view != null,
+          maintainState: true,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              FsSpacing.page,
+              0,
+              FsSpacing.page,
+              FsSpacing.pageBottom,
+            ),
+            child: YourTwoCard(
+              key: ObjectKey(habitsModel),
+              day: date,
+              model: habitsModel,
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -159,12 +187,22 @@ class TodayPage extends ConsumerWidget {
 /// boxes and the streak. The prototype's `.ready`, without its week-points
 /// line: the app computes no totals (decision Q5).
 class _ProgressPanel extends StatelessWidget {
-  const _ProgressPanel({required this.view});
+  const _ProgressPanel({
+    required this.view,
+    required this.personalDone,
+    required this.personalTotal,
+    required this.habitsUnavailable,
+  });
 
   final TodayView view;
+  final int personalDone;
+  final int personalTotal;
+  final bool habitsUnavailable;
 
   @override
   Widget build(BuildContext context) {
+    final ringDone = view.doneCount + personalDone;
+    final ringTotal = view.total + personalTotal;
     final rows = <(String, String)>[
       for (final category in BoxCategory.values)
         (
@@ -185,11 +223,13 @@ class _ProgressPanel extends StatelessWidget {
         child: Row(
           children: <Widget>[
             FsProgressRing(
-              done: view.doneCount,
-              total: view.total,
-              caption: 'Boxes',
-              semanticLabel:
-                  '${view.doneCount} of ${view.total} boxes done today',
+              done: ringDone,
+              total: ringTotal,
+              caption: habitsUnavailable ? 'Program' : 'Boxes',
+              semanticLabel: habitsUnavailable
+                  ? '$ringDone of $ringTotal program boxes done today. '
+                        'Habits unavailable.'
+                  : '$ringDone of $ringTotal boxes done today',
             ),
             const SizedBox(width: 16),
             Expanded(

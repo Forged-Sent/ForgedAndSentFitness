@@ -344,6 +344,7 @@ void main() {
     await tapVisible(tester, _key('complete'));
 
     expect(find.byType(TodayPage), findsOneWidget);
+    await scrollTodayToTop(tester);
     expect(find.text('1/7'), findsOneWidget);
     expect(find.text('1 OF 2'), findsOneWidget);
     await showBox(tester, 't_motto');
@@ -375,6 +376,7 @@ void main() {
     expect(_key('complete'), findsNothing);
     await tapVisible(tester, _key('undo'));
     expect(find.byType(TodayPage), findsOneWidget);
+    await scrollTodayToTop(tester);
     expect(find.text('0/7'), findsOneWidget);
     expect(
       (await app.savedDay(tester, _today)).isDone(DayItems.creed),
@@ -528,6 +530,7 @@ void main() {
     expect(await app.savedEvents(tester, _today, DayItems.creed), isEmpty);
     days.failWrites = false;
     await tapVisible(tester, _key('complete'));
+    await scrollTodayToTop(tester);
     expect(find.text('1/7'), findsOneWidget);
     expect(await app.savedEvents(tester, _today, DayItems.creed), hasLength(1));
   });
@@ -546,6 +549,7 @@ void main() {
     expect(find.byType(CreedPage), findsNothing);
     await openTab(tester, 'Today');
     expect(find.byType(TodayPage), findsOneWidget);
+    await scrollTodayToTop(tester);
     expect(find.text('1/7'), findsOneWidget);
   });
 
@@ -564,6 +568,7 @@ void main() {
       )).isDone(DayItems.creed),
       isTrue,
     );
+    await scrollTodayToTop(tester);
     expect(find.text('1/7'), findsOneWidget);
   });
 
@@ -575,6 +580,7 @@ void main() {
     await tapVisible(tester, _key('complete'));
     clock.time = DateTime(2026, 11, 11, 7);
     await backgroundAndResume(tester);
+    await scrollTodayToTop(tester);
     expect(find.text('0/7'), findsOneWidget);
     await _open(tester);
     expect(tester.widget<Text>(_key('words')).data, '“$_creed”');
@@ -614,8 +620,7 @@ void main() {
     expect((await app.savedDay(tester, _today)).isDone(DayItems.creed), isTrue);
   });
 
-  testWidgets('Today keeps yesterday whole, date and checks, while the new '
-      'day is slow to load, and drops both if it cannot be read', (
+  testWidgets('Today hides yesterday while the new day loads and if it fails', (
     tester,
   ) async {
     final clock = TestClock(DateTime(2026, 11, 10, 7));
@@ -631,10 +636,12 @@ void main() {
       ..failReads = true;
     clock.time = DateTime(2026, 11, 11, 0, 0, 5);
     await backgroundAndResume(tester);
-    // Never the new date over the old day's check.
-    expect(find.text('TUESDAY, NOVEMBER 10'), findsOneWidget);
-    expect(find.text('WEDNESDAY, NOVEMBER 11'), findsNothing);
-    expect(find.text('1/7'), findsOneWidget);
+    // The new date is never shown with yesterday's check.
+    expect(find.text('TUESDAY, NOVEMBER 10'), findsNothing);
+    expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
+    expect(find.text('Loading today…'), findsOneWidget);
+    expect(find.text('1/7'), findsNothing);
+    expect(box('t_motto'), findsNothing);
 
     days.gate!.complete();
     await tester.pumpAndSettle();
