@@ -121,8 +121,9 @@ class _GymBasicsSheetState extends ConsumerState<GymBasicsSheet> {
         FsButton.ghost(
           label: 'Try again',
           onPressed: () {
-            if (!_current || ref.read(devotionalLibraryProvider).isLoading)
+            if (!_current || ref.read(devotionalLibraryProvider).isLoading) {
               return;
+            }
             // The bundle may hold on to a read that failed.
             ref.read(assetBundleProvider)
               ..evict(DevotionalLibrary.devotionalsAsset)
