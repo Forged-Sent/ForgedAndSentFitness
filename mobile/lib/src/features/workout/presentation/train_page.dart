@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show FocusSemanticEvent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/local_store.dart';
 import '../../../app/shell_destinations.dart';
@@ -296,6 +297,13 @@ class _TrainGuideLinkState extends State<_TrainGuideLink> {
         _opening ||
         !TickerMode.valuesOf(anchor).enabled ||
         ModalRoute.of(anchor)?.isCurrent != true) {
+      return;
+    }
+    // A tab switch changes the router before the old branch goes offstage.
+    final router = GoRouter.maybeOf(anchor);
+    if (router != null &&
+        router.routerDelegate.currentConfiguration.uri.path !=
+            ShellDestinations.trainPath) {
       return;
     }
     final shell = ModalRoute.of(Navigator.of(anchor).context);

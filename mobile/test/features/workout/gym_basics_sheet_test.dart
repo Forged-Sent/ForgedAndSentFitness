@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/app/shell_destinations.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
@@ -19,6 +20,7 @@ import 'package:forged_and_sent/src/features/workout/data/gym_basics.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/gym_basics_sheet.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../support/fs_test_support.dart';
 
@@ -101,6 +103,29 @@ Future<void> _open(
 
 void main() {
   setUpAll(loadAppFonts);
+
+  for (final weekly in [false, true]) {
+    testWidgets(
+      'guide opener stays on the new tab before redraw (weekly $weekly)',
+      (tester) async {
+        await pumpApp(tester);
+        await openTab(tester, 'Train');
+        final link = weekly
+            ? find.byKey(const ValueKey<String>('fs-challenge-guide'))
+            : _link;
+        final stale = tester.widget<FsChevronRow>(link).onTap!;
+        final shell = tester.widget<StatefulNavigationShell>(
+          find.byType(StatefulNavigationShell),
+        );
+        shell.goBranch(ShellDestinations.all.indexOf(ShellDestinations.today));
+        stale();
+        await tester.pumpAndSettle();
+        expect(find.byType(ChallengeGuideSheet), findsNothing);
+        expect(_sheet, findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   test(
     'the beginner paragraphs match the program up to its day-specific rest',
