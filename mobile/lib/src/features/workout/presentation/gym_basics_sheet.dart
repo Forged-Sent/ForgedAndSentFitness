@@ -19,18 +19,29 @@ Future<void> showGymBasics(BuildContext context) =>
     _showCoachSheet(context, const GymBasicsSheet());
 
 /// The original plan's brief for one workout, in the same read-only sheet.
-Future<void> showWorkoutBrief(BuildContext context, CoachBrief brief) =>
-    _showCoachSheet(context, GymBasicsSheet(brief: brief));
+Future<void> showWorkoutBrief(
+  BuildContext context,
+  CoachBrief brief, {
+  required bool Function(ModalRoute<void>) attach,
+}) => _showCoachSheet(context, GymBasicsSheet(brief: brief), attach: attach);
 
-Future<void> _showCoachSheet(BuildContext context, GymBasicsSheet sheet) =>
-    showModalBottomSheet<void>(
-      context: context,
-      useSafeArea: true,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: FsColors.of(context).background,
-      builder: (_) => sheet,
-    );
+Future<void> _showCoachSheet(
+  BuildContext context,
+  GymBasicsSheet sheet, {
+  bool Function(ModalRoute<void>)? attach,
+}) => showModalBottomSheet<void>(
+  context: context,
+  useSafeArea: true,
+  useRootNavigator: true,
+  isScrollControlled: true,
+  backgroundColor: FsColors.of(context).background,
+  builder: (context) {
+    if (attach != null && !attach(ModalRoute.of<void>(context)!)) {
+      return const SizedBox.shrink();
+    }
+    return sheet;
+  },
+);
 
 class GymBasicsSheet extends ConsumerStatefulWidget {
   const GymBasicsSheet({super.key, this.brief});
@@ -179,7 +190,15 @@ class _GymBasicsSheetState extends ConsumerState<GymBasicsSheet> {
         FsButton.ghost(
           label: 'Try again',
           onPressed: () {
-            if (!_current || ref.read(devotionalLibraryProvider).isLoading) {
+            if (!_current) return;
+            final current = ref.read(devotionalLibraryProvider);
+            if (!identical(current, library) ||
+                current.isLoading ||
+                (!current.hasError && current.value == null) ||
+                (current.value?.all.any(
+                      (day) => day.reference == 'Judges 6:12',
+                    ) ??
+                    false)) {
               return;
             }
             // The bundle may hold on to a read that failed.

@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
+import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
 import 'package:forged_and_sent/src/design/fs_scripture.dart';
 import 'package:forged_and_sent/src/design/fs_theme.dart';
 import 'package:forged_and_sent/src/features/devotional/data/devotional_library.dart';
@@ -19,6 +20,30 @@ import 'package:forged_and_sent/src/features/workout/presentation/gym_basics_she
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 
 import '../../support/fs_test_support.dart';
+
+class _CountingBundle extends CachingAssetBundle {
+  final evicted = <String>[];
+  @override
+  Future<ByteData> load(String key) => rootBundle.load(key);
+  @override
+  void evict(String key) {
+    evicted.add(key);
+    super.evict(key);
+  }
+}
+
+DevotionalLibrary _withoutJudges() {
+  final source =
+      jsonDecode(File(DevotionalLibrary.devotionalsAsset).readAsStringSync())
+          as Map<String, dynamic>;
+  (source['days'] as Map<String, dynamic>).removeWhere(
+    (_, day) => (day as Map<String, dynamic>)['ref'] == 'Judges 6:12',
+  );
+  return DevotionalLibrary.fromJson(
+    devotionals: jsonEncode(source),
+    esvVerses: File(DevotionalLibrary.esvAsset).readAsStringSync(),
+  );
+}
 
 class _DelayedSessions extends TestWorkoutRepository {
   _DelayedSessions(super.days);
@@ -108,6 +133,164 @@ void main() {
     close();
     await tester.pump();
     expect(tester.takeException(), isNull);
+  });
+
+  for (final cover in ['tab', 'root', 'nested', 'disposed']) {
+    testWidgets('retained gym opener is inert when $cover', (tester) async {
+      await pumpApp(tester);
+      await openTab(tester, 'Train');
+      final open = tester.widget<FsChevronRow>(_link).onTap!;
+      if (cover == 'tab') {
+        await openTab(tester, 'Walk');
+      } else if (cover == 'root' || cover == 'nested') {
+        unawaited(
+          showDialog<void>(
+            context: tester.element(_link),
+            useRootNavigator: cover == 'root',
+            builder: (_) => const AlertDialog(content: Text('Route cover')),
+          ),
+        );
+        await tester.pumpAndSettle();
+      } else {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      }
+      open();
+      await tester.pumpAndSettle();
+      expect(_sheet, findsNothing);
+      expect(tester.takeException(), isNull);
+      if (cover == 'root' || cover == 'nested') {
+        expect(find.text('Route cover'), findsOneWidget);
+      }
+    });
+  }
+
+  testWidgets('rapid retained gym opener taps open only one sheet', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await openTab(tester, 'Train');
+    final open = tester.widget<FsChevronRow>(_link).onTap!;
+    open();
+    open();
+    await tester.pumpAndSettle();
+    expect(_sheet, findsOneWidget);
+    await tapVisible(tester, _button('Close'));
+    expect(_sheet, findsNothing);
+    expect(tester.takeException(), isNull);
+    await tapVisible(tester, _link);
+    expect(_sheet, findsOneWidget);
+  });
+
+  for (final missing in [false, true]) {
+    testWidgets(
+      'stale verse retry is inert after recovery (missing: $missing)',
+      (tester) async {
+        var loads = 0;
+        final bundle = _CountingBundle();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              assetBundleProvider.overrideWithValue(bundle),
+              devotionalLibraryProvider.overrideWith((ref) async {
+                if (++loads == 1) {
+                  if (missing) return _withoutJudges();
+                  throw StateError('read failed');
+                }
+                return _library();
+              }),
+            ],
+            child: MaterialApp(
+              theme: FsTheme.light,
+              home: const Scaffold(body: GymBasicsSheet()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final retry = tester.widget<FsButton>(_button('Try again')).onPressed!;
+        retry();
+        await tester.pumpAndSettle();
+        expect(loads, 2);
+        expect(_verse(tester).reference, 'Judges 6:12');
+        expect(bundle.evicted, hasLength(2));
+        retry();
+        await tester.pumpAndSettle();
+        expect(loads, 2);
+        expect(bundle.evicted, hasLength(2));
+        expect(_verse(tester).reference, 'Judges 6:12');
+      },
+    );
+  }
+
+  testWidgets(
+    'a retry retained from an older failure cannot retry a new failure',
+    (tester) async {
+      var loads = 0;
+      final bundle = _CountingBundle();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            assetBundleProvider.overrideWithValue(bundle),
+            devotionalLibraryProvider.overrideWith((ref) async {
+              if (++loads <= 2) throw StateError('failure $loads');
+              return _library();
+            }),
+          ],
+          child: MaterialApp(
+            theme: FsTheme.light,
+            home: const Scaffold(body: GymBasicsSheet()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final stale = tester.widget<FsButton>(_button('Try again')).onPressed!;
+      stale();
+      await tester.pumpAndSettle();
+      expect(loads, 2);
+      expect(bundle.evicted, hasLength(2));
+      stale();
+      await tester.pumpAndSettle();
+      expect(loads, 2);
+      expect(bundle.evicted, hasLength(2));
+      await tapVisible(tester, _button('Try again'));
+      expect(loads, 3);
+      expect(bundle.evicted, hasLength(4));
+      expect(_verse(tester).reference, 'Judges 6:12');
+    },
+  );
+
+  testWidgets('the guide reopens after retry recovers the verse', (
+    tester,
+  ) async {
+    var loads = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          devotionalLibraryProvider.overrideWith((ref) async {
+            if (++loads == 1) throw StateError('first load failed');
+            return _library();
+          }),
+        ],
+        child: MaterialApp(
+          theme: FsTheme.light,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showGymBasics(context),
+                child: const Text('Open guide'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tapVisible(tester, find.text('Open guide'));
+    await tapVisible(tester, _button('Try again'));
+    expect(_verse(tester).reference, 'Judges 6:12');
+    await tapVisible(tester, _button('Close'));
+    expect(_sheet, findsNothing);
+    await tapVisible(tester, find.text('Open guide'));
+    expect(_verse(tester).reference, 'Judges 6:12');
   });
 
   for (final mode in [ThemeMode.dark, ThemeMode.light]) {

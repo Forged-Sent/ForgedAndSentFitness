@@ -1,16 +1,67 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_scripture.dart';
 import 'package:forged_and_sent/src/design/fs_section_head.dart';
 import 'package:forged_and_sent/src/features/workout/data/coach_brief.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/gym_basics_sheet.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 
 import '../../support/fs_test_support.dart';
+import 'workout_repository_contract.dart' show AskedOfAWeek, newSession;
+
+class _HeldWorkoutFeed extends TestWorkoutRepository {
+  _HeldWorkoutFeed(super.days);
+
+  Completer<void>? gate;
+
+  Stream<WorkoutSession?> _hold(Stream<WorkoutSession?> source) =>
+      source.asyncMap((session) async {
+        await gate?.future;
+        return session;
+      });
+
+  @override
+  Stream<WorkoutSession?> watchSession(String ownerId, LocalDate day) =>
+      _hold(super.watchSession(ownerId, day));
+
+  @override
+  Stream<WorkoutSession?> watchSessionById(String id) =>
+      _hold(super.watchSessionById(id));
+}
+
+Future<void> _seedNamed(LocalStore store, String title) async {
+  final session = newSession(
+    'same-session',
+    liftingEvening,
+    owner: store.ownerId,
+  );
+  await store.workouts.seedSession(
+    NewSession(
+      id: session.id,
+      ownerId: session.ownerId,
+      program: session.program,
+      planDay: session.planDay,
+      planWeek: session.planWeek,
+      title: title,
+      sessionType: session.sessionType,
+      minutes: session.minutes,
+      startedAt: session.startedAt,
+      finishEventId: session.finishEventId,
+      seen: session.seen,
+      exercises: session.exercises,
+      superset: session.superset,
+    ),
+  );
+}
 
 const LocalDate _monday = LocalDate(2026, 11, 9);
 
@@ -175,6 +226,101 @@ void main() {
     await tester.pumpAndSettle();
     expect(_sheet, findsNothing);
   });
+
+  for (final beforeLayout in [false, true]) {
+    testWidgets(
+      'store replacement retires ${beforeLayout ? 'unbuilt' : 'open'} brief and keeps loading private',
+      (tester) async {
+        final original = testStore();
+        final days = TestDayRepository();
+        final base = testStore(days: days);
+        final held = _HeldWorkoutFeed(days);
+        final replacement = LocalStore(
+          ownerId: original.ownerId,
+          days: days,
+          journal: base.journal,
+          settings: base.settings,
+          workouts: held,
+          close: base.close,
+        );
+        await tester.runAsync(() async {
+          await _seedNamed(original, 'ORIGINAL STORE WORKOUT');
+          await _seedNamed(replacement, 'REPLACEMENT STORE WORKOUT');
+        });
+        held.gate = Completer<void>();
+        addTearDown(() {
+          if (!held.gate!.isCompleted) held.gate!.complete();
+        });
+        await pumpApp(
+          tester,
+          store: original,
+          clock: TestClock(liftingEvening),
+        );
+        await openTodaysWorkout(tester);
+        await showOnWorkoutPage(
+          tester,
+          find.byKey(const ValueKey<String>('fs-workout-row-title')),
+        );
+        expect(find.text('ORIGINAL STORE WORKOUT'), findsOneWidget);
+        await showOnWorkoutPage(tester, _brief);
+        final open = tester.widget<FsButton>(_brief).onPressed!;
+        final scope = tester.widget<ProviderScope>(find.byType(ProviderScope));
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(WorkoutPage)),
+          listen: false,
+        );
+        open();
+        VoidCallback? close;
+        if (!beforeLayout) {
+          await tester.pumpAndSettle();
+          expect(_sheet, findsOneWidget);
+          close = tester.widget<FsButton>(_button('Close')).onPressed!;
+        }
+        container.updateOverrides([
+          localStoreProvider.overrideWithValue(replacement),
+          ...scope.overrides.skip(1),
+        ]);
+        // The old action may be retained before the new page is laid out.
+        // Do not dismiss the sheet: store replacement itself must retire it.
+        open();
+        await tester.pumpAndSettle();
+        expect(find.byType(GymBasicsSheet, skipOffstage: false), findsNothing);
+        expect(find.text('Loading the workout…'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(WorkoutPage),
+            matching: find.text('ORIGINAL STORE WORKOUT', skipOffstage: false),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.byKey(
+            const ValueKey<String>('fs-workout-brief'),
+            skipOffstage: false,
+          ),
+          findsNothing,
+        );
+        open();
+        close?.call();
+        await tester.pumpAndSettle();
+        expect(find.byType(GymBasicsSheet, skipOffstage: false), findsNothing);
+        expect(find.text('Loading the workout…'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        held.gate!.complete();
+        await tester.pumpAndSettle();
+        await showOnWorkoutPage(
+          tester,
+          find.byKey(const ValueKey<String>('fs-workout-row-title')),
+        );
+        expect(find.text('REPLACEMENT STORE WORKOUT'), findsOneWidget);
+        await _openBrief(tester);
+        expect(find.text(_squatDay().mission), findsOneWidget);
+        await tapVisible(tester, _button('Close'));
+        expect(_sheet, findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('two taps open one sheet', (tester) async {
     await pumpApp(tester, clock: TestClock(liftingEvening));
