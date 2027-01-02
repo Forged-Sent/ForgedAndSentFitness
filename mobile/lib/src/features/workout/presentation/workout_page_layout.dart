@@ -101,6 +101,13 @@ class _MoveBlockDialog extends ConsumerWidget {
         session.finished) {
       return _retire(context);
     }
+    return ListenableBuilder(
+      listenable: writes.orders,
+      builder: (context, _) => _choices(context, writes.inOrderAsked(session)),
+    );
+  }
+
+  Widget _choices(BuildContext context, WorkoutSession session) {
     final blocks = exerciseBlocks(session);
     final place = _moveBlockIndex(blocks, exerciseIds);
     if (place < 0 || blocks.length < 2) return _retire(context);

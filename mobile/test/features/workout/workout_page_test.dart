@@ -6611,6 +6611,85 @@ void main() {
       },
     );
 
+    for (final action in [
+      'Done',
+      'store replacement',
+      'Move',
+      'Go to lift',
+      'Find set',
+    ]) {
+      testWidgets('retained workout order respects $action', (tester) async {
+        final clock = TestClock(liftingEvening);
+        final app = await pumpApp(tester, clock: clock);
+        await openTodaysWorkout(tester);
+        await startWorkout(tester);
+        final workouts = app.store.workouts as TestWorkoutRepository;
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(WorkoutPage)),
+        );
+        await _openReorder(tester);
+        await showOnWorkoutPage(tester, _orderBlock(0));
+        final down = tester
+            .widget<Semantics>(_orderBlock(0))
+            .properties
+            .customSemanticsActions![_action('Move down')]!;
+        if (action == 'Done' || action == 'store replacement') {
+          if (action == 'Done') {
+            await _tapOnPage(tester, _reorderDone);
+          } else {
+            await pumpApp(tester, store: testStore(), clock: clock);
+          }
+          down();
+          await tester.pumpAndSettle();
+          expect(await _storedOrder(tester, app), _mondayOrder);
+          return;
+        }
+
+        workouts.failSessionReads = true;
+        container.invalidate(sessionForDayProvider(_monday));
+        await tester.pumpAndSettle();
+        expect(
+          container
+              .read(workoutViewModelProvider(const WorkoutKey(_monday)))
+              .hasError,
+          isTrue,
+        );
+        if (action == 'Move') {
+          await _tapOnPage(tester, _moveButton(0));
+          expect(_moveChoice('Move down'), findsOneWidget);
+          await tester.tap(_moveChoice('Move down'));
+          await tester.pumpAndSettle();
+          expect(
+            tester.getSemantics(_orderBlock(1)).label,
+            'Barbell Back Squat, 2 of 6',
+          );
+          return;
+        }
+        await _screenReader(tester, _orderBlock(0), 'Move down');
+        await _tapOnPage(tester, _reorderDone);
+        if (action == 'Go to lift') {
+          await _tapOnPage(tester, find.byKey(const ValueKey('fs-go-to-lift')));
+          final row = find.ancestor(
+            of: find.text('Dumbbell Bench Press'),
+            matching: find.byType(FsChevronRow),
+          );
+          expect(
+            find.descendant(of: row, matching: find.text('Lift 1 of 7')),
+            findsOneWidget,
+          );
+          await tapVisible(tester, find.text('CANCEL'));
+          return;
+        }
+        workouts.failWrites = true;
+        await typeNumber(tester, repsField(1, 0), '6');
+        await typeNumber(tester, repsField(0, 0), '7');
+        final locate = find.byKey(const ValueKey('fs-workout-find-failed-set'));
+        await _tapOnPage(tester, locate);
+        expect(repsField(0, 0).hitTestable(), findsOneWidget);
+        expect(tester.widget<FsNumberField>(repsField(0, 0)).invalid, isTrue);
+      });
+    }
+
     testWidgets('a workout reload error keeps moves visible and rolls back '
         'a move that did not save', (tester) async {
       final app = await pumpApp(tester, clock: TestClock(liftingEvening));

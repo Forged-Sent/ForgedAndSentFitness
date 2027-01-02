@@ -435,7 +435,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
           !_scroll.hasClients ||
           remaining-- <= 0)
         return;
-      final session = _session;
+      final session = _orderSession;
       if (session == null ||
           session.id != sessionId ||
           session.finished ||
@@ -613,8 +613,9 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
   void _goToFailedSet(WorkoutSession drawn, _FailedSet failure) {
     if (!_canJump(drawn) || !_onScreen || !_scroll.hasClients) return;
-    final session = _session!;
-    if (!TickerMode.valuesOf(context).enabled ||
+    final session = _orderSession;
+    if (session == null ||
+        !TickerMode.valuesOf(context).enabled ||
         ModalRoute.isCurrentOf(context) == false ||
         session.ownerId != widget.store.ownerId ||
         _firstFailedSet(session) != failure) {
@@ -694,52 +695,57 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
             }
           }
 
-          final lifts = current!.exercises;
-          // The dialog scrolls in the room the search keyboard leaves.
-          return Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(dialog).bottom,
-            ),
-            child: FsDialog(
-              title: 'Go to lift',
-              actions: const [],
-              children: [
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: FsButton.ghost(
-                    label: 'Cancel',
-                    onPressed: () => answer(null),
-                  ),
+          return ListenableBuilder(
+            listenable: _writes.orders,
+            builder: (context, _) {
+              final lifts = _writes.inOrderAsked(current!).exercises;
+              // The dialog scrolls in the room the search keyboard leaves.
+              return Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewInsetsOf(dialog).bottom,
                 ),
-                _LiftSearch(
-                  lifts: lifts,
-                  rowBuilder: (i) => FsChevronRow(
-                    key: ValueKey('fs-jump-lift-${lifts[i].id}'),
-                    title: lifts[i].name,
-                    subtitle: 'Lift ${i + 1} of ${lifts.length}',
-                    mark: FsRowMark.chevron,
-                    onTap: () => answer(
-                      _WorkoutTarget(
-                        lifts[i].id,
-                        destination: _Destination.lift,
+                child: FsDialog(
+                  title: 'Go to lift',
+                  actions: const [],
+                  children: [
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: FsButton.ghost(
+                        label: 'Cancel',
+                        onPressed: () => answer(null),
                       ),
                     ),
-                    action: _canFindRest(lifts[i])
-                        ? _FindRest(
-                            exercise: lifts[i],
-                            number: i + 1,
-                            onPressed: () => answer(
-                              _WorkoutTarget(
-                                lifts[i].id,
-                                destination: _Destination.rest,
-                              ),
-                            ),
-                          )
-                        : null,
-                  ),
+                    _LiftSearch(
+                      lifts: lifts,
+                      rowBuilder: (i) => FsChevronRow(
+                        key: ValueKey('fs-jump-lift-${lifts[i].id}'),
+                        title: lifts[i].name,
+                        subtitle: 'Lift ${i + 1} of ${lifts.length}',
+                        mark: FsRowMark.chevron,
+                        onTap: () => answer(
+                          _WorkoutTarget(
+                            lifts[i].id,
+                            destination: _Destination.lift,
+                          ),
+                        ),
+                        action: _canFindRest(lifts[i])
+                            ? _FindRest(
+                                exercise: lifts[i],
+                                number: i + 1,
+                                onPressed: () => answer(
+                                  _WorkoutTarget(
+                                    lifts[i].id,
+                                    destination: _Destination.rest,
+                                  ),
+                                ),
+                              )
+                            : null,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           );
         },
       ),
@@ -1348,7 +1354,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// The session backing a Move button or its open picker, while the workout
   /// is current and can still be changed.
   WorkoutSession? _sessionForMove(String sessionId) {
-    if (!mounted ||
+    if (!_ownsStore ||
         !_reordering ||
         _opening ||
         _busy ||
@@ -1360,18 +1366,17 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
         ModalRoute.of(Navigator.of(context).context)?.isCurrent == false) {
       return null;
     }
-    final view = ref.read(workoutViewModelProvider(_key));
-    final session = view.asData?.value.session;
+    final session = _orderSession;
     if (session == null ||
-        view.isLoading ||
         session.id != sessionId ||
         session.finished ||
         _boxesClosed(session)) {
       return null;
     }
     // The view model may still have its previous value when the store has
-    // already reported a different session, a finish or an error.
-    final stored = ref.read(_storedWorkout).asData?.value;
+    // already reported a different session or a finish. A transient read
+    // failure can retain the last verified session from the same store.
+    final stored = ref.read(_storedWorkout).value;
     return stored != null && stored.id == sessionId && !stored.finished
         ? session
         : null;
@@ -1402,7 +1407,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
           _moveBlockIndex(exerciseBlocks(current), exerciseIds) < 0) {
         return;
       }
-      _moveBy(id, move);
+      _moveBy(sessionId, id, move);
     } finally {
       _movePickerOpen = false;
     }
@@ -1411,8 +1416,8 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// Moves the block whose first exercise is [id] from its current place.
   /// A picker may be open through a failed save, and a screen reader may
   /// act while the drawn order still shows a dropped row coming down.
-  void _moveBy(String id, _Move move) {
-    final session = _orderSession;
+  void _moveBy(String sessionId, String id, _Move move) {
+    final session = _sessionForMove(sessionId);
     if (session == null) return;
     final place = _placeOf(session, id);
     if (place < 0) return;
@@ -2584,7 +2589,8 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
         places: _places,
         count: blocks.length,
         block: blocks[place],
-        onMove: (_Move move) => _moveBy(blocks[place].first.id, move),
+        onMove: (_Move move) =>
+            _moveBy(sessionId, blocks[place].first.id, move),
         onPickMove: () => _pickMove(sessionId, blocks[place].first.id),
       ),
     );
