@@ -27,6 +27,9 @@ class FsTextArea extends StatelessWidget {
     this.maxLines = 12,
     this.maxLength,
     this.focusNode,
+    this.textInputAction,
+    this.onSubmitted,
+    this.onEditingComplete,
   });
 
   final TextEditingController controller;
@@ -43,6 +46,9 @@ class FsTextArea extends StatelessWidget {
   final int maxLines;
   final int? maxLength;
   final FocusNode? focusNode;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
+  final VoidCallback? onEditingComplete;
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +65,9 @@ class FsTextArea extends StatelessWidget {
         focusNode: focusNode,
         enabled: enabled,
         onChanged: onChanged,
+        textInputAction: textInputAction,
+        onSubmitted: onSubmitted,
+        onEditingComplete: onEditingComplete,
         minLines: minLines,
         maxLines: maxLines,
         inputFormatters: <TextInputFormatter>[
