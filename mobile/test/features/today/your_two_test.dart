@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -141,6 +142,48 @@ class _HeldNewDay extends TestDayRepository {
 }
 
 void main() {
+  for (final background in [false, true]) {
+    test(
+      'native store erases renamed and removed settings, background $background',
+      () async {
+        final folder = await Directory.systemTemp.createTemp('habit-privacy-');
+        addTearDown(() => folder.delete(recursive: true));
+        const oldName = 'PrivateFictionalRow97491';
+        const newName = 'OtherExample734';
+        final store = await openLocalStoreIn(folder, background: background);
+        final habits = store.personalHabits!;
+        bool contains(String marker) => folder
+            .listSync(recursive: true)
+            .whereType<File>()
+            .any((f) => latin1.decode(f.readAsBytesSync()).contains(marker));
+        try {
+          await habits.saveName(
+            HabitSlot.first,
+            expectedId: null,
+            newId: 'a',
+            name: oldName,
+          );
+          expect(contains(oldName), isTrue);
+          await habits.saveName(
+            HabitSlot.first,
+            expectedId: 'a',
+            newId: 'a',
+            name: newName,
+          );
+          expect(contains(oldName), isFalse);
+          expect(contains(newName), isTrue);
+          await habits.remove(HabitSlot.first, 'a');
+          expect(contains(newName), isFalse);
+          expect(contains(oldName), isFalse);
+        } finally {
+          await store.close();
+        }
+        expect(contains(newName), isFalse);
+        expect(contains(oldName), isFalse);
+      },
+    );
+  }
+
   testWidgets('keyboard Done validates and saves once while pending', (
     tester,
   ) async {
