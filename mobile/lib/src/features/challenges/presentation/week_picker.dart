@@ -4,71 +4,177 @@ import '../../../design/fs_button.dart';
 import '../../../design/fs_colors.dart';
 import '../../../design/fs_dialog.dart';
 import '../../../design/fs_label_caps.dart';
+import '../../../design/fs_tokens.dart';
 import '../domain/challenge_guide.dart';
 
-/// The guide has only 52 choices. Build all of them so the highlighted
-/// week can be revealed without estimating how tall large text will be.
 Future<int?> pickGuideWeek(
   BuildContext context,
   ChallengeGuide guide,
   int current,
-) {
-  final selected = GlobalKey();
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    final target = selected.currentContext;
-    if (target != null) Scrollable.ensureVisible(target, alignment: 0.5);
-  });
+) => showFsDialog<int>(
+  context,
+  builder: (context) => _WeekPicker(guide: guide, current: current),
+);
 
-  return showFsDialog<int>(
-    context,
-    builder: (context) {
-      final seasons = <String, List<ChallengeWeek>>{};
-      for (final week in guide.weeks) {
-        (seasons[week.seasonName] ??= []).add(week);
+class _WeekPicker extends StatefulWidget {
+  const _WeekPicker({required this.guide, required this.current});
+
+  final ChallengeGuide guide;
+  final int current;
+
+  @override
+  State<_WeekPicker> createState() => _WeekPickerState();
+}
+
+class _WeekPickerState extends State<_WeekPicker> {
+  final _selected = GlobalKey();
+  final _seasons = <String, List<ChallengeWeek>>{};
+  final _headings = <String, GlobalKey>{};
+  bool _choosingSeason = false;
+
+  bool get _isCurrent => mounted && ModalRoute.of(context)?.isCurrent == true;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final week in widget.guide.weeks) {
+      (_seasons[week.seasonName] ??= []).add(week);
+    }
+    for (final season in _seasons.keys) {
+      _headings[season] = GlobalKey();
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _selected.currentContext;
+      if (_isCurrent && target != null) {
+        Scrollable.ensureVisible(target, alignment: 0.5);
       }
-      return FsDialog(
-        title: 'Choose a week',
-        children: [
-          for (final season in seasons.entries) ...[
-            const SizedBox(height: 16),
-            Semantics(
-              header: true,
-              child: FsLabelCaps(
-                season.key,
-                color: FsColors.of(context).accent,
+    });
+  }
+
+  void _close([int? selection]) {
+    if (_isCurrent) Navigator.of(context).pop(selection);
+  }
+
+  Future<void> _jumpToSeason() async {
+    if (!_isCurrent || _choosingSeason) return;
+    _choosingSeason = true;
+    final destination = await showFsDialog<String>(
+      context,
+      builder: (menuContext) {
+        void close([String? season]) {
+          if (menuContext.mounted &&
+              ModalRoute.of(menuContext)?.isCurrent == true) {
+            Navigator.of(menuContext).pop(season);
+          }
+        }
+
+        return FsDialog(
+          title: 'Jump to season',
+          children: [
+            for (final season in _seasons.entries) ...[
+              FsButton.ghost(
+                label:
+                    '${season.key}, weeks ${season.value.first.number}–${season.value.last.number}',
+                onPressed: () => close(season.key),
               ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              const SizedBox(height: 8),
+            ],
+          ],
+          actions: [FsButton.ghost(label: 'Cancel', onPressed: close)],
+        );
+      },
+    );
+    _choosingSeason = false;
+    if (!_isCurrent || destination == null) return;
+
+    final target = _headings[destination]?.currentContext;
+    if (target == null) return;
+    Focus.of(target).requestFocus();
+    await Scrollable.ensureVisible(target);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Build all 52 choices to reveal a week or season without estimating
+    // the height of scaled text. Keep the jump action outside that scroll.
+    return SafeArea(
+      top: false,
+      left: false,
+      right: false,
+      child: Column(
+        children: [
+          Expanded(
+            child: FsDialog(
+              title: 'Choose a week',
               children: [
-                for (final week in season.value)
-                  ConstrainedBox(
-                    key: week.number == current ? selected : null,
-                    constraints: const BoxConstraints(
-                      minWidth: 48,
-                      minHeight: 48,
-                    ),
-                    child: FsButton.mini(
-                      key: ValueKey<String>('fs-guide-week-${week.number}'),
-                      label: '${week.number}',
-                      selected: week.number == current,
-                      semanticLabel: 'Week ${week.number}, ${week.seasonName}',
-                      onPressed: () => Navigator.of(context).pop(week.number),
+                for (final season in _seasons.entries) ...[
+                  const SizedBox(height: 16),
+                  Focus(
+                    skipTraversal: true,
+                    child: Semantics(
+                      key: _headings[season.key],
+                      header: true,
+                      child: FsLabelCaps(
+                        season.key,
+                        color: FsColors.of(context).accent,
+                      ),
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final week in season.value)
+                        ConstrainedBox(
+                          key: week.number == widget.current ? _selected : null,
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          child: FsButton.mini(
+                            key: ValueKey<String>(
+                              'fs-guide-week-${week.number}',
+                            ),
+                            label: '${week.number}',
+                            selected: week.number == widget.current,
+                            semanticLabel:
+                                'Week ${week.number}, ${week.seasonName}',
+                            onPressed: () => _close(week.number),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ],
+              actions: [FsButton.ghost(label: 'Cancel', onPressed: _close)],
             ),
-          ],
-        ],
-        actions: [
-          FsButton.ghost(
-            label: 'Cancel',
-            onPressed: () => Navigator.of(context).pop(),
           ),
+          if (_seasons.length > 1)
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  FsSpacing.page,
+                  0,
+                  FsSpacing.page,
+                  FsSpacing.page,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 360),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FsButton(
+                      label: 'Seasons',
+                      semanticLabel: 'Jump to season',
+                      onPressed: _jumpToSeason,
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
-      );
-    },
-  );
+      ),
+    );
+  }
 }
