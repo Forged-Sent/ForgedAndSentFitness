@@ -12,6 +12,7 @@ import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
 import 'package:forged_and_sent/src/design/fs_scripture.dart';
 import 'package:forged_and_sent/src/design/fs_theme.dart';
+import 'package:forged_and_sent/src/features/challenges/presentation/challenge_guide_sheet.dart';
 import 'package:forged_and_sent/src/features/devotional/data/devotional_library.dart';
 import 'package:forged_and_sent/src/features/devotional/domain/devotional.dart';
 import 'package:forged_and_sent/src/features/workout/data/gym_basics.dart';
@@ -164,6 +165,36 @@ void main() {
       }
     });
   }
+
+  testWidgets('both Train guides share the active root sheet boundary', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await openTab(tester, 'Train');
+    final link = find.byKey(const ValueKey<String>('fs-challenge-guide'));
+    final weekly = tester.widget<FsChevronRow>(link).onTap!;
+    final gym = tester.widget<FsChevronRow>(_link).onTap!;
+    gym();
+    weekly();
+    await tester.pumpAndSettle();
+    expect(_sheet, findsOneWidget);
+    expect(find.byType(ChallengeGuideSheet), findsNothing);
+    await tapVisible(tester, _button('Close'));
+    weekly();
+    weekly();
+    gym();
+    await tester.pumpAndSettle();
+    expect(find.byType(ChallengeGuideSheet), findsOneWidget);
+    expect(_sheet, findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ChallengeGuideSheet), findsNothing);
+    await openTab(tester, 'Walk');
+    weekly();
+    await tester.pumpAndSettle();
+    expect(find.byType(ChallengeGuideSheet), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('rapid retained gym opener taps open only one sheet', (
     tester,

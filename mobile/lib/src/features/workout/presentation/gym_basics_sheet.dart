@@ -66,6 +66,24 @@ class _GymBasicsSheetState extends ConsumerState<GymBasicsSheet> {
     if (_current) Navigator.of(context).pop();
   }
 
+  // Tab can wrap straight from the last action to the first or back.
+  // Reveal the focused endpoint even when the sheet is taller than the screen.
+  Widget _edgeAction(Widget button) => Builder(
+    builder: (context) => Focus(
+      canRequestFocus: false,
+      includeSemantics: false,
+      onFocusChange: (focused) {
+        if (focused &&
+            _current &&
+            FocusManager.instance.highlightMode ==
+                FocusHighlightMode.traditional) {
+          Scrollable.ensureVisible(context, alignment: 0.5);
+        }
+      },
+      child: button,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
@@ -89,7 +107,9 @@ class _GymBasicsSheetState extends ConsumerState<GymBasicsSheet> {
             children: [
               Align(
                 alignment: Alignment.centerRight,
-                child: FsButton.mini(label: 'Close', onPressed: _close),
+                child: _edgeAction(
+                  FsButton.mini(label: 'Close', onPressed: _close),
+                ),
               ),
               const SizedBox(height: 12),
               Semantics(
@@ -121,7 +141,7 @@ class _GymBasicsSheetState extends ConsumerState<GymBasicsSheet> {
               else
                 ..._briefNotes(brief, colors),
               const SizedBox(height: 16),
-              FsButton(label: 'Got it', onPressed: _close),
+              _edgeAction(FsButton(label: 'Got it', onPressed: _close)),
             ],
           ),
         ),

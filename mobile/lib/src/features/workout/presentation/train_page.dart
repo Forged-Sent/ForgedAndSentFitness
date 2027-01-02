@@ -95,21 +95,21 @@ class TrainPage extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Builder(
-          key: const ValueKey<String>('fs-challenge-link'),
-          builder: (anchor) => FsChevronRow(
-            key: const ValueKey<String>('fs-challenge-guide'),
-            title: 'Weekly challenges',
-            subtitle: 'Browse Family, Iron and Endure by week',
-            mark: FsRowMark.chevron,
-            onTap: () async {
-              await showChallengeGuide(anchor);
-              if (anchor.mounted) await _showOpenerAgain(anchor);
-            },
-          ),
+        const _TrainGuideLink(
+          anchorKey: ValueKey<String>('fs-challenge-link'),
+          rowKey: ValueKey<String>('fs-challenge-guide'),
+          title: 'Weekly challenges',
+          subtitle: 'Browse Family, Iron and Endure by week',
+          show: showChallengeGuide,
         ),
         const SizedBox(height: FsSpacing.block),
-        const _GymBasicsLink(),
+        const _TrainGuideLink(
+          anchorKey: ValueKey<String>('fs-gym-basics-link'),
+          rowKey: ValueKey<String>('fs-gym-basics'),
+          title: 'New to the gym? Start here',
+          subtitle: 'How to read your workout',
+          show: showGymBasics,
+        ),
       ],
     );
     final state = ref.watch(trainViewModelProvider);
@@ -268,14 +268,26 @@ class TrainPage extends ConsumerWidget {
 }
 
 /// Holds the opening latch while the root sheet is present.
-class _GymBasicsLink extends StatefulWidget {
-  const _GymBasicsLink();
+class _TrainGuideLink extends StatefulWidget {
+  const _TrainGuideLink({
+    required this.anchorKey,
+    required this.rowKey,
+    required this.title,
+    required this.subtitle,
+    required this.show,
+  });
+
+  final Key anchorKey;
+  final Key rowKey;
+  final String title;
+  final String subtitle;
+  final Future<void> Function(BuildContext) show;
 
   @override
-  State<_GymBasicsLink> createState() => _GymBasicsLinkState();
+  State<_TrainGuideLink> createState() => _TrainGuideLinkState();
 }
 
-class _GymBasicsLinkState extends State<_GymBasicsLink> {
+class _TrainGuideLinkState extends State<_TrainGuideLink> {
   bool _opening = false;
 
   Future<void> _open(BuildContext anchor) async {
@@ -283,15 +295,17 @@ class _GymBasicsLinkState extends State<_GymBasicsLink> {
         !anchor.mounted ||
         _opening ||
         !TickerMode.valuesOf(anchor).enabled ||
-        ModalRoute.of(anchor)?.isCurrent != true)
+        ModalRoute.of(anchor)?.isCurrent != true) {
       return;
+    }
     final shell = ModalRoute.of(Navigator.of(anchor).context);
     if ((shell != null && !shell.isCurrent) ||
-        Navigator.of(anchor, rootNavigator: true).canPop())
+        Navigator.of(anchor, rootNavigator: true).canPop()) {
       return;
+    }
     _opening = true;
     try {
-      await showGymBasics(anchor);
+      await widget.show(anchor);
       if (anchor.mounted) await _showOpenerAgain(anchor);
     } finally {
       _opening = false;
@@ -300,11 +314,11 @@ class _GymBasicsLinkState extends State<_GymBasicsLink> {
 
   @override
   Widget build(BuildContext context) => Builder(
-    key: const ValueKey<String>('fs-gym-basics-link'),
+    key: widget.anchorKey,
     builder: (anchor) => FsChevronRow(
-      key: const ValueKey<String>('fs-gym-basics'),
-      title: 'New to the gym? Start here',
-      subtitle: 'How to read your workout',
+      key: widget.rowKey,
+      title: widget.title,
+      subtitle: widget.subtitle,
       mark: FsRowMark.chevron,
       onTap: () => _open(anchor),
     ),
