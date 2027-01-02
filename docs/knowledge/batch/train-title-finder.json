@@ -1,0 +1,6 @@
+{
+  "row": "S3 Workout logging",
+  "change": "Train offers Find workout in Earlier days when it holds at least two workouts. Search the displayed titles, then open a match by its ID. D12 still lists every workout in its original order. No search text is stored.",
+  "evidence": "mobile/test/features/workout/train_find_workout_test.dart passed all 13 tests. They cover duplicate titles, lookup by ID, no matches, clearing, keyboard focus, large text, a store change and a tab switch before redraw. Physical devices and spoken focus NOT VERIFIED.",
+  "next": "Verify spoken search results with VoiceOver and TalkBack, then reconcile the controls with personal workouts."
+}
