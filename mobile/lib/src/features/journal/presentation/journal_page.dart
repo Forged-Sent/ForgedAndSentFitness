@@ -423,6 +423,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                         _view != _JournalView.entries ||
                         _tagFilter != null ||
                         _reviewing ||
+                        today != LocalDate.of(ref.read(clockProvider).now()) ||
                         !_journalIsVisible) {
                       return;
                     }
