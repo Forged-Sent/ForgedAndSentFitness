@@ -1,9 +1,17 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/forged_sent_app.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
+import 'package:forged_and_sent/src/features/settings/application/devotional_reminder_keeper.dart';
+import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
+import 'package:forged_and_sent/src/features/settings/presentation/settings_page.dart'
+    show settingNotSavedNotice;
 import 'package:forged_and_sent/src/features/settings/domain/devotional_reminder.dart';
 import 'package:forged_and_sent/src/features/settings/presentation/devotional_reminder_section.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
@@ -15,6 +23,50 @@ final Finder _time = find.byKey(const ValueKey<String>('fs-reminder-time'));
 final Finder _notice = find.byKey(const ValueKey<String>('fs-reminder-notice'));
 
 bool _on(WidgetTester tester) => tester.widget<Switch>(_switch).value;
+
+/// A settings store that refuses to save the reminder.
+class _RefusingSettings extends MemorySettingsRepository {
+  @override
+  Future<void> setDevotionalReminder(DevotionalReminder reminder) async {
+    throw StateError('The test refused this save.');
+  }
+}
+
+class _CountingReminderSettings extends MemorySettingsRepository {
+  int writes = 0;
+  @override
+  Future<void> setDevotionalReminder(DevotionalReminder reminder) async {
+    writes++;
+    await super.setDevotionalReminder(reminder);
+  }
+}
+
+class _HandoffPhone extends FakeReminders {
+  Completer<void>? waitingGate;
+  Completer<void>? scheduleGate;
+  final entered = Completer<void>();
+
+  @override
+  Future<Map<int, DateTime?>> waiting() async {
+    final snapshot = await super.waiting();
+    if (waitingGate case final gate?) {
+      waitingGate = null;
+      entered.complete();
+      await gate.future;
+    }
+    return snapshot;
+  }
+
+  @override
+  Future<void> schedule(int id, {required DateTime atUtc}) async {
+    if (scheduleGate case final gate?) {
+      scheduleGate = null;
+      entered.complete();
+      await gate.future;
+    }
+    await super.schedule(id, atUtc: atUtc);
+  }
+}
 
 Future<void> _flip(WidgetTester tester) async {
   await tester.ensureVisible(_switch);
@@ -30,6 +82,197 @@ Future<DevotionalReminder> _stored(WidgetTester tester, AppHarness app) async =>
 
 void main() {
   setUpAll(loadAppFonts);
+
+  testWidgets(
+    'unknown reminder read blocks retained switch and picker writes',
+    (tester) async {
+      await pumpApp(tester);
+      final shell = tester.widget<MaterialApp>(find.byType(MaterialApp));
+      await tester.pumpWidget(const SizedBox.shrink());
+      final settings = _CountingReminderSettings();
+      const saved = DevotionalReminder(on: true, hour: 18, minute: 30);
+      await settings.setDevotionalReminder(saved);
+      final phone = FakeReminders();
+      final keeper = DevotionalReminderKeeper(
+        reminders: phone,
+        settings: settings,
+        clock: TestClock(),
+      );
+      addTearDown(keeper.dispose);
+      final stream = StreamController<DevotionalReminder>.broadcast();
+      addTearDown(stream.close);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            devotionalReminderKeeperProvider.overrideWithValue(keeper),
+            devotionalReminderProvider.overrideWith((ref) => stream.stream),
+          ],
+          child: MaterialApp(
+            theme: shell.theme,
+            home: const Scaffold(body: DevotionalReminderSection()),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text(ReminderText.loading), findsOneWidget);
+      expect(_switch, findsNothing);
+      expect(_time, findsNothing);
+      stream.add(saved);
+      await tester.pumpAndSettle();
+      final oldSwitch = tester.widget<Switch>(_switch).onChanged!;
+      final container = ProviderScope.containerOf(tester.element(_switch));
+      container.invalidate(devotionalReminderProvider);
+      await tester.pump();
+      expect(find.text(ReminderText.loading), findsOneWidget);
+      expect(_switch, findsNothing);
+      oldSwitch(false);
+      expect(settings.writes, 1);
+      stream.add(saved);
+      await tester.pumpAndSettle();
+      await tester.tap(_time);
+      await tester.pumpAndSettle();
+      expect(find.byType(TimePickerDialog), findsOneWidget);
+      stream.addError(StateError('unavailable'));
+      await tester.pump();
+      oldSwitch(false);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text(ReminderText.settingsUnreadable), findsOneWidget);
+      expect(_switch, findsNothing);
+      expect(settings.writes, 1);
+      expect(await settings.devotionalReminder(), saved);
+      expect(phone.scheduled, 0);
+    },
+  );
+
+  testWidgets('unknown phone status is neutral and does not say refused', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    final shell = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    await tester.pumpWidget(const SizedBox.shrink());
+    final keeper = DevotionalReminderKeeper(
+      reminders: FakeReminders(),
+      settings: MemorySettingsRepository(),
+      clock: TestClock(),
+    );
+    addTearDown(keeper.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          devotionalReminderKeeperProvider.overrideWithValue(keeper),
+          devotionalReminderProvider.overrideWith(
+            (ref) => Stream.value(const DevotionalReminder(on: true)),
+          ),
+          reminderTroubleProvider.overrideWith(
+            (ref) => Stream.value(ReminderTrouble.statusUnknown),
+          ),
+        ],
+        child: MaterialApp(
+          theme: shell.theme,
+          home: const Scaffold(body: DevotionalReminderSection()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(ReminderText.statusUnknown), findsOneWidget);
+    expect(find.text(ReminderText.refused), findsNothing);
+    expect(find.text(ReminderText.notAllowed), findsNothing);
+  });
+
+  for (final paused in ['idle', 'waiting', 'schedule']) {
+    testWidgets('same-owner store replacement reconciles reminders ($paused)', (
+      tester,
+    ) async {
+      final oldStore = testStore();
+      final newStore = testStore();
+      expect(newStore.ownerId, oldStore.ownerId);
+      await oldStore.settings.setDevotionalReminder(
+        const DevotionalReminder(on: true),
+      );
+      final phone = _HandoffPhone();
+      await phone.schedule(-1, atUtc: DateTime.utc(2026, 11, 11, 6));
+      final gate = Completer<void>();
+      if (paused == 'waiting') phone.waitingGate = gate;
+      if (paused == 'schedule') phone.scheduleGate = gate;
+
+      await pumpApp(tester, store: oldStore, reminders: phone);
+      final app = find.byType(ForgedSentApp);
+      final state = tester.state(app);
+      if (paused != 'idle') expect(phone.entered.isCompleted, isTrue);
+      expect(phone.waitingAt, isNotEmpty);
+      final scheduledBeforeSwap = phone.scheduled;
+
+      await pumpApp(tester, store: newStore, reminders: phone);
+      expect(tester.state(app), same(state));
+      expect(
+        ProviderScope.containerOf(tester.element(app)).read(localStoreProvider),
+        same(newStore),
+      );
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(phone.waitingAt, isEmpty);
+      expect(phone.live, isEmpty);
+      expect(
+        phone.scheduled,
+        scheduledBeforeSwap + (paused == 'schedule' ? 1 : 0),
+      );
+      expect(phone.asks, 0);
+      expect((await oldStore.settings.devotionalReminder()).on, isTrue);
+      expect((await newStore.settings.devotionalReminder()).on, isFalse);
+    });
+  }
+
+  testWidgets('a change that cannot be saved says so, and reopened there is '
+      'no word of a phone failure', (tester) async {
+    await pumpApp(tester);
+    final shell = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    await tester.pumpWidget(const SizedBox.shrink());
+
+    final phone = FakeReminders();
+    final settings = _RefusingSettings();
+    final keeper = DevotionalReminderKeeper(
+      reminders: phone,
+      settings: settings,
+      clock: TestClock(),
+    );
+    addTearDown(keeper.dispose);
+    Widget section() => ProviderScope(
+      key: UniqueKey(),
+      overrides: [
+        devotionalReminderKeeperProvider.overrideWithValue(keeper),
+        devotionalReminderProvider.overrideWith(
+          (ref) => settings.watchDevotionalReminder(),
+        ),
+      ],
+      child: MaterialApp(
+        theme: shell.theme,
+        darkTheme: shell.darkTheme,
+        themeMode: shell.themeMode,
+        home: const Scaffold(
+          body: SingleChildScrollView(child: DevotionalReminderSection()),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(section());
+    await tester.pumpAndSettle();
+    await _flip(tester);
+
+    expect(_on(tester), isFalse);
+    expect(tester.widget<Text>(_notice).data, settingNotSavedNotice);
+    expect(find.text(ReminderText.phoneFailed), findsNothing);
+    expect(phone.waitingAt, isEmpty);
+    expect(phone.scheduled, 0);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(section());
+    await tester.pumpAndSettle();
+
+    expect(_on(tester), isFalse);
+    expect(_notice, findsNothing);
+  });
 
   testWidgets('a phone that can give none has no such section', (tester) async {
     await pumpApp(tester);

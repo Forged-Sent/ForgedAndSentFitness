@@ -55,10 +55,10 @@ abstract interface class SettingsRepository {
 
   Future<void> setRemindersGiven(Map<LocalDate, DateTime> given);
 
-  /// The most recent day whose reminder was observed as delivered.
-  Future<LocalDate?> observedReminderDay();
+  /// Recent dates whose reminders were observed as delivered.
+  Future<Set<LocalDate>> observedReminderDays();
 
-  Future<void> setObservedReminderDay(LocalDate day);
+  Future<void> setObservedReminderDays(Set<LocalDate> days);
 }
 
 class DriftSettingsRepository implements SettingsRepository {
@@ -169,23 +169,27 @@ class DriftSettingsRepository implements SettingsRepository {
       });
 
   @override
-  Future<LocalDate?> observedReminderDay() async {
+  Future<Set<LocalDate>> observedReminderDays() async {
     final row = await (_db.select(
       _db.appSettings,
     )..where((t) => t.key.equals(_observedReminder))).getSingleOrNull();
-    if (row == null) return null;
+    if (row == null || row.value.isEmpty) return <LocalDate>{};
     try {
-      return LocalDate.parse(row.value);
+      // The original format was a single ISO date in the same row.
+      return row.value.split(',').map(LocalDate.parse).toSet();
     } on FormatException {
-      return null;
+      return <LocalDate>{};
     }
   }
 
   @override
-  Future<void> setObservedReminderDay(LocalDate day) => _db
+  Future<void> setObservedReminderDays(Set<LocalDate> days) => _db
       .into(_db.appSettings)
       .insertOnConflictUpdate(
-        AppSettingsCompanion.insert(key: _observedReminder, value: day.iso),
+        AppSettingsCompanion.insert(
+          key: _observedReminder,
+          value: days.join(','),
+        ),
       );
 
   @override
@@ -305,19 +309,19 @@ class MemorySettingsRepository implements SettingsRepository {
   Future<void> setDevotionalReminder(DevotionalReminder reminder) async {
     if (_reminder == reminder) return;
     _reminder = reminder;
-    _observedDay = null;
+    _observedDays = const <LocalDate>{};
     _givenReminders = <LocalDate, DateTime>{};
     _changes.add(null);
   }
 
-  LocalDate? _observedDay;
+  Set<LocalDate> _observedDays = const <LocalDate>{};
 
   @override
-  Future<LocalDate?> observedReminderDay() async => _observedDay;
+  Future<Set<LocalDate>> observedReminderDays() async => _observedDays;
 
   @override
-  Future<void> setObservedReminderDay(LocalDate day) async {
-    _observedDay = day;
+  Future<void> setObservedReminderDays(Set<LocalDate> days) async {
+    _observedDays = Set<LocalDate>.unmodifiable(days);
   }
 
   Map<LocalDate, DateTime> _givenReminders = <LocalDate, DateTime>{};

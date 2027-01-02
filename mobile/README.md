@@ -139,6 +139,7 @@ adb shell cmd statusbar expand-notifications
 ```
 
 **Not run yet** on any device.
+
 ## The reorder restart test
 
 Two files prove that a new order of a workout's exercises survives the app being killed (record `2026-12-05-reorder-exercises`, choice A). They are run like the workout restart test, with the same clock, and start with the app not installed. The second also runs at 3.12 times the text size: set the phone's text size before the first.

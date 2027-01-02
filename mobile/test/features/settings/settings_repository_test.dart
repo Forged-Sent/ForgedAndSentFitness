@@ -15,7 +15,7 @@ import 'package:forged_and_sent/src/storage/app_database.dart';
 void main() {
   void contract(Future<SettingsRepository> Function() create) {
     test(
-      'confirming the same reminder preserves its schedule and observed day',
+      'confirming the same reminder preserves its schedule and observed days',
       () async {
         final settings = await create();
         const reminder = DevotionalReminder(on: true);
@@ -23,15 +23,16 @@ void main() {
         final at = DateTime.utc(2026, 11, 11, 6);
         await settings.setDevotionalReminder(reminder);
         await settings.setRemindersGiven({day: at});
-        await settings.setObservedReminderDay(day);
+        final observed = {day, day.addDays(-1)};
+        await settings.setObservedReminderDays(observed);
 
         await settings.setDevotionalReminder(reminder.copyWith());
         expect(await settings.remindersGiven(), {day: at});
-        expect(await settings.observedReminderDay(), day);
+        expect(await settings.observedReminderDays(), observed);
 
         await settings.setDevotionalReminder(reminder.copyWith(hour: 7));
         expect(await settings.remindersGiven(), isEmpty);
-        expect(await settings.observedReminderDay(), isNull);
+        expect(await settings.observedReminderDays(), isEmpty);
       },
     );
 
@@ -93,6 +94,31 @@ void main() {
   });
 
   group('DriftSettingsRepository', () {
+    test(
+      'reads the previous single observed date as a one-day history',
+      () async {
+        final database = AppDatabase(NativeDatabase.memory());
+        addTearDown(database.close);
+        const day = LocalDate(2026, 11, 11);
+        await database
+            .into(database.appSettings)
+            .insert(
+              AppSettingsCompanion.insert(
+                key: 'devotional_reminder_observed',
+                value: day.iso,
+              ),
+            );
+        final settings = DriftSettingsRepository(database);
+        expect(await settings.observedReminderDays(), {day});
+        final days = {day, day.addDays(1)};
+        await settings.setObservedReminderDays(days);
+        expect(
+          await DriftSettingsRepository(database).observedReminderDays(),
+          days,
+        );
+      },
+    );
+
     contract(() async {
       final database = AppDatabase(NativeDatabase.memory());
       addTearDown(database.close);
