@@ -1717,7 +1717,11 @@ class _LockedSummary extends ConsumerWidget {
     final wroteAboutIt =
         wrote != null && ref.watch(journalHasEntryProvider(wrote));
     final totals = session.totals;
-    final hasWarmUps = session.exercises.any((e) => e.warmUpSets.isNotEmpty);
+    final hasWarmUps = session.exercises.any(
+      (exercise) => exercise.warmUpSets.any(
+        (set) => exercise.isLogged(set) || exercise.gapOf(set) != null,
+      ),
+    );
     final finishedAt = session.finishedAtWallClock;
 
     return Column(

@@ -624,6 +624,23 @@ void main() {
       });
     }
 
+    testWidgets('blank warm-ups do not change the finished work set heading', (
+      tester,
+    ) async {
+      final app = await started(tester);
+      await _tapOnPage(
+        tester,
+        find.byKey(const ValueKey<String>('fs-warm-up-0')),
+      );
+      await typeNumber(tester, repsField(0, 1), '8');
+      await typeNumber(tester, weightField(0, 1), '135');
+      expect((await _first(tester, app)).warmUpSets.single.isBlank, isTrue);
+      await _finishAnyway(tester);
+      expect(find.text('WORK SETS'), findsOneWidget);
+      expect(find.text('WARM-UP AND WORK SETS'), findsNothing);
+      expect(find.text('W1'), findsNothing);
+    });
+
     testWidgets('warm-ups above the lift keep their labels on Finish', (
       tester,
     ) async {
