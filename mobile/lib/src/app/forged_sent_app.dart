@@ -67,8 +67,12 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     // put in line with the stored rest timers: one alert for each that is
     // still running, none for any other. This asks him nothing.
     _syncRestAlerts();
-    // The next weeks' reminders of the reading, if he has turned them on.
-    _syncReminders();
+    // Reconcile at startup and when a new store takes over the phone's alarms.
+    ref.listenManual(
+      devotionalReminderKeeperProvider,
+      (_, keeper) => unawaited(keeper.sync()),
+      fireImmediately: true,
+    );
     // The row is made full again also when the app stays open for days.
     ref.listenManual(todayDateProvider, (_, _) => _syncReminders());
     unawaited(_followReminders());

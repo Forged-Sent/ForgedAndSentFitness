@@ -796,6 +796,175 @@ void main() {
     expect(await second.settings.remindersGiven(), isEmpty);
   });
 
+  test('delivered in Berlin and first opened in Los Angeles on the day '
+      'before: that day is not given again', () async {
+    final berlin = tz.getLocation('Europe/Berlin');
+    final la = tz.getLocation('America/Los_Angeles');
+    clock.time = tz.TZDateTime(berlin, 2026, 11, 10, 15);
+    await keeper(timeOn: _in('Europe/Berlin')).change(_atSix);
+    clock.time = tz.TZDateTime(berlin, 2026, 11, 11, 7);
+    expect(phone.deliver(clock.time), DateTime.utc(2026, 11, 11, 5));
+
+    clock.time = tz.TZDateTime.from(clock.time, la);
+    expect(clock.time.day, 10);
+    await keeper(timeOn: _in('America/Los_Angeles')).sync();
+
+    expect(phone.moments, hasLength(30));
+    expect(phone.moments.first, DateTime.utc(2026, 11, 12, 14));
+
+    phone.silenced = true;
+    await keeper(timeOn: _in('America/Los_Angeles')).sync();
+    phone.silenced = false;
+    await keeper(timeOn: _in('America/Los_Angeles')).sync();
+    expect(phone.moments.first, DateTime.utc(2026, 11, 12, 14));
+  });
+
+  test('two days delivered, then far west: both stay used up through later '
+      'syncs', () async {
+    final east = tz.getLocation('Pacific/Kiritimati');
+    final west = tz.getLocation('Pacific/Pago_Pago');
+    clock.time = tz.TZDateTime(east, 2026, 11, 10, 15);
+    await keeper(timeOn: _in('Pacific/Kiritimati')).change(_atSix);
+    clock.time = tz.TZDateTime(east, 2026, 11, 11, 7);
+    expect(phone.deliver(clock.time), DateTime.utc(2026, 11, 10, 16));
+    clock.time = tz.TZDateTime(east, 2026, 11, 12, 6);
+    expect(phone.deliver(clock.time), DateTime.utc(2026, 11, 11, 16));
+
+    clock.time = tz.TZDateTime.from(clock.time, west);
+    expect(clock.time.day, 11);
+    for (final silenced in <bool>[false, false, true, false]) {
+      phone.silenced = silenced;
+      await keeper(timeOn: _in('Pacific/Pago_Pago')).sync();
+      expect(phone.moments, hasLength(30));
+      expect(phone.moments.first, DateTime.utc(2026, 11, 13, 17));
+    }
+    expect(
+      await settings.observedReminderDay(),
+      LocalDate.of(DateTime(2026, 11, 12)),
+    );
+  });
+
+  test('delivered while silenced and first opened further west: it still '
+      'comes', () async {
+    final berlin = tz.getLocation('Europe/Berlin');
+    final la = tz.getLocation('America/Los_Angeles');
+    clock.time = tz.TZDateTime(berlin, 2026, 11, 10, 15);
+    await keeper(timeOn: _in('Europe/Berlin')).change(_atSix);
+    phone.silenced = true;
+    clock.time = tz.TZDateTime(berlin, 2026, 11, 11, 7);
+    phone.deliver(clock.time);
+
+    clock.time = tz.TZDateTime.from(clock.time, la);
+    await keeper(timeOn: _in('America/Los_Angeles')).sync();
+
+    expect(phone.moments.first, DateTime.utc(2026, 11, 11, 14));
+    expect(await settings.observedReminderDay(), isNull);
+  });
+
+  group('the phone refuses to set one again after a new start', () {
+    final day = LocalDate.of(DateTime(2026, 11, 11));
+    final id = DevotionalReminderKeeper.numberOf(day);
+    final due = DateTime.utc(2026, 11, 11, 5);
+
+    DateTime inBerlin(int date, int hour, [int minute = 0]) => tz.TZDateTime(
+      tz.getLocation('Europe/Berlin'),
+      2026,
+      11,
+      date,
+      hour,
+      minute,
+    );
+
+    Future<void> partlyFails() async {
+      clock.time = inBerlin(10, 15);
+      await keeper(timeOn: _in('Europe/Berlin')).change(_atSix);
+      phone.refusesToSet.add(id);
+      final restarted = keeper(timeOn: _in('Europe/Berlin'));
+      await restarted.sync();
+      expect(await restarted.watchTrouble().first, ReminderTrouble.phoneFailed);
+      expect(phone.waitingAt[id], due);
+      expect((await settings.remindersGiven())[day], due);
+      phone.refusesToSet.clear();
+    }
+
+    test('it is tried again at the next sync', () async {
+      clock.time = inBerlin(10, 15);
+      await keeper(timeOn: _in('Europe/Berlin')).change(_atSix);
+      phone
+        ..restart()
+        ..refusesToSet.add(id);
+      final restarted = keeper(timeOn: _in('Europe/Berlin'));
+      await restarted.sync();
+      expect(await restarted.watchTrouble().first, ReminderTrouble.phoneFailed);
+      expect((await settings.remindersGiven())[day], due);
+      final scheduled = phone.scheduled;
+
+      phone.refusesToSet.clear();
+      await restarted.sync();
+
+      expect(phone.scheduled, scheduled + 1);
+      expect(phone.live[id], due);
+      expect(await restarted.watchTrouble().first, ReminderTrouble.none);
+    });
+
+    test('late and still waiting, it is left to come', () async {
+      await partlyFails();
+      clock.time = inBerlin(11, 6, 1);
+
+      await keeper(timeOn: _in('Europe/Berlin')).sync();
+
+      expect(phone.waitingAt[id], due);
+      expect(phone.deliver(clock.time), due);
+    });
+
+    test('delivered and then opened further west, it is not given '
+        'again', () async {
+      await partlyFails();
+      clock.time = inBerlin(11, 7);
+      expect(phone.deliver(clock.time), due);
+
+      clock.time = tz.TZDateTime.from(
+        clock.time,
+        tz.getLocation('America/Los_Angeles'),
+      );
+      await keeper(timeOn: _in('America/Los_Angeles')).sync();
+
+      expect(phone.moments.first, DateTime.utc(2026, 11, 12, 14));
+    });
+
+    test('one waiting for an old moment is not saved as given', () async {
+      clock.time = inBerlin(10, 15);
+      await keeper(timeOn: _in('Europe/Berlin')).change(_atSix);
+      phone.refusesToSet.add(id);
+
+      await keeper(timeOn: _in('America/New_York')).sync();
+
+      expect(phone.waitingAt, isNot(contains(id)));
+      expect(await settings.remindersGiven(), isNot(contains(day)));
+    });
+  });
+
+  test('a setting that cannot be saved is not reported as a failure of the '
+      'phone', () async {
+    final kept = keeper();
+    await kept.change(_atSix);
+    final waiting = phone.moments.toList();
+    final scheduled = phone.scheduled;
+    final asks = phone.asks;
+    settings.failWrites = true;
+
+    expect(
+      await kept.change(_atSix.copyWith(hour: 7)),
+      ReminderChange.notSaved,
+    );
+
+    expect(await kept.watchTrouble().first, ReminderTrouble.none);
+    expect(await settings.devotionalReminder(), _atSix);
+    expect(phone.moments, waiting);
+    expect(phone.scheduled, scheduled);
+    expect(phone.asks, asks);
+  });
+
   test('a stored value it cannot read is a reminder that is off', () {
     for (final value in <String?>[null, '', 'on', 'on 25:00', 'on 6:00', 'x']) {
       expect(

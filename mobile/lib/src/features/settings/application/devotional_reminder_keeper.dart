@@ -41,6 +41,16 @@ enum ReminderTrouble {
   phoneFailed,
 }
 
+// Device alarm IDs are shared by all stores. A new keeper takes its turn
+// after any device call the previous keeper has already started.
+class _ReminderQueue {
+  Future<void> tail = Future<void>.value();
+}
+
+final _reminderQueueProvider = Provider<_ReminderQueue>(
+  (ref) => _ReminderQueue(),
+);
+
 /// Keeps the reminders the phone holds in line with the stored setting.
 ///
 /// The phone is given one reminder for each of the next [days] days, each at
@@ -70,6 +80,10 @@ class DevotionalReminderKeeper {
   /// few of them.
   static const int days = 30;
 
+  /// How long a due reminder stays evidence of its day. Flying west can put
+  /// the local date up to two days back; after this long it cannot matter.
+  static const Duration _evidenceFor = Duration(days: 3);
+
   final DevotionalReminders _reminders;
   final SettingsRepository _settings;
   final Clock _clock;
@@ -80,7 +94,7 @@ class DevotionalReminderKeeper {
 
   /// Everything asked for so far, one after another, so an older setting is
   /// never applied after a newer one.
-  Future<void> _turn = Future<void>.value();
+  _ReminderQueue _queue = _ReminderQueue();
 
   /// What this keeper has given the phone. Empty after a start, on purpose:
   /// a phone that was restarted has dropped what its list still names.
@@ -128,8 +142,10 @@ class DevotionalReminderKeeper {
   Future<void> _changes = Future<void>.value();
 
   Future<ReminderChange> _change(DevotionalReminder reminder) async {
+    if (_disposed) return ReminderChange.notSaved;
     try {
       final before = await _settings.devotionalReminder();
+      if (_disposed) return ReminderChange.notSaved;
       if (reminder.on && !before.on && !await _mayRemind()) {
         return ReminderChange.refused;
       }
@@ -140,7 +156,12 @@ class DevotionalReminderKeeper {
     // this one is over by then, and leaves nothing behind it.
     var stored = false;
     await _inTurn(() async {
-      await _settings.setDevotionalReminder(reminder);
+      try {
+        await _settings.setDevotionalReminder(reminder);
+      } on Object {
+        // The phone was not called, so this is not its failure.
+        return;
+      }
       stored = true;
       await _sync();
     });
@@ -152,6 +173,7 @@ class DevotionalReminderKeeper {
   Future<bool> _mayRemind() async {
     try {
       if (await _reminders.allowed()) return true;
+      if (_disposed) return false;
       if (await _reminders.ask()) {
         // The app's notifications are on. This kind may still be turned off
         // by itself.
@@ -172,8 +194,10 @@ class DevotionalReminderKeeper {
 
   Future<void> _inTurn(Future<void> Function() work) {
     if (!supported || _disposed) return Future<void>.value();
-    return _turn = _turn
-        .then((_) => work())
+    return _queue.tail = _queue.tail
+        .then((_) async {
+          if (!_disposed) await work();
+        })
         .then<void>(
           (_) {},
           onError: (Object _) => _say(ReminderTrouble.phoneFailed),
@@ -186,8 +210,11 @@ class DevotionalReminderKeeper {
   }
 
   Future<void> _sync() async {
+    if (_disposed) return;
     final reminder = await _settings.devotionalReminder();
+    if (_disposed) return;
     final waiting = await _reminders.waiting();
+    if (_disposed) return;
     if (!reminder.on) {
       _given.clear();
       final back = await _takeBack(waiting.keys);
@@ -215,25 +242,54 @@ class DevotionalReminderKeeper {
     final ahead = _clockAhead();
     final today = LocalDate.of(now);
     final before = await _settings.remindersGiven();
-    // A past schedule that no longer waits is evidence only when allowed.
-    // Remember that observation separately from pending schedules so turning
-    // off the channel later cannot erase it.
     final todays = before[today];
     final observed = await _settings.observedReminderDay();
-    final justReminded =
-        allowed == true &&
-        todays != null &&
-        !todays.isAfter(now.toUtc()) &&
-        !waiting.containsKey(numberOf(today));
-    final reminded = observed == today || justReminded;
-    final row = _row(
-      reminder,
-      now,
-      observedDay: justReminded ? today : observed,
-    );
+
+    // A day's number comes round again after a month, so one that waits for a
+    // moment far from this one is another day's.
+    bool stillWaits(LocalDate day, DateTime at) {
+      final id = numberOf(day);
+      if (!waiting.containsKey(id)) return false;
+      final moment = waiting[id];
+      return moment == null ||
+          moment.difference(at.subtract(ahead)).abs() <
+              const Duration(days: 15);
+    }
+
+    // Due by now and no longer waiting, whichever day it was saved for. One
+    // still to come by this clock is never taken as given.
+    final recent = now.toUtc().subtract(_evidenceFor);
+    final gone = <LocalDate, DateTime>{
+      for (final MapEntry(key: day, value: at) in before.entries)
+        if (!at.isAfter(now.toUtc()) &&
+            at.isAfter(recent) &&
+            !stillWaits(day, at))
+          day: at,
+    };
+    // It is evidence only when allowed. A day no later than one observed
+    // already stays so, also if the channel is turned off afterwards.
+    final delivered = <LocalDate, DateTime>{
+      for (final MapEntry(key: day, value: at) in gone.entries)
+        if (allowed == true ||
+            (observed != null && day.iso.compareTo(observed.iso) <= 0))
+          day: at,
+    };
+    // Where the phone does not say, nothing is concluded and nothing is
+    // thrown away: a later sync can still judge it.
+    final kept = allowed == null ? gone : delivered;
+    final latest = allowed == true && gone.isNotEmpty
+        ? gone.keys.reduce((a, b) => a.iso.compareTo(b.iso) >= 0 ? a : b)
+        : null;
+    final observedDays = <LocalDate>{
+      if (observed != null) observed,
+      ...delivered.keys,
+    };
+    final reminded = observedDays.contains(today);
+    final row = _row(reminder, now, observedDays: observedDays);
 
     final taken = <LocalDate, DateTime>{};
     for (final (:day, :at) in row) {
+      if (_disposed) return;
       final id = numberOf(day);
       final phoneAt = at.subtract(ahead);
       // Given since the app was started, and still in the phone's list. The
@@ -247,9 +303,14 @@ class DevotionalReminderKeeper {
           _given.remove(id);
           failed = true;
           // One that waits under this number is for a moment he no longer
-          // wants, unless it is this very one.
-          if (waiting.containsKey(id) && waiting[id] != phoneAt) {
-            await _takeBack(<int>[id]);
+          // wants, unless it is this very one. That one stays in the saved
+          // schedule, and is tried again because it is not in [_given].
+          if (waiting.containsKey(id)) {
+            if (waiting[id] == phoneAt) {
+              taken[day] = at;
+            } else {
+              await _takeBack(<int>[id]);
+            }
           }
           continue;
         }
@@ -275,12 +336,15 @@ class DevotionalReminderKeeper {
         if (!wanted.contains(id) && !(late && id == numberOf(today))) id,
     ];
     if (!await _takeBack(stale)) failed = true;
+    if (_disposed) return;
 
     try {
-      if (justReminded && observed != today) {
-        await _settings.setObservedReminderDay(today);
+      if (latest != null && latest != observed) {
+        await _settings.setObservedReminderDay(latest);
       }
+      if (_disposed) return;
       await _settings.setRemindersGiven(<LocalDate, DateTime>{
+        ...kept,
         if (todays != null && (reminded || late)) today: todays,
         ...taken,
       });
@@ -301,18 +365,18 @@ class DevotionalReminderKeeper {
   static bool Function(({LocalDate day, DateTime at})) _isOn(LocalDate day) =>
       (one) => one.day == day;
 
-  /// The next [days] reminders. Skip the observed calendar day even if
+  /// The next [days] reminders. Skip each observed calendar day even if
   /// moving west put it ahead of the current date.
   List<({LocalDate day, DateTime at})> _row(
     DevotionalReminder reminder,
     DateTime now, {
-    required LocalDate? observedDay,
+    required Set<LocalDate> observedDays,
   }) {
     final row = <({LocalDate day, DateTime at})>[];
     for (var n = 0; row.length < days; n++) {
       final day = LocalDate.of(now).addDays(n);
       final at = _timeOn(day, reminder.hour, reminder.minute);
-      if (!at.isAfter(now.toUtc()) || day == observedDay) continue;
+      if (!at.isAfter(now.toUtc()) || observedDays.contains(day)) continue;
       row.add((day: day, at: at));
     }
     return row;
@@ -324,6 +388,7 @@ class DevotionalReminderKeeper {
   Future<bool> _takeBack(Iterable<int> ids) async {
     var all = true;
     for (final id in ids.toList()) {
+      if (_disposed) break;
       try {
         await _reminders.takeBack(id);
         _given.remove(id);
@@ -353,7 +418,7 @@ final devotionalReminderKeeperProvider = Provider<DevotionalReminderKeeper>((
     clock: ref.watch(clockProvider),
     timeOn: ref.watch(phoneTimeProvider),
     clockAhead: ref.watch(restAlertClockAheadProvider),
-  );
+  ).._queue = ref.read(_reminderQueueProvider);
   ref.onDispose(keeper.dispose);
   return keeper;
 });
