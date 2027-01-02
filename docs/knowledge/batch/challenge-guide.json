@@ -1,0 +1,6 @@
+{
+  "row": "Weekly challenges: proposed contract",
+  "change": "Train opens a read-only guide to all 52 weeks of Family, Iron and Endure under Challenges-Q3 A and L11. The guide works independently of the personal plan and retains no selection or user data. FNS-013 remains proposed for participation.",
+  "evidence": "mobile/lib/src/features/challenges and mobile/test/features/challenges cover the 156 source entries, every displayed week, omission of proposed scoring, failed reads, keyboard focus when changing weeks, closing the guide behind another route, a retained workout through relaunch and a 320 by 568 display at 3.12 text scale. Android API 36 also passed the delayed-plan return path after reproducing the lost scroll position. Light and dark screenshots await maintainer review.",
+  "next": "Update the weekly challenges row, parity and Atlas with the guide. The server calendar, attempt rules, proof, withdrawal, age brackets, team results and server standings follow their separate decisions and contracts."
+}

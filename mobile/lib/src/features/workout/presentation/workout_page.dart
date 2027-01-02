@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart'
-    show ValueListenable, defaultTargetPlatform, kIsWeb;
+    show ValueListenable, defaultTargetPlatform, kIsWeb, listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show RenderAbstractViewport, RenderProxyBox;
@@ -93,6 +93,103 @@ String _repsChange(SessionSet set) => SetChange.reps(set.id);
 String _weightChange(SessionSet set) => SetChange.weight(set.id);
 String _tickChange(SessionSet set) => SetChange.tick(set.id);
 String _restChange(SessionExercise exercise) => 'rest:${exercise.id}';
+
+/// The rows of "Go to lift" under an optional search by name or by exact
+/// lift number. What is typed lives only as long as the dialog does.
+class _LiftSearch extends StatefulWidget {
+  const _LiftSearch({required this.lifts, required this.rowBuilder});
+
+  final List<SessionExercise> lifts;
+
+  /// The row of the lift at this index of [lifts], filtered or not.
+  final Widget Function(int index) rowBuilder;
+
+  @override
+  State<_LiftSearch> createState() => _LiftSearchState();
+}
+
+class _LiftSearchState extends State<_LiftSearch> {
+  final TextEditingController _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    final style = FsText.bodySmall.copyWith(color: colors.text);
+    final query = _search.text.trim().toLowerCase();
+    final matches = <int>[
+      for (var i = 0; i < widget.lifts.length; i++)
+        if (query.isEmpty ||
+            query == '${i + 1}' ||
+            widget.lifts[i].name.toLowerCase().contains(query))
+          i,
+    ];
+    OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(FsRadius.base),
+      borderSide: BorderSide(color: color, width: width),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        const SizedBox(height: 8),
+        // The label stands above the field, where large text can wrap it.
+        MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text('Search by name or lift number', style: style),
+              const SizedBox(height: 6),
+              TextField(
+                key: const ValueKey<String>('fs-lift-search'),
+                controller: _search,
+                style: style,
+                cursorColor: colors.accent,
+                textInputAction: TextInputAction.search,
+                autocorrect: false,
+                enableSuggestions: false,
+                enableIMEPersonalizedLearning: false,
+                autofillHints: null,
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: colors.surface,
+                  enabledBorder: border(colors.hairline, 1),
+                  focusedBorder: border(colors.accent, 2),
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+            ],
+          ),
+        ),
+        if (_search.text.isNotEmpty)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FsButton.ghost(
+              key: const ValueKey<String>('fs-lift-search-clear'),
+              label: 'Clear search',
+              onPressed: () => setState(_search.clear),
+            ),
+          ),
+        const SizedBox(height: 8),
+        if (matches.isEmpty && query.isNotEmpty)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              'No lifts match. Clear the search to see every lift.',
+              style: style,
+            ),
+          ),
+        for (final i in matches) widget.rowBuilder(i),
+      ],
+    );
+  }
+}
 
 /// Adding a set to an exercise. Not a change to
 /// what a set holds: nothing he entered is lost if it fails, so Finish does
@@ -558,59 +655,88 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
           }
 
           final lifts = current!.exercises;
-          return FsDialog(
-            title: 'Go to lift',
-            actions: const [],
-            children: [
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FsButton.ghost(
-                  label: 'Cancel',
-                  onPressed: () => answer(null),
-                ),
-              ),
-              for (var i = 0; i < lifts.length; i++)
-                FsChevronRow(
-                  key: ValueKey('fs-jump-lift-${lifts[i].id}'),
-                  title: lifts[i].name,
-                  subtitle: 'Lift ${i + 1} of ${lifts.length}',
-                  mark: FsRowMark.chevron,
-                  onTap: () => answer(
-                    _WorkoutTarget(lifts[i].id, destination: _Destination.lift),
+          // The dialog scrolls in the room the search keyboard leaves.
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(dialog).bottom,
+            ),
+            child: FsDialog(
+              title: 'Go to lift',
+              actions: const [],
+              children: [
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FsButton.ghost(
+                    label: 'Cancel',
+                    onPressed: () => answer(null),
                   ),
-                  action: _canFindRest(lifts[i])
-                      ? _FindRest(
-                          exercise: lifts[i],
-                          number: i + 1,
-                          onPressed: () => answer(
-                            _WorkoutTarget(
-                              lifts[i].id,
-                              destination: _Destination.rest,
-                            ),
-                          ),
-                        )
-                      : null,
                 ),
-            ],
+                _LiftSearch(
+                  lifts: lifts,
+                  rowBuilder: (i) => FsChevronRow(
+                    key: ValueKey('fs-jump-lift-${lifts[i].id}'),
+                    title: lifts[i].name,
+                    subtitle: 'Lift ${i + 1} of ${lifts.length}',
+                    mark: FsRowMark.chevron,
+                    onTap: () => answer(
+                      _WorkoutTarget(
+                        lifts[i].id,
+                        destination: _Destination.lift,
+                      ),
+                    ),
+                    action: _canFindRest(lifts[i])
+                        ? _FindRest(
+                            exercise: lifts[i],
+                            number: i + 1,
+                            onPressed: () => answer(
+                              _WorkoutTarget(
+                                lifts[i].id,
+                                destination: _Destination.rest,
+                              ),
+                            ),
+                          )
+                        : null,
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),
     );
     _pickingLift = false;
     _liftPickerRoute = null;
-    if (target == null || !_canJump(session)) return;
+    if (target == null || !mounted || !_canJump(session)) return;
+    // The search keyboard may still be closing. Reveal after it, as the
+    // jump to an unsaved set does.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    void reveal() {
+      // He may have gone on to type in a box while the keyboard was up.
+      final typing =
+          FocusManager.instance.primaryFocus?.context
+              ?.findAncestorWidgetOfExactType<EditableText>() !=
+          null;
+      if (typing || !identical(_target, target) || !_canJump(session)) return;
+      // Counted from the selection: scrolling since then wins.
+      _revealTarget(target, session.id, store, selectedAt: selectedAt);
+    }
+
     setState(() {
       _afterFeed = null;
       _target = target;
+      _afterKeyboard = keyboardOpen ? reveal : null;
     });
-    _revealTarget(target, session.id, store, selectedAt: selectedAt);
+    if (!keyboardOpen) {
+      _revealTarget(target, session.id, store, selectedAt: selectedAt);
+    }
   }
 
   /// True while he puts the exercises in another order: the exercises are
-  /// one short row each, an exercise or a superset, which he drags by its
-  /// handle. From the tap on "Reorder" until "Done".
+  /// one short row each, an exercise or a superset. From "Reorder" until
+  /// "Done".
   bool _reordering = false;
   final _orderListKey = GlobalKey<SliverReorderableListState>();
+  bool _movePickerOpen = false;
 
   /// The block he is dragging by its handle: its first exercise, where it
   /// stood when he picked it up, and how many orders he had asked for by
@@ -780,6 +906,10 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
   WorkoutSession? get _session =>
       ref.read(workoutViewModelProvider(_key)).value?.session;
+
+  StreamProvider<WorkoutSession?> get _storedWorkout => _key.sessionId == null
+      ? sessionForDayProvider(_key.day)
+      : sessionByIdProvider(_key.sessionId!);
 
   /// Each time the page's workout is loaded or changes. The first time it
   /// shows a workout, the page takes the changes to its sets that failed
@@ -1152,11 +1282,72 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     }
   }
 
-  /// A screen reader's action on the block whose first exercise is [id]: it
-  /// goes one place up or down, or to an end. It is worked out from the order
-  /// the workout has now. For the quarter of a second in which a row he let
-  /// go of comes down that is not the order drawn, but the block still goes
-  /// the way he asked, and past one other.
+  /// The session backing a Move button or its open picker, while the workout
+  /// is current and can still be changed.
+  WorkoutSession? _sessionForMove(String sessionId) {
+    if (!mounted ||
+        !_reordering ||
+        _opening ||
+        _busy ||
+        _setUnsaved ||
+        _shown != sessionId ||
+        !identical(_writes, ref.read(workoutWritesProvider)) ||
+        !TickerMode.valuesOf(context).enabled ||
+        ModalRoute.of(context)?.isCurrent == false ||
+        ModalRoute.of(Navigator.of(context).context)?.isCurrent == false) {
+      return null;
+    }
+    final view = ref.read(workoutViewModelProvider(_key));
+    final session = view.asData?.value.session;
+    if (session == null ||
+        view.isLoading ||
+        session.id != sessionId ||
+        session.finished ||
+        _boxesClosed(session)) {
+      return null;
+    }
+    // The view model may still have its previous value when the store has
+    // already reported a different session, a finish or an error.
+    final stored = ref.read(_storedWorkout).asData?.value;
+    return stored != null && stored.id == sessionId && !stored.finished
+        ? session
+        : null;
+  }
+
+  Future<void> _pickMove(String sessionId, String id) async {
+    if (_movePickerOpen) return;
+    final session = _sessionForMove(sessionId);
+    if (session == null) return;
+    final blocks = exerciseBlocks(session);
+    final place = blocks.indexWhere((block) => block.first.id == id);
+    if (place < 0 || blocks.length < 2) return;
+    final exerciseIds = blocks[place].map((e) => e.id).toList();
+    final picker = _MoveBlockDialog(
+      workout: _key,
+      storedWorkout: _storedWorkout,
+      writes: _writes,
+      sessionId: sessionId,
+      exerciseIds: exerciseIds,
+    );
+
+    _movePickerOpen = true;
+    try {
+      final move = await showFsDialog<_Move>(context, builder: (_) => picker);
+      if (move == null) return;
+      final current = _sessionForMove(sessionId);
+      if (current == null ||
+          _moveBlockIndex(exerciseBlocks(current), exerciseIds) < 0) {
+        return;
+      }
+      _moveBy(id, move);
+    } finally {
+      _movePickerOpen = false;
+    }
+  }
+
+  /// Moves the block whose first exercise is [id] from its current place.
+  /// A picker may be open through a failed save, and a screen reader may
+  /// act while the drawn order still shows a dropped row coming down.
   void _moveBy(String id, _Move move) {
     final session = _session;
     if (session == null) return;
@@ -1606,7 +1797,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       _afterFeed = null;
     }
     if (view == null && _target?.failure != null) _target = null;
-    if (_target?.failure == null) _afterKeyboard = null;
+    if (_target == null) _afterKeyboard = null;
     _checkTold();
     final alertsOff = ref.watch(restAlertsOffProvider).value ?? false;
     final alertsLate = ref.watch(restAlertsLateProvider).value ?? false;
@@ -1936,7 +2127,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
             key: const ValueKey<String>('fs-reorder-help'),
             padding: const EdgeInsets.only(bottom: 10),
             child: Text(
-              'Drag a handle to move an exercise. A superset moves as one. '
+              'Drag a handle or tap Move. A superset moves as one. '
               'This order is for today; next week the plan’s order comes '
               'back.',
               semanticsLabel:
@@ -2146,7 +2337,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
                               // one's way down.
                               SliverIgnorePointer(
                                 ignoring: _settling != null,
-                                sliver: _orderList(blocks, colors),
+                                sliver: _orderList(session!.id, blocks, colors),
                               ),
                             ],
                           )
@@ -2168,7 +2359,11 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// Flutter's would come in by [SliverReorderableList.onReorderItem], the
   /// way it also says that a dropped row is down, and the page could only
   /// guess which of the two it was told.
-  Widget _orderList(List<List<SessionExercise>> blocks, FsColors colors) {
+  Widget _orderList(
+    String sessionId,
+    List<List<SessionExercise>> blocks,
+    FsColors colors,
+  ) {
     return SliverReorderableList(
       key: _orderListKey,
       itemCount: blocks.length,
@@ -2189,6 +2384,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
         count: blocks.length,
         block: blocks[place],
         onMove: (_Move move) => _moveBy(blocks[place].first.id, move),
+        onPickMove: () => _pickMove(sessionId, blocks[place].first.id),
       ),
     );
   }

@@ -20,6 +20,7 @@ import '../../../design/fs_section_head.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../../design/fs_typography_workout.dart';
+import '../../challenges/presentation/challenge_guide_sheet.dart';
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../domain/workout_session.dart';
 import 'move_day_dialog.dart';
@@ -43,8 +44,8 @@ const String trainDiscardFinishedNotice =
 /// Train: today's session and this week, Monday to Sunday.
 ///
 /// The prototype's `drawTrain`, `drawDayWorkout` and `drawWeek`. Its
-/// challenge buttons, calendar strip, charts and plan form belong to later
-/// build steps and are not here.
+/// challenge guide is read-only. Attempts, the calendar strip, charts
+/// and plan setup have their own requirements.
 class TrainPage extends ConsumerWidget {
   const TrainPage({
     super.key,
@@ -68,6 +69,34 @@ class TrainPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final discarding = ref.watch(workoutBeingDiscardedProvider);
+    // The bundled program stays readable even while the plan is unavailable.
+    final guide = Builder(
+      key: const ValueKey<String>('fs-challenge-link'),
+      builder: (anchor) => FsChevronRow(
+        key: const ValueKey<String>('fs-challenge-guide'),
+        title: 'Weekly challenges',
+        subtitle: 'Browse Family, Iron and Endure by week',
+        mark: FsRowMark.chevron,
+        onTap: () async {
+          await showChallengeGuide(anchor);
+          // A slow plan read may have inserted the whole week above the
+          // link while the guide was open. Return to the control he used.
+          if (!anchor.mounted ||
+              !TickerMode.valuesOf(anchor).enabled ||
+              ModalRoute.of(anchor)?.isCurrent != true) {
+            return;
+          }
+          // Train has its own navigator. A root route can cover the
+          // entire shell while Train is still current inside its tab.
+          final shell = ModalRoute.of(Navigator.of(anchor).context);
+          if (shell != null && !shell.isCurrent) return;
+          await Scrollable.ensureVisible(
+            anchor,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          );
+        },
+      ),
+    );
     final state = ref.watch(trainViewModelProvider);
     final store = ref.watch(localStoreProvider);
     final retained = state.value;
@@ -128,9 +157,17 @@ class TrainPage extends ConsumerWidget {
             FsSpacing.pageBottom,
           ),
           child: view == null
-              ? !state.isLoading && state.hasError
-                    ? _LoadFailedCard(onRetry: retry)
-                    : const _LoadingCard()
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!state.isLoading && state.hasError)
+                      _LoadFailedCard(onRetry: retry)
+                    else
+                      const _LoadingCard(),
+                    const SizedBox(height: FsSpacing.block),
+                    guide,
+                  ],
+                )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
@@ -205,6 +242,8 @@ class TrainPage extends ConsumerWidget {
                         discarding: discarding,
                       ),
                     ],
+                    const SizedBox(height: FsSpacing.block),
+                    guide,
                   ],
                 ),
         ),
@@ -747,9 +786,8 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
                   ? FsRowEmphasis.current
                   : FsRowEmphasis.plain,
               leading: _Weekday(date: day.date),
-              // A day that holds one stored workout names that workout, not
-              // what the plan holds for the day, and is marked finished
-              // when it is, whatever the day's box says.
+              // An opening row names its stored workout. Today's optional
+              // off-day workout opens from the card above.
               title: _single(day)?.title ?? day.title,
               subtitle: <String>[
                 if (day.isToday) 'Today',
@@ -1013,7 +1051,9 @@ class _OtherDaysCardState extends ConsumerState<_OtherDaysCard> {
 
 /// The one stored workout of [day] when its row opens it, or null.
 WorkoutSummary? _single(TrainDay day) =>
-    day.sessions.length == 1 && !day.listsWorkouts ? day.sessions.single : null;
+    day.opens && day.sessions.length == 1 && !day.listsWorkouts
+    ? day.sessions.single
+    : null;
 
 /// "THU" over "12" at the left of a week row.
 class _Weekday extends StatelessWidget {

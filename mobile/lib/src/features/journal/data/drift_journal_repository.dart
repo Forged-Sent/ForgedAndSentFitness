@@ -90,8 +90,7 @@ class DriftJournalRepository implements JournalRepository {
       // or both. If the entry is not at that revision and its latest
       // change is not one of those, it was changed somewhere else since,
       // and those words are not replaced.
-      if (change.kind == JournalChangeKind.save &&
-          change.guarded &&
+      if (change.guarded &&
           current != null &&
           current.revision != change.baseRevision) {
         final known = change.knownChanges ?? const <String>{};
