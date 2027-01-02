@@ -83,6 +83,8 @@ class _JournalPageState extends ConsumerState<JournalPage> {
   _PrayerUpdate? _undo;
   Object? _openingPrayer;
   String? _message;
+  final _statusKey = GlobalKey();
+  Object? _resultMarker;
 
   void _setPrayerStatus(LocalStore source, JournalEntry entry) {
     if (!_canAct() ||
@@ -189,6 +191,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     if (!_canAct()) return;
     final store = _store;
     setState(() {
+      _resultMarker = null;
       _pending = update;
       _message = 'Updating prayer…';
       _retry = null;
@@ -201,7 +204,9 @@ class _JournalPageState extends ConsumerState<JournalPage> {
         !identical(store, ref.read(localStoreProvider))) {
       return;
     }
+    final marker = Object();
     setState(() {
+      _resultMarker = marker;
       _pending = null;
       switch (result) {
         case EntrySave.saved:
@@ -215,6 +220,16 @@ class _JournalPageState extends ConsumerState<JournalPage> {
         case EntrySave.separate:
           _message = _changedPrayerMessage;
       }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !identical(_resultMarker, marker) ||
+          !identical(store, ref.read(localStoreProvider)) ||
+          !_journalIsVisible) {
+        return;
+      }
+      final status = _statusKey.currentContext;
+      if (status != null) Scrollable.ensureVisible(status);
     });
   }
 
@@ -230,6 +245,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       _retry = _undo = null;
       _openingPrayer = null;
       _message = null;
+      _resultMarker = null;
     }
     final colors = FsColors.of(context);
     final entries = ref.watch(journalEntriesProvider);
@@ -389,43 +405,49 @@ class _JournalPageState extends ConsumerState<JournalPage> {
               ],
               if (_message case final message?) ...<Widget>[
                 const SizedBox(height: FsSpacing.heroGap),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    message,
-                    style: FsText.bodySmall.copyWith(
-                      color: retry != null ? colors.danger : colors.text,
-                    ),
-                  ),
-                ),
-                if (retry != null)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: FsButton.ghost(
-                      label: 'Retry prayer update',
-                      onPressed: () {
-                        if (identical(_retry, retry)) _apply(retry);
-                      },
-                    ),
-                  ),
-                if (undo != null)
-                  Wrap(
-                    spacing: FsSpacing.heroGap,
-                    children: <Widget>[
-                      FsButton.ghost(
-                        label: 'Undo',
-                        semanticLabel: 'Undo prayer update',
-                        onPressed: () => _undoUpdate(undo),
-                      ),
-                      if (canOpenMovedPrayer)
-                        FsButton.ghost(
-                          label: 'Open prayer',
-                          onPressed: _openingPrayer == null
-                              ? () => _openMovedPrayer(store, undo)
-                              : null,
+                Column(
+                  key: _statusKey,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        message,
+                        style: FsText.bodySmall.copyWith(
+                          color: retry != null ? colors.danger : colors.text,
                         ),
-                    ],
-                  ),
+                      ),
+                    ),
+                    if (retry != null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: FsButton.ghost(
+                          label: 'Retry prayer update',
+                          onPressed: () {
+                            if (identical(_retry, retry)) _apply(retry);
+                          },
+                        ),
+                      ),
+                    if (undo != null)
+                      Wrap(
+                        spacing: FsSpacing.heroGap,
+                        children: <Widget>[
+                          FsButton.ghost(
+                            label: 'Undo',
+                            semanticLabel: 'Undo prayer update',
+                            onPressed: () => _undoUpdate(undo),
+                          ),
+                          if (canOpenMovedPrayer)
+                            FsButton.ghost(
+                              label: 'Open prayer',
+                              onPressed: _openingPrayer == null
+                                  ? () => _openMovedPrayer(store, undo)
+                                  : null,
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
               ],
               const SizedBox(height: FsSpacing.heroGap),
               if (list == null)
