@@ -55,6 +55,11 @@ enum _JournalView {
   final String emptyMessage;
 }
 
+final _journalChangesProvider = StreamProvider.autoDispose
+    .family<int, LocalStore>(
+      (ref, store) => store.journal.watchGeneration(store.ownerId),
+    );
+
 /// "My journal": his entries, including the two views for his prayers.
 class JournalPage extends ConsumerStatefulWidget {
   const JournalPage({
@@ -87,6 +92,12 @@ class _JournalPageState extends ConsumerState<JournalPage> {
   _PrayerUpdate? _undo;
   Object? _openingPrayer;
   String? _message;
+  (LocalDate, String, int)? _anniversaryKey;
+  Object? _openingAnniversary;
+  String? _anniversaryMessage;
+  final _unverifiedRows = <String, int>{};
+  final _rowRetries = <(String, int), Object>{};
+  (LocalDate, _JournalView, JournalTag?)? _verificationView;
   final _statusKey = GlobalKey();
   Object? _resultMarker;
 
@@ -111,6 +122,10 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     _openingPrayer = null;
     _message = null;
     _resultMarker = null;
+    _unverifiedRows.clear();
+    _rowRetries.clear();
+    _verificationView = null;
+    _cancelAnniversaryRead();
   }
 
   void _setPrayerStatus(LocalStore source, JournalEntry entry) {
@@ -201,6 +216,195 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     }
   }
 
+  /// Whether the page that showed "On this day" is still the one he is on.
+  bool _canReadAnniversary(LocalStore store, LocalDate today) =>
+      mounted &&
+      !_reviewing &&
+      identical(_store, store) &&
+      identical(store, ref.read(localStoreProvider)) &&
+      _view == _JournalView.entries &&
+      _tagFilter == null &&
+      today == LocalDate.of(ref.read(clockProvider).now()) &&
+      _journalIsVisible;
+
+  bool _sameVersion(JournalEntry current, JournalEntry shown) =>
+      current.ownerId == shown.ownerId &&
+      current.id == shown.id &&
+      current.revision == shown.revision &&
+      current.day == shown.day &&
+      current.createdAtUtc == shown.createdAtUtc &&
+      current.utcOffset == shown.utcOffset &&
+      current.editedAtUtc == shown.editedAtUtc;
+
+  bool _watchStillShows(LocalStore store, LocalDate today, OnThisDay shown) {
+    final entries = ref.read(journalEntriesProvider);
+    if (entries.isLoading || entries.hasError) return false;
+    final live = onThisDay(
+      entries.value?.where((entry) => entry.ownerId == store.ownerId) ??
+          const <JournalEntry>[],
+      today,
+    );
+    return live != null &&
+        live.ago == shown.ago &&
+        _sameVersion(live.entry, shown.entry);
+  }
+
+  bool _isCurrentStore(LocalStore store) =>
+      mounted &&
+      identical(_store, store) &&
+      identical(store, ref.read(localStoreProvider));
+
+  bool _needsVerification(JournalEntry entry) {
+    final revision = _unverifiedRows[entry.id];
+    return revision != null && entry.revision <= revision;
+  }
+
+  void _markUnverified(JournalEntry entry) {
+    final pending = _unverifiedRows[entry.id];
+    if (pending == null || pending < entry.revision) {
+      _unverifiedRows[entry.id] = entry.revision;
+    }
+  }
+
+  void _verifyRows(LocalStore store) {
+    if (!_isCurrentStore(store) || _unverifiedRows.isEmpty) return;
+    final entries = ref.read(journalEntriesProvider);
+    if (entries.isLoading || entries.hasError) return;
+    final generation = store.journal.generation(store.ownerId);
+    for (final entry in entries.requireValue) {
+      // A direct retry is already checking this exact revision.
+      if (_rowRetries.containsKey((entry.id, entry.revision))) continue;
+      if (entry.ownerId == store.ownerId && _needsVerification(entry)) {
+        unawaited(_verifyRow(store, entry, generation));
+      }
+    }
+  }
+
+  Future<void> _verifyRow(
+    LocalStore store,
+    JournalEntry shown,
+    int generation,
+  ) async {
+    try {
+      final fresh = await store.journal.entry(store.ownerId, shown.id);
+      if (_isCurrentStore(store) &&
+          generation == store.journal.generation(store.ownerId) &&
+          fresh != null &&
+          _sameVersion(fresh, shown)) {
+        _restoreRow(shown);
+      }
+    } catch (_) {
+      // Keep the row hidden until the list updates or verification succeeds.
+    }
+  }
+
+  void _restoreRow(JournalEntry entry) {
+    if (_unverifiedRows[entry.id] != entry.revision) return;
+    setState(() {
+      _unverifiedRows.remove(entry.id);
+      // Verifying the row disproves "changed or removed". It does not open
+      // the entry, so a request to try again still stands.
+      if (_anniversaryKey case (
+        _,
+        final id,
+        final revision,
+      ) when id == entry.id && revision == entry.revision) {
+        if (_anniversaryMessage == _changedPrayerMessage) {
+          _anniversaryMessage = null;
+        }
+      }
+    });
+  }
+
+  void _cancelAnniversaryRead() {
+    _openingAnniversary = null;
+    _anniversaryMessage = null;
+  }
+
+  Future<void> _readAnniversary(
+    LocalStore store,
+    LocalDate today,
+    OnThisDay shown,
+  ) async {
+    if (_openingAnniversary != null ||
+        !_canReadAnniversary(store, today) ||
+        !_watchStillShows(store, today, shown)) {
+      return;
+    }
+
+    // A write can commit before the list's stream delivers its next value.
+    final request = Object();
+    setState(() {
+      _openingAnniversary = request;
+      _anniversaryMessage = null;
+    });
+    int generation;
+    JournalEntry? current;
+    bool readFailed;
+    // The generation is owner-wide, so another entry's save also moves it.
+    // Read once more, and only once, while this request is still on screen.
+    for (var reads = 1; ; reads++) {
+      generation = store.journal.generation(store.ownerId);
+      readFailed = false;
+      try {
+        current = await store.journal.entry(store.ownerId, shown.entry.id);
+      } catch (_) {
+        // Nothing about the failure is logged: it could carry his words.
+        readFailed = true;
+      }
+      if (reads == 2 ||
+          !identical(_openingAnniversary, request) ||
+          !_canReadAnniversary(store, today) ||
+          generation == store.journal.generation(store.ownerId) ||
+          // A missing or different version is already a final answer.
+          (!readFailed &&
+              (current == null || !_sameVersion(current, shown.entry)))) {
+        break;
+      }
+      // The watch can still contain a deleted entry. Keep its old words
+      // and actions hidden while the second direct read is pending.
+      _rowRetries[(shown.entry.id, shown.entry.revision)] = request;
+      setState(() => _markUnverified(shown.entry));
+    }
+
+    if (!_isCurrentStore(store)) return;
+    final row = (shown.entry.id, shown.entry.revision);
+    if (identical(_rowRetries[row], request)) _rowRetries.remove(row);
+    final isOpening = identical(_openingAnniversary, request);
+    final canNavigate = isOpening && _canReadAnniversary(store, today);
+    if (isOpening) setState(() => _openingAnniversary = null);
+    final changedDuringRead =
+        generation != store.journal.generation(store.ownerId);
+    final entry = shown.entry;
+    // Only a read that answered can say the entry changed or was removed.
+    final differs =
+        !readFailed && (current == null || !_sameVersion(current, entry));
+    if (readFailed ||
+        changedDuringRead ||
+        current == null ||
+        !_sameVersion(current, entry)) {
+      // The list may already have replaced this revision while the read ran.
+      final listed = ref.read(journalEntriesProvider).value;
+      if (listed != null && !listed.any((row) => _sameVersion(row, entry))) {
+        return;
+      }
+      setState(() {
+        _markUnverified(entry);
+        if (canNavigate) {
+          _anniversaryMessage = differs
+              ? _changedPrayerMessage
+              : _openRetryMessage;
+        }
+      });
+      if (changedDuringRead && !readFailed) _verifyRows(store);
+    } else {
+      _restoreRow(entry);
+      if (canNavigate && _watchStillShows(store, today, shown)) {
+        widget.onOpenEntry(current.id);
+      }
+    }
+  }
+
   void _undoUpdate(_PrayerUpdate update) {
     if (!_canAct() || !identical(_undo, update)) return;
     final change = update.change;
@@ -262,7 +466,11 @@ class _JournalPageState extends ConsumerState<JournalPage> {
 
   void _setReviewing(LocalStore store, bool reviewing) {
     if (!mounted || !identical(store, ref.read(localStoreProvider))) return;
-    setState(() => _reviewing = reviewing);
+    setState(() {
+      _reviewing = reviewing;
+      _cancelAnniversaryRead();
+      _verificationView = null;
+    });
   }
 
   @override
@@ -282,6 +490,14 @@ class _JournalPageState extends ConsumerState<JournalPage> {
         },
       );
     }
+    ref.listen(journalEntriesProvider, (_, next) {
+      if (!next.isLoading && !next.hasError) _verifyRows(store);
+    });
+    ref.listen(_journalChangesProvider(store), (previous, next) {
+      if (previous?.value != null && next.value != previous?.value) {
+        _verifyRows(store);
+      }
+    });
     final entries = ref.watch(journalEntriesProvider);
     final durable = ref.watch(journalDurableProvider);
     final today = ref.watch(todayDateProvider);
@@ -293,11 +509,25 @@ class _JournalPageState extends ConsumerState<JournalPage> {
         : entries.value
               ?.where((entry) => entry.ownerId == store.ownerId)
               .toList();
+    if (_unverifiedRows.isNotEmpty && owned != null) {
+      final pending = {
+        for (final entry in owned)
+          if (_needsVerification(entry)) entry.id,
+      };
+      _unverifiedRows.removeWhere((id, _) => !pending.contains(id));
+    }
     final tags = widget.onBack == null && owned != null
         ? JournalTag.ordered(owned.expand((entry) => entry.tags))
         : const <JournalTag>{};
     if (owned != null && !tags.contains(_tagFilter)) _tagFilter = null;
     final filter = _tagFilter;
+    final view = _journalIsVisible ? (today, _view, filter) : null;
+    if (view != _verificationView) {
+      _verificationView = view;
+      if (view != null && _unverifiedRows.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _verifyRows(store));
+      }
+    }
     final options = [
       for (final tag in tags)
         if (tag == filter || owned!.any((entry) => !entry.tags.contains(tag)))
@@ -312,7 +542,10 @@ class _JournalPageState extends ConsumerState<JournalPage> {
           ModalRoute.isCurrentOf(context) == false) {
         return;
       }
-      setState(() => _tagFilter = tag);
+      setState(() {
+        _tagFilter = tag;
+        _cancelAnniversaryRead();
+      });
     }
 
     final list = owned == null
@@ -331,6 +564,15 @@ class _JournalPageState extends ConsumerState<JournalPage> {
         _view == _JournalView.entries && filter == null && owned != null
         ? onThisDay(owned, today)
         : null;
+    // A delayed tap or notice belongs only to the card that issued it.
+    // Leaving and returning to Walk must not resume an old navigation.
+    final key = anniversary == null || !_journalIsVisible
+        ? null
+        : (today, anniversary.entry.id, anniversary.entry.revision);
+    if (key != _anniversaryKey) {
+      _anniversaryKey = key;
+      _cancelAnniversaryRead();
+    }
     final retry = _retry;
     final undo = _undo;
     final canOpenMovedPrayer =
@@ -385,7 +627,10 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                       label: Text(view.label),
                       materialTapTargetSize: MaterialTapTargetSize.padded,
                       selected: _view == view,
-                      onSelected: (_) => setState(() => _view = view),
+                      onSelected: (_) => setState(() {
+                        _view = view;
+                        _cancelAnniversaryRead();
+                      }),
                     ),
                 ],
               ),
@@ -417,29 +662,20 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                 const SizedBox(height: FsSpacing.heroGap),
                 _OnThisDayCard(
                   back: anniversary,
-                  onRead: () {
-                    if (!mounted ||
-                        !identical(store, ref.read(localStoreProvider)) ||
-                        _view != _JournalView.entries ||
-                        _tagFilter != null ||
-                        _reviewing ||
-                        today != LocalDate.of(ref.read(clockProvider).now()) ||
-                        !_journalIsVisible) {
-                      return;
-                    }
-                    final current = ref.read(journalEntriesProvider);
-                    if (!current.isLoading &&
-                        !current.hasError &&
-                        (current.value?.any(
-                              (entry) =>
-                                  entry.ownerId == store.ownerId &&
-                                  entry.id == anniversary.entry.id,
-                            ) ??
-                            false)) {
-                      widget.onOpenEntry(anniversary.entry.id);
-                    }
-                  },
+                  onRead: _openingAnniversary == null
+                      ? () => _readAnniversary(store, today, anniversary)
+                      : null,
                 ),
+                if (_anniversaryMessage case final message?) ...<Widget>[
+                  const SizedBox(height: FsSpacing.heroGap),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      message,
+                      style: FsText.bodySmall.copyWith(color: colors.text),
+                    ),
+                  ),
+                ],
               ],
               if (_message case final message?) ...<Widget>[
                 const SizedBox(height: FsSpacing.heroGap),
@@ -504,21 +740,41 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                 )
               else
                 for (final entry in list)
-                  _EntryRow(
-                    entry: entry,
-                    when: journalWhen(entry, today),
-                    onOpen: () {
-                      if (mounted &&
-                          identical(store, ref.read(localStoreProvider))) {
-                        widget.onOpenEntry(entry.id);
-                      }
-                    },
-                    onUpdatePrayer:
-                        !_prayerBusy &&
-                            (retry == null || retry.change.entryId != entry.id)
-                        ? () => _setPrayerStatus(store, entry)
-                        : null,
+                  if (!_needsVerification(entry))
+                    _EntryRow(
+                      entry: entry,
+                      when: journalWhen(entry, today),
+                      onOpen: () {
+                        if (mounted &&
+                            _journalIsVisible &&
+                            !_needsVerification(entry) &&
+                            identical(store, ref.read(localStoreProvider))) {
+                          widget.onOpenEntry(entry.id);
+                        }
+                      },
+                      onUpdatePrayer:
+                          !_prayerBusy &&
+                              (retry == null ||
+                                  retry.change.entryId != entry.id)
+                          ? () => _setPrayerStatus(store, entry)
+                          : null,
+                    ),
+              if (list?.any(_needsVerification) ?? false) ...<Widget>[
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    'Some entries could not be verified.',
+                    style: FsText.bodySmall.copyWith(color: colors.text),
                   ),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FsButton.ghost(
+                    label: 'Retry entries',
+                    onPressed: () => _verifyRows(store),
+                  ),
+                ),
+              ],
               if (list == null && failed) ...<Widget>[
                 const SizedBox(height: 14),
                 Align(
@@ -750,6 +1006,8 @@ class _JournalTextReviewState extends ConsumerState<_JournalTextReview> {
 const _changedPrayerMessage =
     'This entry has changed or was removed. Check your journal.';
 
+const _openRetryMessage = 'Could not open this entry. Try again.';
+
 /// The original operation and date needed to retry it or reverse it.
 class _PrayerUpdate {
   const _PrayerUpdate(this.change, this.previousDate, {this.isUndo = false});
@@ -878,7 +1136,7 @@ class _OnThisDayCard extends StatelessWidget {
   const _OnThisDayCard({required this.back, required this.onRead});
 
   final OnThisDay back;
-  final VoidCallback onRead;
+  final VoidCallback? onRead;
 
   @override
   Widget build(BuildContext context) {

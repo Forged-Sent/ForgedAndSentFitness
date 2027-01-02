@@ -17,6 +17,13 @@ class MemoryJournalRepository implements JournalRepository {
   _changes = <(String, String, StoredJournalChange)>[];
   final StreamController<void> _changed = StreamController<void>.broadcast();
   int _counter = 0;
+  final _generations = JournalGenerations();
+
+  @override
+  int generation(String ownerId) => _generations.current(ownerId);
+
+  @override
+  Stream<int> watchGeneration(String ownerId) => _generations.watch(ownerId);
 
   @override
   bool get durable => false;
@@ -133,6 +140,7 @@ class MemoryJournalRepository implements JournalRepository {
         counter: _counter,
       ),
     ));
+    _generations.changed(change.ownerId);
     _changed.add(null);
     return JournalOutcome.applied;
   }

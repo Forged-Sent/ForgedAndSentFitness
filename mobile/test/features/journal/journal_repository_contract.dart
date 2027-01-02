@@ -89,6 +89,32 @@ JournalChange reopenOf(
 /// The rules every journal store follows. Run against the Drift store and
 /// the in-memory one.
 void journalRepositoryContract(Future<JournalRepository> Function() open) {
+  test(
+    'committed generations are owner scoped and duplicate writes do not advance',
+    () async {
+      final repo = await open();
+      expect(repo.generation(owner), 0);
+      final first = saveOf('generation-save', 'entry', 'Private words');
+      expect(await repo.apply(first), JournalOutcome.applied);
+      expect(repo.generation(owner), 1);
+      expect(await repo.apply(first), JournalOutcome.duplicate);
+      expect(repo.generation(owner), 1);
+      expect(
+        await repo.apply(
+          saveOf('other-save', 'other-entry', 'Other', ownerId: 'other'),
+        ),
+        JournalOutcome.applied,
+      );
+      expect(repo.generation(owner), 1);
+      expect(repo.generation('other'), 1);
+      expect(
+        await repo.apply(deleteOf('generation-delete', 'entry')),
+        JournalOutcome.applied,
+      );
+      expect(repo.generation(owner), 2);
+    },
+  );
+
   late JournalRepository journal;
 
   setUp(() async => journal = await open());

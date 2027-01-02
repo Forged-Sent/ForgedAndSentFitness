@@ -24,6 +24,14 @@ class DriftJournalRepository implements JournalRepository {
        _content = JournalContentCodec(codec),
        _afterDelete = afterDelete;
 
+  final _generations = JournalGenerations();
+
+  @override
+  int generation(String ownerId) => _generations.current(ownerId);
+
+  @override
+  Stream<int> watchGeneration(String ownerId) => _generations.watch(ownerId);
+
   final AppDatabase _db;
   final JournalBodyCodec _codec;
   final JournalContentCodec _content;
@@ -66,6 +74,7 @@ class DriftJournalRepository implements JournalRepository {
       // failed, his words among them. It goes no further than here.
       throw const JournalStoreFailure();
     }
+    if (outcome == JournalOutcome.applied) _generations.changed(change.ownerId);
     // A delete sent again is stored too, and its cleanup may have failed.
     if (change.kind == JournalChangeKind.delete &&
         (outcome == JournalOutcome.applied ||
