@@ -42,7 +42,7 @@ class _YourTwoCardState extends ConsumerState<YourTwoCard>
   void didUpdateWidget(YourTwoCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.day != widget.day) {
-      _failedCheck = null;
+      if (_failedCheck?.day != widget.day) _failedCheck = null;
       if (_tapAgainOn != widget.day) _tapAgainOn = null;
     }
   }
@@ -69,13 +69,14 @@ class _YourTwoCardState extends ConsumerState<YourTwoCard>
       await widget.model.setChecked(slot, habit, day, checked: checked);
     } on PersonalHabitStoreFailure catch (error) {
       if (_active) {
+        final failureDay = LocalDate.of(ref.read(clockProvider).now());
         setState(() {
           _failedCheck = (
             habitId: habit.id,
-            day: widget.day,
+            day: failureDay,
             message: error is PersonalHabitsUnreadable
                 ? _unreadableHabits
-                : widget.day == day
+                : failureDay == day
                 ? _saveFailure
                 : "The previous day’s habit did not save.",
           );
@@ -281,7 +282,10 @@ class _HabitEditorState extends ConsumerState<_HabitEditor> {
       setState(() => _failure = 'Enter a habit name.');
       return;
     }
-    final name = _name.text.replaceAll(RegExp(r'[\r\n]+'), ' ');
+    final name = _name.text.replaceAll(
+      RegExp(r'[\r\n\x0B\x0C\u0085\u2028\u2029]+'),
+      ' ',
+    );
     _submit(() => widget.onSave(name));
   }
 

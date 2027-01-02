@@ -590,13 +590,68 @@ void main() {
     expect(find.text('The previous day’s habit did not save.'), findsNothing);
   });
 
+  testWidgets(
+    'failure after midnight before refresh survives held day and stays private',
+    (tester) async {
+      final clock = TestClock(DateTime(2026, 11, 10, 23, 59));
+      final habits = _SlowFailureHabits();
+      final days = _HeldNewDay();
+      final base = testStore(days: days);
+      final store = LocalStore(
+        ownerId: base.ownerId,
+        days: base.days,
+        journal: base.journal,
+        settings: base.settings,
+        workouts: base.workouts,
+        personalHabits: habits,
+        close: base.close,
+      );
+      await pumpApp(tester, clock: clock, store: store);
+      await _add(tester, _first, _name);
+      await _show(tester, _key('fs-habit-box-first'));
+      habits.pending = Completer<void>();
+      await tester.tap(_key('fs-habit-box-first'));
+      await tester.pump();
+      clock.time = DateTime(2026, 11, 11);
+      habits.pending!.complete();
+      await tester.pump();
+      await tester.pump(const Duration(minutes: 1));
+      expect(find.text('Loading today…'), findsOneWidget);
+      days.ready.complete();
+      await tester.pumpAndSettle();
+      await _show(tester, _key('fs-habit-box-first'));
+      expect(
+        find.text('The previous day’s habit did not save.'),
+        findsOneWidget,
+      );
+      expect(
+        (await tester.runAsync(
+          () => habits.watch().first,
+        ))![_first]!.checkedDays,
+        isEmpty,
+      );
+      await pumpApp(
+        tester,
+        clock: clock,
+        store: _storeWith(MemoryPersonalHabitsRepository(), owner: 'other'),
+      );
+      await _show(tester, _key('fs-add-habit-first'));
+      expect(find.text('The previous day’s habit did not save.'), findsNothing);
+      expect(find.text(_name), findsNothing);
+    },
+  );
+
   testWidgets('pasted line breaks become spaces in habit name', (tester) async {
     final habits = MemoryPersonalHabitsRepository();
     await pumpApp(tester, store: _storeWith(habits));
-    await _add(tester, _first, 'Read\r\nten\npages');
+    await _add(
+      tester,
+      _first,
+      'Read\r\nten\npages\u000bwith\u000cnotes\u0085and\u2028more\u2029today',
+    );
     expect(
       (await tester.runAsync(() => habits.watch().first))![_first]!.name,
-      'Read ten pages',
+      'Read ten pages with notes and more today',
     );
   });
 
