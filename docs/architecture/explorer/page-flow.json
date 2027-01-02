@@ -1771,6 +1771,23 @@
       ]
     },
     {
+      "id": "c-settings-reminders",
+      "type": "decision",
+      "label": "Whether the first release sends daily reminders, and which",
+      "waitingOn": "maintainer-decision",
+      "detail": "The maintainer chose B on 2026-12-26. The morning devotional reminder is off until he turns it on. The separate Android restart question remains open.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-settings-reminders.md",
+      "family": "Settings (FNS-015): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-settings-reminders.md"
+        }
+      ]
+    },
+    {
       "id": "c-settings-reminder-restart",
       "type": "decision",
       "label": "Whether the morning reminder comes back by itself after an Android phone restarts",
@@ -3259,6 +3276,10 @@
         {
           "label": "The morning devotional's reminder",
           "state": "built",
+          "blockedBy": [
+            "c-settings-reminders"
+          ],
+          "note": "Choice B of Settings-Q3, decided on 2026-12-26. No evening reminder.",
           "tests": [
             {
               "path": "mobile/test/features/settings/devotional_reminder_keeper_test.dart",

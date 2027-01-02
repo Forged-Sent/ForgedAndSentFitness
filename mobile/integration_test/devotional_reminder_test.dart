@@ -21,8 +21,9 @@ import 'restart_support.dart';
 /// app**, twice; `mobile/README.md` ("The reminder test") gives the `adb`
 /// commands:
 ///
-///  1. When it prints `DEVICE TEST: allow notifications`, allow them for the
-///     app.
+///  1. At `DEVICE TEST: allow notifications`, set exact alarm access first
+///     if testing precise delivery on Android. Grant notifications last
+///     and keep both settings unchanged for the rest of the test.
 ///  2. When it prints `DEVICE TEST: reminder set`, open the phone's list of
 ///     notifications once the minute has come, and tap "Today's reading is
 ///     ready".
@@ -62,6 +63,8 @@ void main() {
       reason: 'Nobody allowed notifications.',
     );
 
+    // Match the timing available when scheduling, before waiting for delivery.
+    final exact = await phone.onTime();
     final soon = DateTime.now().add(const Duration(minutes: 2));
     final at = DateTime(
       soon.year,
@@ -84,7 +87,6 @@ void main() {
     // minute, and exactly then where the phone may be exact.
     final first = DevotionalReminderKeeper.numberOf(LocalDate.of(at));
     expect(given[first], at.toUtc());
-    final exact = await phone.onTime();
     expect(
       await until(
         () async => !(await phone.waiting()).containsKey(first),
