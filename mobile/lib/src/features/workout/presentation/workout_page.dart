@@ -2611,9 +2611,9 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 /// `drawLockedSummary`, without its PR count and share button, which are
 /// later build steps. Warm-ups retain their W labels.
 ///
-/// Its one button opens a new journal entry about the workout (record
-/// `2026-12-06-journal-write-about-a-workout`, choice A). It changes
-/// nothing of the workout.
+/// He can retry an unavailable record check or open a new journal entry
+/// about the workout (record `2026-12-06-journal-write-about-a-workout`,
+/// choice A). Neither action changes the workout.
 class _LockedSummary extends ConsumerWidget {
   const _LockedSummary({
     super.key,
@@ -2633,9 +2633,9 @@ class _LockedSummary extends ConsumerWidget {
     final colors = FsColors.of(context);
     // The marks come when the earlier workouts have been read; the summary
     // does not wait for them.
-    final checked = ref.watch(
-      personalRecordsProvider(WorkoutKey(session.day, session.id)),
-    );
+    final store = ref.watch(localStoreProvider);
+    final check = personalRecordsProvider(WorkoutKey(session.day, session.id));
+    final checked = ref.watch(check);
     // A refresh can retain the previous store's marks or a daily total
     // from before another session finished. Only show the current result.
     final records = checked.isLoading || checked.hasError
@@ -2731,12 +2731,21 @@ class _LockedSummary extends ConsumerWidget {
                 label: 'Check again',
                 semanticLabel: 'Check again for personal records',
                 onPressed: () {
+                  // A retained tap belongs to this exact failed read. Another
+                  // store can have the same owner, day and workout IDs.
+                  if (!context.mounted ||
+                      !identical(context.widget, this) ||
+                      !TickerMode.valuesOf(context).enabled ||
+                      ModalRoute.isCurrentOf(context) != true ||
+                      ModalRoute.isCurrentOf(Navigator.of(context).context) ==
+                          false ||
+                      !identical(store, ref.read(localStoreProvider)) ||
+                      store.ownerId != session.ownerId ||
+                      !identical(checked, ref.read(check))) {
+                    return;
+                  }
                   ref.invalidate(sessionsOnDayProvider(session.day));
-                  ref.invalidate(
-                    personalRecordsProvider(
-                      WorkoutKey(session.day, session.id),
-                    ),
-                  );
+                  ref.invalidate(check);
                 },
               ),
             ),

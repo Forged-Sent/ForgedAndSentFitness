@@ -7112,6 +7112,117 @@ void main() {
       expect(find.text(personalRecordsNotChecked), findsOneWidget);
     });
 
+    final retryRecords = find.byKey(
+      const ValueKey<String>('fs-pr-check-again'),
+    );
+
+    Future<(AppHarness, VoidCallback)> failedCheck(WidgetTester tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await lastWeek(tester, app);
+      await squat(tester, '140');
+      (app.store.workouts as TestWorkoutRepository).failHistoryReads = true;
+      ProviderScope.containerOf(
+        tester.element(lockedSummary),
+        listen: false,
+      ).invalidate(personalRecordsProvider);
+      await tester.pumpAndSettle();
+      await showOnWorkoutPage(tester, retryRecords);
+      return (app, tester.widget<FsButton>(retryRecords).onPressed!);
+    }
+
+    testWidgets('a retained record retry cannot reload a recovered summary', (
+      tester,
+    ) async {
+      final (app, stale) = await failedCheck(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.failHistoryReads = false;
+      await _tapOnPage(tester, retryRecords);
+      expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+      workouts.failHistoryReads = true;
+      stale();
+      await tester.pumpAndSettle();
+      expect(retryRecords, findsNothing);
+      expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+    });
+
+    testWidgets('a retained record retry cannot retry another failure', (
+      tester,
+    ) async {
+      final (app, stale) = await failedCheck(tester);
+      await _tapOnPage(tester, retryRecords);
+      expect(retryRecords, findsOneWidget);
+      (app.store.workouts as TestWorkoutRepository).failHistoryReads = false;
+      stale();
+      await tester.pumpAndSettle();
+      expect(retryRecords, findsOneWidget);
+      await _tapOnPage(tester, retryRecords);
+      expect(retryRecords, findsNothing);
+    });
+
+    testWidgets('a retained record retry cannot refresh a covered workout', (
+      tester,
+    ) async {
+      final (app, stale) = await failedCheck(tester);
+      unawaited(
+        showDialog<void>(
+          context: tester.element(lockedSummary),
+          builder: (_) => const AlertDialog(title: Text('Covering dialog')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      (app.store.workouts as TestWorkoutRepository).failHistoryReads = false;
+      stale();
+      await tester.pumpAndSettle();
+      expect(find.text('Covering dialog'), findsOneWidget);
+      await systemBack(tester);
+      expect(retryRecords, findsOneWidget);
+      await _tapOnPage(tester, retryRecords);
+      expect(retryRecords, findsNothing);
+    });
+
+    testWidgets('a retained record retry ignores a disposed page', (
+      tester,
+    ) async {
+      final (_, stale) = await failedCheck(tester);
+      await systemBack(tester);
+      expect(find.byType(WorkoutPage, skipOffstage: false), findsNothing);
+      expect(stale, returnsNormally);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a retained record retry cannot invalidate matching IDs in a '
+        'new store before redraw', (tester) async {
+      final (app, stale) = await failedCheck(tester);
+      final session = (await app.savedSession(tester, _monday))!;
+      final next = testStore();
+      await tester.runAsync(() => next.workouts.storeOtherWorkout(session));
+      final scope = tester.widget<ProviderScope>(find.byType(ProviderScope));
+      final container = ProviderScope.containerOf(
+        tester.element(lockedSummary),
+        listen: false,
+      );
+      container.updateOverrides([
+        localStoreProvider.overrideWithValue(next),
+        ...scope.overrides.skip(1),
+      ]);
+      // Resolve the replacement's reads before a frame disposes the old row.
+      final day = sessionsOnDayProvider(_monday);
+      final records = personalRecordsProvider(WorkoutKey(_monday, session.id));
+      container.read(day);
+      container.read(records);
+      await tester.idle();
+      expect(container.read(day).value?.single.id, session.id);
+      expect(container.read(records).value, isEmpty);
+      expect(retryRecords, findsOneWidget);
+      stale();
+      expect(container.read(day).isLoading, isFalse);
+      expect(container.read(records).isLoading, isFalse);
+      await tester.pumpAndSettle();
+      expect(retryRecords, findsNothing);
+      expect(mark, findsNothing);
+    });
+
     testWidgets('check again recovers a failed day-session read', (
       tester,
     ) async {
